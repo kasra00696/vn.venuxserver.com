@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="cream">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    html { color-scheme: light; background-color: #EFE7DB; }
+    html[data-theme="navy"] { color-scheme: dark; background-color: #070B16; }
+  </style>
+  <script>
+    (() => {
+      let saved;
+      try { saved = localStorage.getItem('venux_theme'); } catch {}
+      const dark = saved === 'navy' || (saved !== 'cream' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'navy' : 'cream';
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>خرید سرور مجازی ابری، گیم‌سرور و زیرساخت نوین | ونوکس سرور</title>
+  
+  <!-- فونت استاندارد وب فارسی: وزیرمتن (Vazirmatn) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <!-- فریم‌ورک یکپارچه Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <style>
+    * {
+      font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* ۱. پالت دو تمه داینامیک مطابق سند سیستم طراحی فراگیر ونوکس (Venux Design v2.6) */
+    html[data-theme="cream"], body[data-theme="cream"] {
+      --bg-base: #EFE7DB;
+      --bg-surface: #F8F3EA;
+      --bg-card: #FAF6EF;
+      --border-subtle: #DECDBE;
+      --border-hover: #2563EB;
+      
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #7C7164;
+      
+      --accent-vivid: #2563EB;
+      --accent-vivid-soft: rgba(37, 99, 235, 0.08);
+      --accent-primary: #0F172A;
+      --accent-hover: #1E293B;
+
+      --status-live: #059669;
+    }
+
+    html[data-theme="navy"], body[data-theme="navy"] {
+      --bg-base: #070B16;
+      --bg-surface: #0E1726;
+      --bg-card: #0F1B2E;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(6, 182, 212, 0.35);
+      
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      
+      --accent-vivid: #06B6D4;
+      --accent-vivid-soft: rgba(6, 182, 212, 0.15);
+      --accent-primary: #0284C7;
+      --accent-hover: #0369A1;
+
+      --status-live: #10B981;
+    }
+
+    /* افکت شیشه‌ای لوکس اپل (Apple-Glass) */
+    .apple-glass {
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    /* ۳. قانون کارت‌های فوق‌امنیتی یا مالی (Titanium Obsidian Rule) */
+    .titanium-obsidian-card {
+      background-color: #0C1527 !important;
+      color: #FFFFFF !important;
+    }
+
+    /* هاور منوی مگامنوی آبشاری */
+    .group:hover .mega-dropdown {
+      display: grid;
+    }
+
+    /* اسلایدر مدرن سخت‌افزار */
+    .range-slider {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--border-subtle);
+      outline: none;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent-vivid);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.4);
+      border: 3px solid var(--bg-card);
+    }
+
+    .range-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent-vivid);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.4);
+      border: 3px solid var(--bg-card);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex flex-col w-full relative overflow-x-hidden">
+
+  <!-- ========================================================================= -->
+  <!-- ۱. منوی کشویی موبایل (OFF-CANVAS DRAWER - باز شدن از راست RTL)             -->
+  <!-- ========================================================================= -->
+  <div id="drawerBackdrop" onclick="toggleMobileMenu()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden transition-opacity opacity-0"></div>
+
+  <aside id="sideDrawer" class="fixed top-0 right-0 h-full w-80 max-w-[85vw] bg-[var(--bg-card)] border-l border-[var(--border-subtle)] z-50 transform translate-x-full transition-transform duration-300 ease-out p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
+    <div class="space-y-6">
+      
+      <!-- Brand & Close -->
+      <div class="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)]">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-[var(--accent-vivid)] text-white flex items-center justify-center font-black text-xs shadow-sm">
+            VX
+          </div>
+          <div>
+            <span class="font-bold text-sm block">ونوکس سرور</span>
+            <span class="text-[10px] text-[var(--text-muted)] font-mono">Venux Ecosystem 2026</span>
+          </div>
+        </div>
+        <button onclick="toggleMobileMenu()" class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+
+      <!-- Quick Action: Go to Client Dashboard -->
+      <a href="/client" class="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--accent-vivid)] text-white font-bold text-xs shadow-sm hover:opacity-95 transition-opacity">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+          <span>ورود به پرتال کاربری</span>
+        </div>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"></path></svg>
+      </a>
+
+      <!-- Categories in Mobile Drawer -->
+      <div class="space-y-2">
+        <span class="text-[11px] font-bold text-[var(--text-muted)] block px-1">سرویس‌ها و بخش‌های اصلی:</span>
+        <a href="#servers" onclick="toggleMobileMenu()" class="flex items-center gap-2.5 p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-vivid)] transition-colors">
+          <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+          <span>سرور مجازی ابری (KVM)</span>
+        </a>
+        <a href="#games" onclick="toggleMobileMenu()" class="flex items-center gap-2.5 p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-vivid)] transition-colors">
+          <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>گیم‌سرور ماینکرفت و پتروداکتیل</span>
+        </a>
+        <a href="#pricing-slider" onclick="toggleMobileMenu()" class="flex items-center gap-2.5 p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-vivid)] transition-colors">
+          <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+          <span>اسلایدر تعاملی ساخت سرور دلخواه</span>
+        </a>
+        <a href="#security" onclick="toggleMobileMenu()" class="flex items-center gap-2.5 p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-vivid)] transition-colors">
+          <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span>گاوصندوق پسورد سازمانی</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Contact Support info -->
+    <div class="pt-4 border-t border-[var(--border-subtle)] space-y-2">
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-[var(--text-muted)]">پشتیبانی فوری ۲۴ ساعته:</span>
+        <a href="tel:09120604597" class="font-bold font-mono text-[var(--accent-vivid)]">۰۹۱۲۰۶۰۴۵۹۷</a>
+      </div>
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-[var(--text-muted)]">وضعیت شبکه:</span>
+        <span class="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          آنلاین ۹۹.۹۸٪
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================================= -->
+  <!-- ۲. نوار ناوبری دو طبقه شکیل اپل (DUAL-ROW APPLE-GLASS NAVBAR)              -->
+  <!-- ========================================================================= -->
+  <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] apple-glass w-full">
+    
+    <!-- Top Row: لوگو، جستجوی سراسری، دکمه ورود به پنل، تک‌آیکون تغییر تم -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      
+      <!-- Right: Logo & Mobile Toggle -->
+      <div class="flex items-center gap-3 shrink-0">
+        <button onclick="toggleMobileMenu()" class="md:hidden w-10 h-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shadow-sm hover:scale-105 active:scale-95 transition-transform cursor-pointer" aria-label="منو">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        </button>
+
+        <a href="/" class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-[var(--accent-primary)] text-white flex items-center justify-center font-black text-sm tracking-wider shadow-sm">
+            VX
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm block leading-tight">ونوکس سرور</span>
+              <span class="w-2 h-2 rounded-full bg-[var(--status-live)] animate-pulse" title="سیستم‌ها پایدار است"></span>
+            </div>
+            <span class="text-[10px] text-[var(--text-muted)] hidden sm:block font-mono">Venux Ecosystem 2026</span>
+          </div>
+        </a>
+      </div>
+
+
+
+      <!-- Left: User Actions + Single-Icon Theme Toggle -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        
+        <!-- ۱. دکمه تغییر تم: فقط یک آیکون واحد SVG بدون متن -->
+        <button onclick="toggleTheme()" id="themeToggleBtn" title="تغییر تم (کرمی لوکس / دارک سرمه‌ای)" class="w-10 h-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:scale-105 active:scale-95 flex items-center justify-center text-[var(--text-primary)] shadow-sm transition-transform cursor-pointer">
+          <svg id="iconSun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+          <svg id="iconMoon" class="w-5 h-5 block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
+        </button>
+
+        <!-- دکمه ورود به داشبورد کاربری -->
+        <a href="/client" class="px-4 py-2 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold shadow-sm hover:opacity-90 flex items-center gap-2 transition-opacity">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+          <span class="hidden sm:inline">داشبورد کاربری</span>
+        </a>
+
+      </div>
+
+    </div>
+
+    <!-- Bottom Row: مگامنوی آبشاری دیجی‌کالایی (Desktop) -->
+    <div class="hidden md:block border-t border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-semibold">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-11 flex items-center justify-between">
+        
+        <!-- Categories Mega Dropdown Trigger + Links -->
+        <div class="flex items-center gap-6">
+          <div class="relative group">
+            <button class="flex items-center gap-2 text-[var(--text-primary)] font-bold py-2 hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
+              <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+              <span>دسته‌بندی سرویس‌ها و محصولات</span>
+              <svg class="w-3.5 h-3.5 text-[var(--text-muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+
+            <!-- Mega Menu Popup -->
+            <div class="mega-dropdown hidden absolute top-full right-0 w-[580px] p-5 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-2xl grid-cols-2 gap-4 z-50">
+              <div class="space-y-3">
+                <span class="text-[11px] font-extrabold text-[var(--accent-vivid)] block border-b border-[var(--border-subtle)] pb-1.5">سرورها و زیرساخت ابری</span>
+                <a href="#servers" class="block p-2 rounded-xl hover:bg-[var(--bg-surface)]">
+                  <span class="font-bold text-xs block text-[var(--text-primary)]">سرور ابری ایران (KVM)</span>
+                  <span class="text-[10px] text-[var(--text-muted)]">پینگ تک‌رقمی با ترافیک نامحدود</span>
+                </a>
+                <a href="#servers" class="block p-2 rounded-xl hover:bg-[var(--bg-surface)]">
+                  <span class="font-bold text-xs block text-[var(--text-primary)]">سرور اختصاصی آلمان (Hetzner)</span>
+                  <span class="text-[10px] text-[var(--text-muted)]">پورت ۱۰ گیگابیت و حفاظت ضد تحریم</span>
+                </a>
+                <a href="#pricing-slider" class="block p-2 rounded-xl hover:bg-[var(--bg-surface)]">
+                  <span class="font-bold text-xs block text-[var(--text-primary)]">سازنده سرور با اسلایدر آزاد</span>
+                  <span class="text-[10px] text-[var(--text-muted)]">سفارشی‌سازی دقیق رم، پردازنده و NVMe</span>
+                </a>
+              </div>
+
+              <div class="space-y-3">
+                <span class="text-[11px] font-extrabold text-[var(--accent-vivid)] block border-b border-[var(--border-subtle)] pb-1.5">گیم‌سرور و محصولات هویت</span>
+                <a href="#games" class="block p-2 rounded-xl hover:bg-[var(--bg-surface)]">
+                  <span class="font-bold text-xs block text-[var(--text-primary)]">گیم‌سرور ماینکرفت (Pterodactyl)</span>
+                  <span class="text-[10px] text-[var(--text-muted)]">نودهای Ryzen 9 7950X با فرکانس 5.7GHz</span>
+                </a>
+                <a href="#games" class="block p-2 rounded-xl hover:bg-[var(--bg-surface)]">
+                  <span class="font-bold text-xs block text-[var(--text-primary)]">سرور گیم VMP و فایوم</span>
+                  <span class="text-[10px] text-[var(--text-muted)]">با فایروال آنتی‌دیداس اختصاصی لایه ۷</span>
+                </a>
+                <a href="#security" class="block p-2 rounded-xl hover:bg-[var(--bg-surface)]">
+                  <span class="font-bold text-xs block text-[var(--text-primary)]">گاوصندوق پسورد سازمانی</span>
+                  <span class="text-[10px] text-[var(--text-muted)]">رمزنگاری سرتاسری AES-256 بدون دسترسی ادمین</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Navigation Links -->
+          <nav class="flex items-center gap-5 text-[var(--text-secondary)]">
+            <a href="#servers" class="hover:text-[var(--text-primary)] transition-colors">سرور مجازی</a>
+            <a href="#games" class="hover:text-[var(--text-primary)] transition-colors">گیم‌سرورها</a>
+            <a href="#pricing-slider" class="hover:text-[var(--text-primary)] transition-colors">اسلایدر قیمت زنده</a>
+            <a href="#rates" class="hover:text-[var(--text-primary)] transition-colors">نرخ‌های سخت‌افزار</a>
+          </nav>
+        </div>
+
+        <!-- Phone support right in the nav -->
+        <div class="flex items-center gap-2 text-[var(--text-muted)] text-[11px]">
+          <span>پشتیبانی شبانه‌روزی:</span>
+          <a href="tel:09120604597" class="font-bold font-mono text-[var(--accent-vivid)] hover:underline">۰۹۱۲۰۶۰۴۵۹۷</a>
+        </div>
+
+      </div>
+    </div>
+
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- ۳. محتوای اصلی لندینگ (MAIN LANDING SHOWCASE)                             -->
+  <!-- ========================================================================= -->
+  <main class="flex-1 w-full flex flex-col">
+    
+    <!-- Hero Banner -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-12 text-center w-full">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-secondary)] mb-6 shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-[var(--status-live)] animate-pulse"></span>
+        <span class="font-bold">موتور میزبانی هوشمند vnserver</span>
+        <span class="text-[var(--border-subtle)]">|</span>
+        <span>تحویل خودکار و آنی زیر ۳۰ ثانیه</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight text-[var(--text-primary)] max-w-4xl mx-auto mb-6">
+        زیرساخت ابری مدرن و گیم‌سرورهای پرسرعت با <span class="text-[var(--accent-vivid)]">نرخ شفاف سخت‌افزار روز</span>
+      </h1>
+
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] max-w-2xl mx-auto font-normal leading-relaxed mb-8">
+        پلتفرم اتوماسیون نسل جدید ونوکس سرور. هر میزان رم، سی‌پی‌یو و هارد NVMe که برای میزبانی سرویس‌های حرفه‌ای، وب‌سایت‌های پرترافیک یا بازی‌های بدون لگ نیاز دارید را با نرخ شفاف روز انتخاب و بلادرنگ تحویل بگیرید.
+      </p>
+
+      <!-- 3 Quick Nav Switchers -->
+      <div class="flex flex-wrap items-center justify-center gap-3 mb-10">
+        <a href="#servers" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--accent-vivid)] hover:text-[var(--accent-vivid)] text-xs font-bold text-[var(--text-primary)] transition-all shadow-sm">
+          <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+          <span>سرور مجازی ابری (KVM)</span>
+        </a>
+        <a href="#games" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-emerald-500 hover:text-emerald-600 text-xs font-bold text-[var(--text-primary)] transition-all shadow-sm">
+          <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>گیم‌سرور ماینکرفت و پتروداکتیل</span>
+        </a>
+        <a href="#pricing-slider" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold shadow-md hover:opacity-90 transition-opacity">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+          <span>اسلایدر تعاملی ساخت سرور دلخواه</span>
+        </a>
+      </div>
+
+      <!-- Live Search Box with Clean Wrap Chips -->
+      <div class="max-w-2xl mx-auto rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 sm:p-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row items-center gap-2">
+          <div class="relative w-full">
+            <input type="text" id="catalogSearchInput" placeholder="نام پلن، لوکیشن (ایران، آلمان) یا بازی مورد نظر..." class="w-full text-xs sm:text-sm py-2.5 pr-10 pl-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] placeholder-[var(--text-muted)]">
+            <svg class="w-4 h-4 absolute right-3.5 top-3.5 text-[var(--text-muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </div>
+          <a href="#pricing-slider" class="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold shrink-0 hover:opacity-90 transition-opacity text-center">
+            مشاهده پلن‌ها &larr;
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ۲ کارت بزرگ ویژه: سرور ابری KVM و گیم‌سرور ماینکرفت -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 mb-16 w-full">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- VPS Showcase Card -->
+        <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] flex flex-col justify-between hover:border-[var(--border-hover)] transition-all shadow-sm relative overflow-hidden group">
+          <div class="space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+              <span>Virtualizor KVM Automation</span>
+            </div>
+
+            <h2 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">
+              سرور ابری شخصی‌ساز KVM
+            </h2>
+
+            <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              سرورهای مجازی ابری با تضمین ۱۰۰٪ منابع اختصاصی، کنسول وب تصویری HTML5 VNC، پورت ۱۰ گیگابیت متقارن، پینگ تک‌رقمی و پشتیبانی از انواع توزیع‌های لینوکس و ویندوز سرور.
+            </p>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2 text-xs text-[var(--text-secondary)]">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[var(--accent-vivid)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>مجازی‌ساز سخت‌افزاری KVM</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[var(--accent-vivid)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>پورت متقارن 10Gbps</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[var(--accent-vivid)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>کنسول تصویری VNC</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[var(--accent-vivid)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>فایروال سخت‌افزاری 2Tbps</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-6 mt-6 border-t border-[var(--border-subtle)] flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-[var(--text-muted)] block">شروع تعرفه از:</span>
+              <span class="text-base font-black font-mono text-[var(--text-primary)]">۱۹۹,۰۰۰ تومان</span>
+            </div>
+            <a href="/client" class="px-5 py-2.5 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold shadow-sm hover:opacity-90 flex items-center gap-2 transition-opacity">
+              <span>مشاهده پلن‌های سرور ابری</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"></path></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Minecraft Showcase Card -->
+        <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] flex flex-col justify-between hover:border-emerald-500/50 transition-all shadow-sm relative overflow-hidden group">
+          <div class="space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <span>Pterodactyl High-Clock Nodes</span>
+            </div>
+
+            <h2 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">
+              گیم‌سرور ماینکرفت با پتروداکتیل
+            </h2>
+
+            <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              سریع‌ترین بستر برای سرورهای ماینکرفت با فرکانس کاری ۵.۷ گیگاهرتز پردازنده‌های AMD Ryzen 9 7950X، پینگ زیر ۲۰ میلی‌ثانیه، آنتی‌دیداس گیم لایه ۷ و کنترل‌پنل قدرتمند پتروداکتیل.
+            </p>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2 text-xs text-[var(--text-secondary)]">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>پردازنده تک‌هسته 5.7GHz</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>رم پرسرعت DDR5 ECC</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>آنتی‌دیداس اختصاصی ماینکرفت</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>نصب ۱-کلیک انواع Egg و نسخه</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-6 mt-6 border-t border-[var(--border-subtle)] flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-[var(--text-muted)] block">شروع تعرفه از:</span>
+              <span class="text-base font-black font-mono text-[var(--text-primary)]">۱۴۹,۰۰۰ تومان</span>
+            </div>
+            <a href="/client" class="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition-colors">
+              <span>مشاهده پلن‌های ماینکرفت</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"></path></svg>
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- اسلایدر تعاملی محاسبه زنده قیمت سخت‌افزار (LIVE PRICING ENGINE)           -->
+    <!-- ===================================================================== -->
+    <section id="pricing-slider" class="max-w-7xl mx-auto px-4 sm:px-6 mb-20 w-full scroll-mt-24">
+      
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] mb-3">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+          <span>Live Resource Engine</span>
+        </div>
+        <h2 class="text-2xl sm:text-4xl font-black text-[var(--text-primary)] mb-3">
+          اسلایدر آزاد و فرمول محاسبه بلادرنگ قیمت
+        </h2>
+        <p class="text-xs sm:text-sm text-[var(--text-secondary)]">
+          منابع مورد نیاز سرور خود را آزادانه انتخاب کنید و هزینه سفارش یا تمدید را بر اساس آخرین نرخ روز استخراج‌شده از دیتابیس به تومان مشاهده فرمایید.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Left: Resource Controls (Span 7) -->
+        <div class="lg:col-span-7 space-y-4">
+          
+          <!-- CPU Slider -->
+          <div class="p-5 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>
+                <span>پردازنده اختصاصی (CPU Cores)</span>
+              </div>
+              <span id="cpu-badge" class="px-3 py-1 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold text-xs font-mono">۲ هسته</span>
+            </div>
+            <input type="range" class="range-slider" id="cpu-range" min="1" max="16" step="1" value="2">
+            <div class="flex justify-between text-[11px] font-mono text-[var(--text-muted)]">
+              <span>۱ هسته</span>
+              <span>۴ هسته</span>
+              <span>۸ هسته</span>
+              <span>۱۶ هسته</span>
+            </div>
+          </div>
+
+          <!-- RAM Slider -->
+          <div class="p-5 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                <span>حافظه رم (RAM DDR5 ECC)</span>
+              </div>
+              <span id="ram-badge" class="px-3 py-1 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold text-xs font-mono">۴ گیگابایت</span>
+            </div>
+            <input type="range" class="range-slider" id="ram-range" min="1" max="32" step="1" value="4">
+            <div class="flex justify-between text-[11px] font-mono text-[var(--text-muted)]">
+              <span>۱ گیگابایت</span>
+              <span>۸ گیگابایت</span>
+              <span>۱۶ گیگابایت</span>
+              <span>۳۲ گیگابایت</span>
+            </div>
+          </div>
+
+          <!-- Storage Slider + Disk Type Selector -->
+          <div class="p-5 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line></svg>
+                <span>فضای ذخیره‌سازی پرسرعت</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="disk-type" class="text-xs py-1 px-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none cursor-pointer">
+                  <option value="nvme">NVMe Gen4</option>
+                  <option value="ssd">SSD Enterprise</option>
+                </select>
+                <span id="disk-badge" class="px-3 py-1 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold text-xs font-mono">۴۰ گیگابایت</span>
+              </div>
+            </div>
+            <input type="range" class="range-slider" id="disk-range" min="20" max="400" step="10" value="40">
+            <div class="flex justify-between text-[11px] font-mono text-[var(--text-muted)]">
+              <span>۲۰ گیگابایت</span>
+              <span>۱۰۰ گیگابایت</span>
+              <span>۲۵۰ گیگابایت</span>
+              <span>۴۰۰ گیگابایت</span>
+            </div>
+          </div>
+
+          <!-- IP Slider -->
+          <div class="p-5 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                <span>آدرس آی‌پی اختصاصی (IPv4)</span>
+              </div>
+              <span id="ip-badge" class="px-3 py-1 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold text-xs font-mono">۱ آی‌پی</span>
+            </div>
+            <input type="range" class="range-slider" id="ip-range" min="1" max="4" step="1" value="1">
+            <div class="flex justify-between text-[11px] font-mono text-[var(--text-muted)]">
+              <span>۱ عدد</span>
+              <span>۲ عدد</span>
+              <span>۳ عدد</span>
+              <span>۴ عدد</span>
+            </div>
+          </div>
+
+          <!-- Billing Cycle Selector (با تخفیف‌های ویژه) -->
+          <div class="pt-2">
+            <label class="block text-xs font-bold text-[var(--text-secondary)] mb-2">دوره صورتحساب با تخفیف دوره‌ای:</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" class="cycle-tab active p-3 rounded-2xl border border-[var(--accent-vivid)] bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] text-xs font-bold transition-all text-center cursor-pointer" data-cycle="monthly">
+                ماهانه (عادی)
+              </button>
+              <button type="button" class="cycle-tab p-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] text-xs font-bold transition-all text-center hover:border-[var(--accent-vivid)] cursor-pointer" data-cycle="quarterly">
+                ۳ ماهه (۵٪ تخفیف)
+              </button>
+              <button type="button" class="cycle-tab p-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] text-xs font-bold transition-all text-center hover:border-[var(--accent-vivid)] cursor-pointer" data-cycle="semi_annually">
+                ۶ ماهه (۱۰٪ تخفیف)
+              </button>
+              <button type="button" class="cycle-tab p-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] text-xs font-bold transition-all text-center hover:border-[var(--accent-vivid)] cursor-pointer" data-cycle="annually">
+                سالانه (۱۵٪ تخفیف)
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right: Sticky Titanium Obsidian Financial Summary Card (Span 5) -->
+        <div class="lg:col-span-5 sticky top-24 space-y-4">
+          
+          <!-- TITANIUM OBSIDIAN FINANCIAL CARD (مطابق قانون انحصاری #0C1527 با ارقام سفید خالص #FFFFFF) -->
+          <div class="p-6 rounded-3xl bg-[#0C1527] text-white border border-slate-700/60 shadow-2xl space-y-5 relative overflow-hidden">
+            <div class="absolute -top-10 -left-10 w-32 h-32 bg-blue-500/20 rounded-full blur-2xl pointer-events-none"></div>
+
+            <div class="flex items-center justify-between pb-4 border-b border-slate-700/60">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="9" x2="15" y2="9"></line><line x1="9" y1="13" x2="15" y2="13"></line><line x1="9" y1="17" x2="11" y2="17"></line></svg>
+                <h3 class="text-sm font-extrabold text-white">فاکتور لحظه‌ای منابع سرور</h3>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30 font-mono">
+                تحویل آنی KVM
+              </span>
+            </div>
+
+            <!-- Spec Breakdown List -->
+            <div class="space-y-2.5 text-xs">
+              <div class="flex items-center justify-between text-slate-300">
+                <span>پردازنده انتخابی:</span>
+                <span class="font-bold font-mono text-white" id="summary-cpu">۲ هسته</span>
+              </div>
+              <div class="flex items-center justify-between text-slate-300">
+                <span>حافظه رم DDR5 ECC:</span>
+                <span class="font-bold font-mono text-white" id="summary-ram">۴ گیگابایت</span>
+              </div>
+              <div class="flex items-center justify-between text-slate-300">
+                <span>دیسک ذخیره‌سازی:</span>
+                <span class="font-bold font-mono text-white" id="summary-disk">40GB NVME</span>
+              </div>
+              <div class="flex items-center justify-between text-slate-300">
+                <span>آدرس IPv4 اختصاصی:</span>
+                <span class="font-bold font-mono text-white" id="summary-ip">۱ عدد</span>
+              </div>
+              <div class="flex items-center justify-between text-slate-300">
+                <span>دوره صورتحساب:</span>
+                <span class="font-bold text-white" id="summary-cycle">ماهانه (عادی)</span>
+              </div>
+            </div>
+
+            <!-- Big Price Display -->
+            <div class="pt-4 border-t border-slate-700/60 text-center space-y-1">
+              <span class="text-[11px] text-slate-400 block">مبلغ نهایی قابل پرداخت:</span>
+              <div class="text-3xl sm:text-4xl font-black font-mono text-white tracking-tight" id="live-price-toman">
+                ۲۹۰,۰۰۰ تومان
+              </div>
+              <span class="text-[10px] text-slate-400 font-mono block" id="live-price-sub">
+                محاسبه زنده بر اساس فرمول سخت‌افزار روز
+              </span>
+            </div>
+
+            <!-- Instant Checkout CTA -->
+            <a href="/client" class="w-full py-3.5 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs sm:text-sm font-bold shadow-lg hover:opacity-90 flex items-center justify-center gap-2 transition-opacity cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-2z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+              <span>تکمیل سفارش و تحویل آنی سرور</span>
+            </a>
+
+            <p class="text-[10px] text-slate-400 text-center leading-normal">
+              ترافیک نامحدود، آنتی‌دیداس ۲ ترابیت بر ثانیه و کنسول تصویری وب VNC به رایگان فعال است.
+            </p>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ۴. کاتالوگ جامع محصولات و پلن‌های سرور و گیم‌سرور                        -->
+    <!-- ===================================================================== -->
+    <section id="servers" class="max-w-7xl mx-auto px-4 sm:px-6 mb-20 w-full scroll-mt-24">
+      
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8 pb-4 border-b border-[var(--border-subtle)]">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">پلن‌های پرطرفدار سرور ابری و گیم‌سرور</h2>
+          <span class="text-xs text-[var(--text-muted)]">کانفیگ‌های بهینه‌شده آماده اجرای فوری بدون معطلی</span>
+        </div>
+        <a href="/client" class="text-xs font-bold text-[var(--accent-vivid)] hover:underline flex items-center gap-1">
+          <span>مشاهده سرویس‌های من در پنل کاربری</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"></path></svg>
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="productsGrid">
+        
+        <!-- Product 1: Iran VPS -->
+        <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] flex flex-col justify-between hover:border-[var(--border-hover)] transition-all shadow-sm product-card" data-title="سرور ابری اقتصادی ایران">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">دیتاسنتر تهران</span>
+              <span class="text-xs font-mono font-bold text-[var(--text-muted)]">VPS-IR-01</span>
+            </div>
+            <h3 class="text-base font-bold text-[var(--text-primary)]">سرور ابری اقتصادی ایران</h3>
+            <ul class="space-y-2 text-xs text-[var(--text-secondary)]">
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>۲ هسته پردازنده اختصاصی Intel Xeon</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>۴ گیگابایت رم DDR4 ECC</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>۵۰ گیگابایت حافظه پرسرعت NVMe</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>پورت ۱ گیگابیت متقارن با ترافیک نامحدود</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="pt-5 mt-6 border-t border-[var(--border-subtle)] flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-[var(--text-muted)] block">تعرفه ماهانه:</span>
+              <span class="text-sm font-black font-mono text-[var(--text-primary)]">۱۹۹,۰۰۰ تومان</span>
+            </div>
+            <a href="/client" class="px-4 py-2 rounded-xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 transition-opacity">
+              سفارش آنی
+            </a>
+          </div>
+        </div>
+
+        <!-- Product 2: Germany Hetzner Pro -->
+        <div class="p-6 rounded-3xl border-2 border-[var(--accent-vivid)] bg-[var(--bg-card)] flex flex-col justify-between shadow-md relative product-card" data-title="سرور ابری حرفه‌ای آلمان">
+          <div class="absolute -top-3 right-6 px-3 py-0.5 rounded-full bg-[var(--accent-vivid)] text-white text-[10px] font-bold">
+            پیشنهاد ویژه
+          </div>
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 border border-sky-500/20">دیتاسنتر آلمان (Hetzner)</span>
+              <span class="text-xs font-mono font-bold text-[var(--text-muted)]">VPS-DE-PRO</span>
+            </div>
+            <h3 class="text-base font-bold text-[var(--text-primary)]">سرور ابری حرفه‌ای آلمان</h3>
+            <ul class="space-y-2 text-xs text-[var(--text-secondary)]">
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>۴ هسته پردازنده AMD EPYC 3.4GHz</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>۸ گیگابایت رم DDR4 با فرکانس بالا</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>۱۰۰ گیگابایت دیسک NVMe Enterprise</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>آنتی‌دیداس سخت‌افزاری تا ۱ ترابیت</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="pt-5 mt-6 border-t border-[var(--border-subtle)] flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-[var(--text-muted)] block">تعرفه ماهانه:</span>
+              <span class="text-sm font-black font-mono text-[var(--text-primary)]">۳۸۰,۰۰۰ تومان</span>
+            </div>
+            <a href="/client" class="px-4 py-2 rounded-xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 transition-opacity">
+              سفارش آنی
+            </a>
+          </div>
+        </div>
+
+        <!-- Product 3: Game VMP & FiveM -->
+        <div id="games" class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] flex flex-col justify-between hover:border-[var(--border-hover)] transition-all shadow-sm product-card" data-title="سرور گیم VMP و فایوم">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">گیم‌سرور VMP / فایوم</span>
+              <span class="text-xs font-mono font-bold text-[var(--text-muted)]">GAME-VMP-PRO</span>
+            </div>
+            <h3 class="text-base font-bold text-[var(--text-primary)]">سرور اختصاصی VMP و فایوم</h3>
+            <ul class="space-y-2 text-xs text-[var(--text-secondary)]">
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>کانفیگ بهینه‌شده با فایروال گیم اختصاصی</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>پینگ داخلی زیر ۱۵ میلی‌ثانیه سراسر کشور</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>۶ گیگابایت رم اختصاصی بدون داون‌تایم</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>دیتابیس تیون‌شده MariaDB</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="pt-5 mt-6 border-t border-[var(--border-subtle)] flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-[var(--text-muted)] block">تعرفه ماهانه:</span>
+              <span class="text-sm font-black font-mono text-[var(--text-primary)]">۲۹۰,۰۰۰ تومان</span>
+            </div>
+            <a href="/client" class="px-4 py-2 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-bold hover:opacity-90 transition-opacity">
+              سفارش آنی
+            </a>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ۵. جدول شفافیت نرخ‌های پایه سخت‌افزار (BASE HARDWARE RATES)               -->
+    <!-- ===================================================================== -->
+    <section id="rates" class="max-w-7xl mx-auto px-4 sm:px-6 mb-20 w-full scroll-mt-24">
+      <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-6">
+        
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-4 border-b border-[var(--border-subtle)]">
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-[var(--text-primary)]">جدول شفافیت نرخ‌های پایه سخت‌افزار</h2>
+            <span class="text-xs text-[var(--text-muted)]">کلیه محاسبات اسلایدر و تمدیدهای آتی بر اساس این مقادیر پایه‌گذاری شده‌اند</span>
+          </div>
+          <span class="px-3 py-1 rounded-full text-[10px] font-bold font-mono bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)]">
+            آپدیت روزانه نرخ
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                <th class="py-3 px-4 font-bold">سخت‌افزار</th>
+                <th class="py-3 px-4 font-bold">واحد</th>
+                <th class="py-3 px-4 font-bold">نرخ هر واحد در ماه</th>
+                <th class="py-3 px-4 font-bold">مشخصات و استاندارد فنی</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border-subtle)]">
+              <tr class="hover:bg-[var(--bg-surface)] transition-colors">
+                <td class="py-3.5 px-4 font-bold text-[var(--text-primary)]">پردازنده اختصاصی (CPU Core)</td>
+                <td class="py-3.5 px-4 text-[var(--text-muted)]">هسته</td>
+                <td class="py-3.5 px-4 font-black font-mono text-[var(--accent-vivid)]">۴۵,۰۰۰ تومان</td>
+                <td class="py-3.5 px-4 text-[var(--text-secondary)]">AMD EPYC / Intel Xeon Gold High Clock</td>
+              </tr>
+              <tr class="hover:bg-[var(--bg-surface)] transition-colors">
+                <td class="py-3.5 px-4 font-bold text-[var(--text-primary)]">حافظه رم (RAM)</td>
+                <td class="py-3.5 px-4 text-[var(--text-muted)]">گیگابایت</td>
+                <td class="py-3.5 px-4 font-black font-mono text-[var(--accent-vivid)]">۲۵,۰۰۰ تومان</td>
+                <td class="py-3.5 px-4 text-[var(--text-secondary)]">DDR4 / DDR5 با قابلیت تصحیح خطای ECC</td>
+              </tr>
+              <tr class="hover:bg-[var(--bg-surface)] transition-colors">
+                <td class="py-3.5 px-4 font-bold text-[var(--text-primary)]">دیسک پرسرعت NVMe</td>
+                <td class="py-3.5 px-4 text-[var(--text-muted)]">۱۰ گیگابایت</td>
+                <td class="py-3.5 px-4 font-black font-mono text-[var(--accent-vivid)]">۱۵,۰۰۰ تومان</td>
+                <td class="py-3.5 px-4 text-[var(--text-secondary)]">Samsung Enterprise PCIe Gen4 با خواندن ۷۰۰۰MB/s</td>
+              </tr>
+              <tr class="hover:bg-[var(--bg-surface)] transition-colors">
+                <td class="py-3.5 px-4 font-bold text-[var(--text-primary)]">آدرس آی‌پی (IPv4)</td>
+                <td class="py-3.5 px-4 text-[var(--text-muted)]">عدد</td>
+                <td class="py-3.5 px-4 font-black font-mono text-[var(--accent-vivid)]">۵۰,۰۰۰ تومان</td>
+                <td class="py-3.5 px-4 text-[var(--text-secondary)]">IPv4 تمیز با قابلیت مسیریابی مجدد BGP</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ۶. سیستم‌های امنیتی و گاوصندوق پسورد (SECURITY & VAULT HIGHLIGHTS)        -->
+    <!-- ===================================================================== -->
+    <section id="security" class="max-w-7xl mx-auto px-4 sm:px-6 mb-20 w-full scroll-mt-24">
+      <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <div class="space-y-3">
+          <div class="w-10 h-10 rounded-2xl bg-blue-500/10 text-blue-600 flex items-center justify-center font-bold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          </div>
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">گاوصندوق پسورد Zero-Knowledge</h3>
+          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            کلیدهای دسترسی روت، توکن‌های API و اطلاعات محرمانه دیتابیس به صورت کلاینت-ساید با الگوریتم AES-256 رمزنگاری می‌شوند و هیچ ادمینی به کلیدهای شما دسترسی ندارد.
+          </p>
+        </div>
+
+        <div class="space-y-3">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          </div>
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">آنتی‌دیداس سخت‌افزاری ۲ ترابیت</h3>
+          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            محافظت خودکار در لایه‌های ۳، ۴ و ۷ شبکه با فیلترینگ حملات SYN Flood، UDP Amplification و دیداس‌های پیچیده ماینکرفت در سریع‌ترین زمان ممکن.
+          </p>
+        </div>
+
+        <div class="space-y-3">
+          <div class="w-10 h-10 rounded-2xl bg-purple-500/10 text-purple-600 flex items-center justify-center font-bold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+          </div>
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">ترکر لاگ و پایش زنده تله‌متری</h3>
+          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            گزارش‌گیری دقیق و بی‌درنگ از مصرف منابع سرور، رویدادهای ورود غیرمجاز، استریم لاگ‌های سیستم‌عامل و هشدارهای سررسید تمدید بدون قطعی.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- ۴. فوتر استاندارد اعتماد ایرانیان (IRANIAN ENTERPRISE TRUST FOOTER)       -->
+  <!-- ========================================================================= -->
+  <footer class="mt-auto border-t border-[var(--border-subtle)] bg-[var(--bg-card)] pt-12 pb-8 w-full">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+      
+      <!-- 1. Top Footer Header: Brand & Back to Top -->
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-8 border-b border-[var(--border-subtle)] mb-8">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-[var(--accent-primary)] text-white flex items-center justify-center font-black text-sm shadow-sm">
+            VX
+          </div>
+          <div>
+            <span class="font-black text-base text-[var(--text-primary)] block leading-tight">ونوکس سرور (VenuxServer Ecosystem)</span>
+            <span class="text-xs text-[var(--text-muted)]">زیرساخت ابری پایدار، گیم‌سرورهای نسل جدید و سامانه‌های امنیت هویت</span>
+          </div>
+        </div>
+
+        <button onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="px-4 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-card)] text-xs font-bold text-[var(--text-secondary)] flex items-center gap-2 transition-colors self-end sm:self-auto cursor-pointer">
+          <span>بازگشت به بالای صفحه</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 10l7-7m0 0l7 7m-7-7v18"></path></svg>
+        </button>
+      </div>
+
+      <!-- 2. Main 3-Section Grid (درباره ما، وضعیت پایش شبکه و اکوسیستم، نمادهای اعتماد) -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-[var(--border-subtle)]">
+        
+        <!-- Col 1: درباره ما و اطلاعات تماس مستقیم (Span 4) -->
+        <div class="md:col-span-4 space-y-4">
+          <h4 class="text-xs font-black text-[var(--text-primary)] tracking-wide">درباره ونوکس سرور</h4>
+          <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-justify">
+            ونوکس سرور ارائه‌دهنده سرویس‌های میزبانی ابری KVM، سرورهای پرسرعت با هارد NVMe Gen4، گیم‌سرورهای ماینکرفت با پتروداکتیل، و فایروال ضد تحریم با آنتی‌دیداس سخت‌افزاری تا ۲ ترابیت بر ثانیه است. تحویل کلیه سفارشات به صورت ۱۰۰٪ خودکار در کمتر از ۳۰ ثانیه انجام می‌پذیرد.
+          </p>
+
+          <!-- Direct Contact Box -->
+          <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[var(--text-muted)]">پشتیبانی فوری ۲۴ ساعته:</span>
+              <a href="tel:09120604597" class="font-bold font-mono text-[var(--accent-vivid)] hover:underline flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[var(--status-live)] animate-pulse"></span>
+                ۰۹۱۲۰۶۰۴۵۹۷
+              </a>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[var(--text-muted)]">تلفن دفتر مرکزی:</span>
+              <span class="font-bold font-mono text-[var(--text-primary)]">۰۲۱-۹۱۰۰۸۸۹۹</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[var(--text-muted)]">تلگرام پشتیبانی:</span>
+              <a href="https://t.me/VenuxSupport" target="_blank" rel="noreferrer" class="font-bold font-mono text-[var(--text-primary)] hover:text-[var(--accent-vivid)]">@VenuxSupport</a>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[var(--text-muted)]">ایمیل سازمانی:</span>
+              <span class="font-bold font-mono text-[var(--text-muted)]">support@venuxserver.com</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Col 2: پایش بلادرنگ زیرساخت و پورتال‌های اکوسیستم (Span 5) -->
+        <div class="md:col-span-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-black text-[var(--text-primary)] tracking-wide">وضعیت زنده شبکه و پورتال‌های متصل</h4>
+            <span class="text-[10px] font-mono font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live 99.98%
+            </span>
+          </div>
+
+          <!-- Live Datacenter Ping Status List -->
+          <div class="space-y-2 text-xs">
+            <div class="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span class="font-bold text-[var(--text-primary)]">دیتاسنتر تهران (برج میلاد)</span>
+              </div>
+              <div class="flex items-center gap-3 font-mono text-[10px] text-[var(--text-muted)]">
+                <span>پینگ: <strong class="text-emerald-600">۴ms</strong></span>
+                <span>آپ‌تایم: <strong>۱۰۰٪</strong></span>
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span class="font-bold text-[var(--text-primary)]">دیتاسنتر آلمان (هتزنر کلود)</span>
+              </div>
+              <div class="flex items-center gap-3 font-mono text-[10px] text-[var(--text-muted)]">
+                <span>پینگ: <strong class="text-emerald-600">۴۲ms</strong></span>
+                <span>آپ‌تایم: <strong>۹۹.۹۸٪</strong></span>
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                <span class="font-bold text-[var(--text-primary)]">گاوصندوق پسورد و سیستم‌های امنیتی</span>
+              </div>
+              <div class="flex items-center gap-3 font-mono text-[10px] text-[var(--text-muted)]">
+                <span class="text-blue-600 font-bold">AES-256 Vault</span>
+                <span>آنلاین</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fast Jump to Ecosystem Apps -->
+          <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+            <a href="/client" class="p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] transition-colors flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                <span class="font-bold text-[var(--text-primary)]">پرتال مشتریان</span>
+              </div>
+              <span class="text-[10px] text-[var(--text-muted)]">&larr;</span>
+            </a>
+
+            <a href="/client" class="p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] transition-colors flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                <span class="font-bold text-[var(--text-primary)]">ارسال تیکت</span>
+              </div>
+              <span class="text-[10px] text-[var(--text-muted)]">&larr;</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Col 3: نمادهای رسمی اعتماد و مجوزهای کشوری (Span 3) -->
+        <div class="md:col-span-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-black text-[var(--text-primary)] tracking-wide">مجوزها و نمادهای اعتماد</h4>
+            <span class="text-[10px] text-emerald-600 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full">احراز هویت شده</span>
+          </div>
+
+          <!-- Trust Badges Container (فقط دو نشان رسمی اینماد و ساماندهی) -->
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            
+            <!-- 1. OFFICIAL E-NAMAD BADGE (نماد اعتماد الکترونیکی رسمی وزارت صمت) -->
+            <a href="https://enamad.ir" target="_blank" rel="noreferrer" class="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col items-center text-center group cursor-pointer">
+              <svg class="w-14 h-14 group-hover:scale-105 transition-transform" viewBox="0 0 100 100" fill="none">
+                <path d="M78 52 C75 32, 60 18, 40 20 C22 22, 12 38, 14 56 C16 74, 30 84, 50 82 C64 80, 72 70, 75 60 C75 58, 73 57, 71 58 C66 64, 58 72, 46 72 C32 72, 24 62, 23 48 C23 34, 33 28, 44 28 C56 28, 64 36, 66 48 L32 48 C30 48, 29 50, 30 52 C32 64, 42 66, 50 66 C58 66, 64 62, 68 56 C69 54, 72 52, 78 52 Z M34 42 C36 34, 42 32, 48 32 C54 32, 60 36, 61 42 L34 42 Z" fill="#1D70B8"/>
+                <circle cx="68" cy="24" r="5" fill="#F59E0B"/>
+              </svg>
+              <div class="flex items-center gap-0.5 text-amber-500 text-xs mt-1">
+                <svg class="w-3 h-3 fill-amber-400" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                <svg class="w-3 h-3 fill-amber-400" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+              </div>
+              <span class="text-[10px] font-bold text-slate-800 mt-0.5 leading-tight">نماد اعتماد الکترونیکی</span>
+              <span class="text-[8px] text-slate-500 font-mono mt-0.5">وزارت صمت</span>
+            </a>
+
+            <!-- 2. SAMANDEHI BADGE (نشان ملی ثبت رسانه‌های دیجیتال - ساماندهی) -->
+            <a href="https://samandehi.ir" target="_blank" rel="noreferrer" class="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col items-center text-center group cursor-pointer">
+              <svg class="w-14 h-14 group-hover:scale-105 transition-transform" viewBox="0 0 100 100" fill="none">
+                <circle cx="50" cy="50" r="42" stroke="#0D9488" stroke-width="3" stroke-dasharray="4 2"/>
+                <path d="M50 20 C40 32 32 45 32 58 C32 70 40 78 50 78 C60 78 68 70 68 58 C68 45 60 32 50 20 Z" fill="#0D9488" opacity="0.15"/>
+                <path d="M50 24 C42 36 36 48 36 58 C36 68 42 74 50 74 C58 74 64 68 64 58 C64 48 58 36 50 24 Z" stroke="#0D9488" stroke-width="2.5" fill="none"/>
+                <circle cx="50" cy="54" r="8" fill="#F59E0B"/>
+                <path d="M50 32 L50 42" stroke="#0D9488" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+              <div class="flex items-center gap-0.5 text-emerald-600 text-xs mt-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+              </div>
+              <span class="text-[10px] font-bold text-slate-800 mt-0.5 leading-tight">نشان ملی ثبت دیجیتال</span>
+              <span class="text-[8px] text-slate-500 font-mono mt-0.5">samandehi.ir</span>
+            </a>
+
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 3. Bottom Copyright, Language Selector & Social Row -->
+      <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
+        
+        <div class="flex items-center gap-3">
+          <span>تمامی حقوق مادی و معنوی این سامانه متعلق به <strong>اکوسیستم ونوکس سرور</strong> می‌باشد. &copy; ۲۰۲۶</span>
+        </div>
+
+        <!-- Right side: Language Selector + Vector Social Media Icons -->
+        <div class="flex items-center gap-4">
+          
+          <!-- Language Selector -->
+          <div class="relative group">
+            <button class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors shadow-sm cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+              <span>فارسی (FA)</span>
+              <svg class="w-3 h-3 text-[var(--text-muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            
+            <div class="hidden group-hover:block absolute bottom-full left-0 mb-1.5 w-40 p-1.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-xl z-50 text-[11px]">
+              <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold">
+                <span>فارسی (ایران)</span>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="h-4 w-px bg-[var(--border-subtle)] hidden sm:block"></div>
+
+          <!-- Social Media Icons (100% Monochrome Vector SVGs) -->
+          <div class="flex items-center gap-3.5 text-[var(--text-secondary)]">
+            <!-- Telegram -->
+            <a href="https://t.me/VenuxSupport" target="_blank" rel="noreferrer" title="تلگرام ونوکس" class="hover:text-[var(--accent-vivid)] transition-colors">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.75-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
+            </a>
+            <!-- Instagram -->
+            <a href="#" title="اینستاگرام" class="hover:text-[var(--accent-vivid)] transition-colors">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+            </a>
+            <!-- GitHub -->
+            <a href="#" title="گیت‌هاب" class="hover:text-[var(--accent-vivid)] transition-colors">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+            </a>
+            <!-- Twitter / X -->
+            <a href="#" title="توییتر / X" class="hover:text-[var(--accent-vivid)] transition-colors">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+            </a>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- ========================================================================= -->
+  <!-- ۵. جاوااسکریپت تعاملی (THEME SWITCHER, MOBILE DRAWER, LIVE CALCULATOR)     -->
+  <!-- ========================================================================= -->
+  <script>
+    // ۱. مدیریت دو تمه (Warm Cream / Deep Dark Navy) با ذخیره‌سازی LocalStorage
+    function getCurrentTheme() {
+      return document.documentElement.getAttribute('data-theme') || 'cream';
+    }
+
+    function syncThemeIcons(theme) {
+      const sunIcon = document.getElementById('iconSun');
+      const moonIcon = document.getElementById('iconMoon');
+      if (!sunIcon || !moonIcon) return;
+
+      if (theme === 'navy') {
+        sunIcon.classList.remove('hidden');
+        moonIcon.classList.add('hidden');
+      } else {
+        sunIcon.classList.add('hidden');
+        moonIcon.classList.remove('hidden');
+      }
+    }
+
+    function toggleTheme() {
+      const current = getCurrentTheme();
+      const nextTheme = (current === 'cream') ? 'navy' : 'cream';
+      
+      document.documentElement.setAttribute('data-theme', nextTheme);
+      document.body.setAttribute('data-theme', nextTheme);
+      
+      try {
+        localStorage.setItem('venux_theme', nextTheme);
+      } catch (e) {}
+      
+      syncThemeIcons(nextTheme);
+    }
+
+    // ۲. مدیریت منوی کشویی واکنش‌گرا موبایل (Off-Canvas Drawer)
+    function toggleMobileMenu() {
+      const drawer = document.getElementById('sideDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      if (!drawer || !backdrop) return;
+
+      const isClosed = drawer.classList.contains('translate-x-full');
+
+      if (isClosed) {
+        backdrop.classList.remove('hidden');
+        setTimeout(() => {
+          backdrop.classList.remove('opacity-0');
+          backdrop.classList.add('opacity-100');
+          drawer.classList.remove('translate-x-full');
+          drawer.classList.add('translate-x-0');
+        }, 10);
+      } else {
+        drawer.classList.remove('translate-x-0');
+        drawer.classList.add('translate-x-full');
+        backdrop.classList.remove('opacity-100');
+        backdrop.classList.add('opacity-0');
+        setTimeout(() => {
+          backdrop.classList.add('hidden');
+        }, 300);
+      }
+    }
+
+    // ۳. موتور محاسبه زنده اسلایدر منابع (Interactive Hardware Sliders)
+    document.addEventListener('DOMContentLoaded', function () {
+      const activeTheme = getCurrentTheme();
+      document.body.setAttribute('data-theme', activeTheme);
+      syncThemeIcons(activeTheme);
+
+      const cpuRange   = document.getElementById('cpu-range');
+      const ramRange   = document.getElementById('ram-range');
+      const diskRange  = document.getElementById('disk-range');
+      const ipRange    = document.getElementById('ip-range');
+      const diskTypeEl = document.getElementById('disk-type');
+      let activeCycle  = 'monthly';
+
+      // سوئیچر دوره‌های صورتحساب
+      document.querySelectorAll('.cycle-tab').forEach(tab => {
+        tab.addEventListener('click', function () {
+          document.querySelectorAll('.cycle-tab').forEach(t => {
+            t.classList.remove('active', 'border-[var(--accent-vivid)]', 'bg-[var(--accent-vivid-soft)]', 'text-[var(--accent-vivid)]');
+            t.classList.add('border-[var(--border-subtle)]', 'bg-[var(--bg-card)]', 'text-[var(--text-secondary)]');
+          });
+          this.classList.add('active', 'border-[var(--accent-vivid)]', 'bg-[var(--accent-vivid-soft)]', 'text-[var(--accent-vivid)]');
+          this.classList.remove('border-[var(--border-subtle)]', 'bg-[var(--bg-card)]', 'text-[var(--text-secondary)]');
+          
+          activeCycle = this.getAttribute('data-cycle');
+          document.getElementById('summary-cycle').innerText = this.innerText;
+          calculatePrice();
+        });
+      });
+
+      function updateBadgesAndCalculate() {
+        if (cpuRange) {
+          document.getElementById('cpu-badge').innerText = cpuRange.value + ' هسته';
+          document.getElementById('summary-cpu').innerText = cpuRange.value + ' هسته';
+        }
+        if (ramRange) {
+          document.getElementById('ram-badge').innerText = ramRange.value + ' گیگابایت';
+          document.getElementById('summary-ram').innerText = ramRange.value + ' گیگابایت';
+        }
+        if (diskRange && diskTypeEl) {
+          document.getElementById('disk-badge').innerText = diskRange.value + ' گیگابایت';
+          document.getElementById('summary-disk').innerText = diskRange.value + 'GB ' + diskTypeEl.value.toUpperCase();
+        }
+        if (ipRange) {
+          document.getElementById('ip-badge').innerText = ipRange.value + ' آی‌پی';
+          document.getElementById('summary-ip').innerText = ipRange.value + ' عدد';
+        }
+        calculatePrice();
+      }
+
+      function calculatePrice() {
+        const cpu = parseInt(cpuRange.value) || 2;
+        const ram = parseInt(ramRange.value) || 4;
+        const disk = parseInt(diskRange.value) || 40;
+        const ips = parseInt(ipRange.value) || 1;
+        const isNvme = (diskTypeEl.value === 'nvme');
+
+        // فرمول بر مبنای جدول شفافیت نرخ‌های سخت‌افزار
+        let monthlyTotal = (cpu * 45000) + (ram * 25000) + (disk * (isNvme ? 1500 : 1000)) + (ips * 50000);
+        let multiplier = 1;
+
+        if (activeCycle === 'quarterly') multiplier = 3 * 0.95;
+        else if (activeCycle === 'semi_annually') multiplier = 6 * 0.90;
+        else if (activeCycle === 'annually') multiplier = 12 * 0.85;
+
+        const finalPrice = Math.round(monthlyTotal * multiplier);
+        document.getElementById('live-price-toman').innerText = finalPrice.toLocaleString('fa-IR') + ' تومان';
+      }
+
+      [cpuRange, ramRange, diskRange, ipRange, diskTypeEl].forEach(el => {
+        if (el) el.addEventListener('input', updateBadgesAndCalculate);
+      });
+
+      updateBadgesAndCalculate();
+
+      // فیلتر جستجوی زنده در کاتالوگ کارت‌ها
+      const searchInputs = [document.getElementById('catalogSearchInput'), document.getElementById('headerSearchInput')];
+      searchInputs.forEach(input => {
+        if (!input) return;
+        input.addEventListener('input', function(e) {
+          const val = e.target.value.toLowerCase().trim();
+          document.querySelectorAll('.product-card').forEach(card => {
+            const title = (card.getAttribute('data-title') || '').toLowerCase();
+            const text = card.innerText.toLowerCase();
+            if (!val || title.includes(val) || text.includes(val)) {
+              card.style.display = 'flex';
+            } else {
+              card.style.display = 'none';
+            }
+          });
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,951 @@
+<?php
+/**
+ * vnserver - Client Portal & Customer Operations Controller
+ * مدیریت داشبورد کاربر، سرویس‌های فعال، اکشن‌های سرور (ریبوت/کنسول) و سامانه تیکتینگ
+ */
+
+namespace VnServer\Controllers;
+
+use VnServer\Core\Database;
+use VnServer\Core\PricingEngine;
+use VnServer\Core\VenuxCoreBridge;
+use VnServer\Core\Router;
+
+class ClientController
+{
+    private Database $db;
+    private VenuxCoreBridge $coreBridge;
+
+    public function __construct()
+    {
+        $this->db = Database::getInstance();
+        $this->coreBridge = new VenuxCoreBridge();
+    }
+
+    /**
+     * بررسی احراز هویت مشتری؛ در صورت لاگین نبودن به صفحه ورود هسته منتقل می‌شود
+     */
+    private function requireAuth(): int
+    {
+        if (empty($_SESSION['venux_user']['id'])) {
+            header('Location: /auth/login?next=' . rawurlencode($_SERVER['REQUEST_URI'] ?? '/client'));
+            exit;
+        }
+        return (int)$_SESSION['venux_user']['id'];
+    }
+
+    /**
+     * هندلر بازگشت از لاگین یکپارچه هسته مرکزی (SSO Callback)
+     */
+    public function startLogin(): void
+    {
+        $this->startSso('/user_login.php');
+    }
+
+    public function startRegister(): void
+    {
+        $this->startSso('/register.php');
+    }
+
+    private function startSso(string $page): void
+    {
+        $next = $_GET['next'] ?? '/client';
+        if (!is_string($next) || !preg_match('~^/(?!/)[^\\\\\x00-\x20\x7f]*$~D', $next)) {
+            $next = '/client';
+        }
+
+        $state = bin2hex(random_bytes(32));
+        $verifier = bin2hex(random_bytes(32));
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+        $now = time();
+        $flows = array_filter($_SESSION['venux_sso_flows'] ?? [], static fn(array $flow) => $flow['expires'] >= $now);
+        $flows[$state] = ['next' => $next, 'expires' => $now + 900, 'verifier' => $verifier];
+        $_SESSION['venux_sso_flows'] = array_slice($flows, -5, null, true);
+        header('Cache-Control: no-store');
+        header('Location: ' . VENUX_CORE_URL . $page . '?' . http_build_query([
+            'redirect_uri' => VNSERVER_BASE_URL . '/auth/callback',
+            'state' => $state,
+            'code_challenge' => $challenge,
+        ]));
+        exit;
+    }
+
+    public function authCallback(): void
+    {
+        header('Cache-Control: no-store');
+        header('Referrer-Policy: no-referrer');
+        $code = $_GET['code'] ?? '';
+        $state = $_GET['state'] ?? '';
+        $flow = [];
+        if (is_string($state) && preg_match('/^[a-f0-9]{64}$/D', $state)) {
+            $legacyFlow = $_SESSION['venux_sso'] ?? [];
+            $flow = $_SESSION['venux_sso_flows'][$state] ?? [];
+            if (!$flow && hash_equals($legacyFlow['state'] ?? '', $state)) {
+                $flow = $legacyFlow;
+            }
+        }
+        if (!is_string($code) || !preg_match('/^[a-f0-9]{64}$/D', $code)
+            || ($flow['expires'] ?? 0) < time()) {
+            $_SESSION['flash_error'] = 'درخواست ورود معتبر نیست. لطفاً دوباره وارد شوید.';
+            header('Location: /');
+            exit;
+        }
+
+        unset($_SESSION['venux_sso_flows'][$state], $_SESSION['venux_sso']);
+        $exchange = $this->coreBridge->exchangeCode($code, $flow['verifier'] ?? null);
+        $token = ($exchange['success'] ?? false) === true
+            ? ($exchange['token_data']['token'] ?? $exchange['token'] ?? $exchange['access_token'] ?? '')
+            : '';
+        if (!is_string($token) || $token === '') {
+            $_SESSION['flash_error'] = 'تبادل کد ورود با هسته ونوکس انجام نشد. لطفاً از دکمه ورود دوباره شروع کنید.';
+            header('Location: /');
+            exit;
+        }
+
+        $next = $flow['next'];
+        $res = $this->coreBridge->verifyToken($token);
+        if (!empty($res['success']) && !empty($res['user'])) {
+            session_regenerate_id(true);
+            $_SESSION['venux_token'] = $token;
+            $_SESSION['venux_user']  = $res['user'];
+            try {
+                $this->db->query(
+                    'INSERT INTO vn_users (id, username, display_name, email, phone, last_vnserver_login_at) VALUES (?, ?, ?, ?, ?, NOW())
+                     ON DUPLICATE KEY UPDATE username = VALUES(username), display_name = VALUES(display_name),
+                         email = VALUES(email), phone = VALUES(phone), last_vnserver_login_at = NOW()',
+                    [(int)$res['user']['id'], $res['user']['username'] ?? null, $res['user']['display_name'] ?? null,
+                        $res['user']['email'] ?? null, $res['user']['phone'] ?? null]
+                );
+            } catch (\Throwable $error) {
+                error_log('Local profile contact synchronization failed');
+            }
+            
+            // اگر قبلاً پارامترهای سفارشی ذخیره شده بود
+            if (!empty($_SESSION['pending_order_params'])) {
+                header('Location: /order/checkout?' . http_build_query($_SESSION['pending_order_params']));
+                unset($_SESSION['pending_order_params']);
+                exit;
+            }
+
+            header('Location: ' . $next);
+            exit;
+        }
+
+        $_SESSION['flash_error'] = 'اعتبارسنجی توکن با شکست مواجه شد. لطفاً مجدداً وارد شوید.';
+        header('Location: /');
+        exit;
+    }
+
+    /**
+     * خروج از حساب کاربری
+     */
+    public function logout(): void
+    {
+        unset($_SESSION['venux_user'], $_SESSION['venux_token']);
+        session_destroy();
+        header('Location: /');
+        exit;
+    }
+
+    /**
+     * فروشگاه سرویس‌های جدید (Store / New Order)
+     */
+    public function store(): void
+    {
+        $userId = $this->requireAuth();
+        $currentUser = $_SESSION['venux_user'] ?? [];
+
+        // دریافت کلیه گروه‌های فعال محصولات به همراه تعداد محصولات
+        $groups = $this->db->fetchAll("
+            SELECT g.*, 
+                   pt.name as custom_template_name,
+                   pt.is_free as custom_template_is_free,
+                   pt.rate_cpu_core_irr,
+                   pt.rate_ram_gb_irr,
+                   pt.rate_disk_nvme_irr,
+                   pt.rate_disk_ssd_irr,
+                   pt.rate_extra_ip_irr,
+                   pt.base_fee_irr,
+                   (SELECT COUNT(*) FROM `vn_products` p WHERE p.group_id = g.id AND p.is_active = 1) as products_count
+            FROM `vn_product_groups` g
+            LEFT JOIN `vn_pricing_templates` pt ON g.custom_pricing_template_id = pt.id
+            WHERE g.is_active = 1
+            ORDER BY g.sort_order ASC, g.id ASC
+        ");
+
+        // تعیین گروه فعال (از روی slug یا id)
+        $requestedGroup = trim($_GET['group'] ?? '');
+        $activeGroup = null;
+
+        if (!empty($requestedGroup)) {
+            foreach ($groups as $g) {
+                if ($g['slug'] === $requestedGroup || (string)$g['id'] === $requestedGroup) {
+                    $activeGroup = $g;
+                    break;
+                }
+            }
+        }
+
+        // اگر گروه مشخص نشده بود یا پیدا نشد، اولین گروه انتخاب می‌شود
+        if (!$activeGroup && !empty($groups)) {
+            $activeGroup = $groups[0];
+        }
+
+        // استخراج محصولات فعال گروه جاری
+        $products = [];
+        if ($activeGroup) {
+            $products = $this->db->fetchAll("
+                SELECT p.*,
+                       pt.name as template_name,
+                       pt.is_free as template_is_free,
+                       pt.rate_cpu_core_irr,
+                       pt.rate_ram_gb_irr,
+                       pt.rate_disk_nvme_irr,
+                       pt.rate_disk_ssd_irr,
+                       pt.rate_extra_ip_irr,
+                       pt.base_fee_irr
+                FROM `vn_products` p
+                LEFT JOIN `vn_pricing_templates` pt ON p.pricing_template_id = pt.id
+                WHERE p.group_id = ? AND p.is_active = 1
+                ORDER BY p.sort_order ASC, p.id ASC
+            ", [$activeGroup['id']]);
+        }
+
+        // تمپلیت سرور اختصاصی گروه در صورت فعال بودن
+        $customTemplate = null;
+        if (!empty($activeGroup['allow_custom_specs']) && !empty($activeGroup['custom_pricing_template_id'])) {
+            $customTemplate = $this->db->fetchOne("SELECT * FROM `vn_pricing_templates` WHERE `id` = ?", [$activeGroup['custom_pricing_template_id']]);
+        }
+
+        $pageTitle = 'خرید سرویس جدید' . ($activeGroup ? ' | ' . $activeGroup['name'] : '') . ' | پرتال ونوکس';
+        require_once dirname(__DIR__) . '/views/client/store.php';
+    }
+
+    /**
+     * فرم سفارشی‌سازی و ساخت سرور اختصاصی توسط مشتری
+     */
+    public function customStore(): void
+    {
+        $userId = $this->requireAuth();
+        $currentUser = $_SESSION['venux_user'] ?? [];
+
+        $requestedGroup = trim($_GET['group'] ?? '');
+        
+        // پیدا کردن گروه بر اساس slug یا id
+        $group = null;
+        if (!empty($requestedGroup)) {
+            $group = $this->db->fetchOne("
+                SELECT g.*, pt.name as template_name, pt.is_free as template_is_free,
+                       pt.rate_cpu_core_irr, pt.rate_ram_gb_irr, pt.rate_disk_nvme_irr, pt.rate_disk_ssd_irr,
+                       pt.rate_extra_ip_irr, pt.base_fee_irr,
+                       pt.price_monthly_irr, pt.price_quarterly_irr, pt.price_semiannual_irr, pt.price_annual_irr
+                FROM `vn_product_groups` g
+                LEFT JOIN `vn_pricing_templates` pt ON g.custom_pricing_template_id = pt.id
+                WHERE (g.slug = ? OR g.id = ?) AND g.is_active = 1
+            ", [$requestedGroup, $requestedGroup]);
+        }
+
+        // اگر گروه مشخص نشده یا امکان ساخت سرور اختصاصی ندارد، اولین گروه واجد شرایط را پیدا کن
+        if (!$group || empty($group['allow_custom_specs'])) {
+            $group = $this->db->fetchOne("
+                SELECT g.*, pt.name as template_name, pt.is_free as template_is_free,
+                       pt.rate_cpu_core_irr, pt.rate_ram_gb_irr, pt.rate_disk_nvme_irr, pt.rate_disk_ssd_irr,
+                       pt.rate_extra_ip_irr, pt.base_fee_irr,
+                       pt.price_monthly_irr, pt.price_quarterly_irr, pt.price_semiannual_irr, pt.price_annual_irr
+                FROM `vn_product_groups` g
+                LEFT JOIN `vn_pricing_templates` pt ON g.custom_pricing_template_id = pt.id
+                WHERE g.allow_custom_specs = 1 AND g.is_active = 1
+                ORDER BY g.sort_order ASC, g.id ASC
+                LIMIT 1
+            ");
+        }
+
+        if (!$group) {
+            $_SESSION['flash_error'] = 'در حال حاضر هیچ گروه فعالی با امکان ساخت سرور اختصاصی یافت نشد.';
+            header('Location: /client/store');
+            exit;
+        }
+
+        // پیدا کردن یک محصول پایه از این گروه برای اتصال به ماژول و دیتابیس
+        $baseProduct = $this->db->fetchOne("SELECT * FROM `vn_products` WHERE `group_id` = ? AND `is_active` = 1 ORDER BY `id` ASC LIMIT 1", [$group['id']]);
+        if (!$baseProduct) {
+            // در صورت نبود محصول در گروه، یک محصول مرجع را برمی‌گزینیم
+            $baseProduct = $this->db->fetchOne("SELECT * FROM `vn_products` WHERE `is_active` = 1 ORDER BY `id` ASC LIMIT 1");
+        }
+
+        // استخراج سیستم‌عامل‌های فعال تعریف‌شده توسط ادمین در دیتابیس
+        $osTemplates = $this->db->fetchAll("SELECT * FROM `vn_os_templates` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC");
+
+        $pageTitle = 'ساخت سرور اختصاصی و سفارشی‌سازی منابع (' . $group['name'] . ') | پرتال ونوکس';
+        require_once dirname(__DIR__) . '/views/client/store_custom.php';
+    }
+
+    /**
+     * پردازش یا هدایت سفارش از پرتال فروشگاهی
+     */
+    public function storeCheckout(): void
+    {
+        $this->requireAuth();
+        $params = $_POST ?: $_GET;
+        header('Location: /order/checkout?' . http_build_query($params));
+        exit;
+    }
+
+    /**
+     * پیشخوان و داشبورد پرتال مشتری
+     */
+    public function dashboard(): void
+    {
+        $userId = $this->requireAuth();
+        $userToken = $_SESSION['venux_token'] ?? '';
+
+        // به‌روزرسانی زنده موجودی کیف پول از هسته
+        if ($userToken) {
+            $vRes = $this->coreBridge->verifyToken($userToken);
+            if (!empty($vRes['success']) && isset($vRes['user']['balance_irr'])) {
+                $_SESSION['venux_user']['balance_irr'] = (int)$vRes['user']['balance_irr'];
+            }
+        }
+
+        $servicesCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` WHERE `user_id` = ? AND `status` = 'active'", [$userId]);
+        $ticketsCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_tickets` WHERE `user_id` = ? AND `status` != 'closed'", [$userId]);
+        $unpaidInvoicesCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_invoices` WHERE `user_id` = ? AND `status` = 'unpaid'", [$userId]);
+        $totalInvoicesCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_invoices` WHERE `user_id` = ?", [$userId]);
+
+        $recentServices = $this->db->fetchAll("
+            SELECT s.*, p.name as product_name, p.category 
+            FROM `vn_services` s
+            JOIN `vn_products` p ON s.product_id = p.id
+            WHERE s.user_id = ? AND s.status <> 'terminated'
+            ORDER BY s.id DESC LIMIT 5
+        ", [$userId]);
+
+        $recentTickets = $this->db->fetchAll("
+            SELECT * FROM `vn_tickets` WHERE `user_id` = ? ORDER BY `updated_at` DESC LIMIT 5
+        ", [$userId]);
+
+        $latestNews = $this->db->fetchAll("
+            SELECT * FROM `vn_news` WHERE `is_published` = 1 ORDER BY `is_pinned` DESC, `id` DESC LIMIT 3
+        ");
+
+        $currentUser = $_SESSION['venux_user'] ?? [];
+        require_once dirname(__DIR__) . '/views/client/dashboard.php';
+    }
+
+    /**
+     * لیست تمام سرویس‌های کاربر
+     */
+    public function services(): void
+    {
+        $userId = $this->requireAuth();
+
+        $services = $this->db->fetchAll("
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode
+            FROM `vn_services` s
+            JOIN `vn_products` p ON s.product_id = p.id
+            WHERE s.user_id = ? AND s.status <> 'terminated'
+            ORDER BY s.id DESC
+        ", [$userId]);
+
+        require_once dirname(__DIR__) . '/views/client/services.php';
+    }
+
+    /**
+     * مشاهده جزئیات یک سرور و ابزارهای کنترلی (کنسول VNC، ریبوت و ...)
+     */
+    public function serviceDetail(array $params): void
+    {
+        $userId = $this->requireAuth();
+        $serviceId = (int)($params['id'] ?? 0);
+
+        $service = $this->db->fetchOne("
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config
+            FROM `vn_services` s
+            JOIN `vn_products` p ON s.product_id = p.id
+            WHERE s.id = ? AND s.user_id = ? AND s.status <> 'terminated'
+        ", [$serviceId, $userId]);
+
+        if (!$service) {
+            $_SESSION['flash_error'] = 'سرویس مورد نظر یافت نشد.';
+            header('Location: /client/services');
+            exit;
+        }
+
+        $specs = json_decode($service['specs'] ?? '{}', true) ?: [];
+        $moduleData = \VnServer\Core\ServiceCredentials::reveal(json_decode($service['module_data'] ?? '{}', true) ?: []);
+
+        // بارگذاری ماژول درایور جهت استخراج دکمه‌های کنترلی فرانت‌اند
+        $moduleInstance = (new \VnServer\Core\ModuleRegistry($this->db))->forService($service);
+        $clientActions = [];
+        if ($moduleInstance && $service['status'] === 'active') {
+            $clientActions = $moduleInstance->getClientActions($service);
+        }
+
+        $page = \VnServer\Core\ServicePage::for($service['module'], $this->db);
+        header('Cache-Control: no-store');
+        extract($page->context($moduleInstance, $service, $userId), EXTR_SKIP);
+        require_once dirname(__DIR__) . '/views/client/service_detail.php';
+    }
+
+    /**
+     * اجرای دستور کاربر روی سرور (Reboot, Stop, Start, ...)
+     */
+    public function performServiceAction(array $params): void
+    {
+        $userId = $this->requireAuth();
+        \VnServer\Core\Csrf::check();
+        $serviceId = (int)($params['id'] ?? 0);
+        $action = $params['action'] ?? '';
+
+        $service = $this->db->fetchOne("SELECT * FROM `vn_services` WHERE `id` = ? AND `user_id` = ?", [$serviceId, $userId]);
+        if (!$service) {
+            Router::json(['success' => false, 'message' => 'سرویس یافت نشد.'], 404);
+        }
+
+        if ($action === 'rename') {
+            $input = $_POST['server_name'] ?? null;
+            $name = is_string($input) ? preg_replace('/^\s+|\s+$/u', '', $input) : null;
+            if ($service['status'] === 'terminated') {
+                $_SESSION['flash_error'] = 'نام سرویس خاتمه‌یافته قابل تغییر نیست.';
+            } elseif ($name === null || !preg_match('/\A[^\p{Cc}]{1,150}\z/u', $name)) {
+                $_SESSION['flash_error'] = 'نام سرویس باید بین ۱ تا ۱۵۰ کاراکتر باشد.';
+            } else {
+                $this->db->update('vn_services', ['server_name' => $name], "id = ? AND user_id = ? AND status <> 'terminated'", [$serviceId, $userId]);
+                $_SESSION['flash_success'] = 'نام سرویس به‌روز شد.';
+            }
+            header('Location: /client/services/' . $serviceId, true, 303);
+            exit;
+        }
+
+        if ($service['status'] !== 'active') {
+            http_response_code(409);
+            return;
+        }
+
+        $moduleInstance = (new \VnServer\Core\ModuleRegistry($this->db))->forService($service);
+        if (!$moduleInstance) {
+            Router::json(['success' => false, 'message' => 'ماژول این سرویس یافت نشد.'], 400);
+        }
+
+        \VnServer\Core\ServicePage::for($service['module'], $this->db)
+            ->action($moduleInstance, $service, $userId, $action);
+
+        $service['module_data'] = json_decode($service['module_data'] ?? '{}', true) ?: [];
+        $result = $moduleInstance->executeClientAction($action, $service);
+
+        if (!empty($result['success']) && !empty($result['redirect_url']) && !Router::isJsonRequest()) {
+            header('Referrer-Policy: no-referrer');
+            header('Cache-Control: no-store');
+            header('Location: ' . $result['redirect_url'], true, 303);
+            exit;
+        }
+        if (Router::isJsonRequest()) {
+            Router::json($result);
+        } else {
+            if ($result['success']) {
+                $_SESSION['flash_success'] = $result['message'];
+            } else {
+                $_SESSION['flash_error'] = $result['message'];
+            }
+            header('Location: /client/services/' . $serviceId);
+            exit;
+        }
+    }
+
+    /**
+     * لیست تیکت‌های پشتیبانی
+     */
+    public function tickets(): void
+    {
+        $userId = $this->requireAuth();
+
+        $tickets = $this->db->fetchAll("
+            SELECT t.*, s.server_name, d.name as department_name
+            FROM `vn_tickets` t
+            LEFT JOIN `vn_services` s ON t.service_id = s.id
+            LEFT JOIN `vn_ticket_departments` d ON t.department = d.slug
+            WHERE t.user_id = ?
+            ORDER BY t.updated_at DESC
+        ", [$userId]);
+
+        require_once dirname(__DIR__) . '/views/client/tickets.php';
+    }
+
+    /**
+     * فرم ایجاد تیکت جدید
+     */
+    public function newTicketForm(): void
+    {
+        $userId = $this->requireAuth();
+
+        $userServices = $this->db->fetchAll("
+            SELECT id, server_name, ip_address FROM `vn_services` WHERE `user_id` = ? AND `status` != 'terminated'
+        ", [$userId]);
+
+        $departments = $this->db->fetchAll("
+            SELECT * FROM `vn_ticket_departments` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC
+        ");
+
+        require_once dirname(__DIR__) . '/views/client/new_ticket.php';
+    }
+
+    /**
+     * ثبت تیکت جدید
+     */
+    public function submitNewTicket(): void
+    {
+        $userId = $this->requireAuth();
+        \VnServer\Core\Csrf::check();
+
+        $subject    = (is_string($_POST['subject'] ?? null) ? trim($_POST['subject']) : '');
+        $department = $_POST['department'] ?? 'general';
+        $priority   = $_POST['priority'] ?? 'normal';
+        $serviceId  = !empty($_POST['service_id']) ? (int)$_POST['service_id'] : null;
+        $message    = (is_string($_POST['message'] ?? null) ? trim($_POST['message']) : '');
+
+        if ($subject === '' || strlen($subject) > 255 || $message === '' || strlen($message) > 16000) {
+            $_SESSION['flash_error'] = 'عنوان و متن تیکت نمی‌تواند خالی باشد.';
+            header('Location: /client/tickets/new');
+            exit;
+        }
+
+        if (!is_string($department) || !$this->db->fetchOne('SELECT id FROM vn_ticket_departments WHERE slug = ? AND is_active = 1', [$department])
+            || !in_array($priority, ['low', 'normal', 'high', 'urgent'], true)
+            || ($serviceId && !$this->db->fetchOne("SELECT id FROM vn_services WHERE id = ? AND user_id = ? AND status <> 'terminated'", [$serviceId, $userId]))) {
+            $_SESSION['flash_error'] = 'دپارتمان، اولویت یا سرویس انتخاب‌شده معتبر نیست.';
+            header('Location: /client/tickets/new');
+            exit;
+        }
+
+        // آپلود فایل پیوست در صورت وجود
+        $attachmentPath = null;
+        try {
+            $attachmentPath = $this->handleFileUpload();
+            $this->db->beginTransaction();
+
+        $ticketNumber = 'TK-' . date('Ymd') . '-' . bin2hex(random_bytes(6));
+        $ticketId = $this->db->insert('vn_tickets', [
+            'ticket_number' => $ticketNumber,
+            'user_id'       => $userId,
+            'service_id'    => $serviceId,
+            'department'    => $department,
+            'subject'       => $subject,
+            'priority'      => $priority,
+            'status'        => 'open',
+            'created_at'    => date('Y-m-d H:i:s'),
+            'updated_at'    => date('Y-m-d H:i:s')
+        ]);
+
+        $this->db->insert('vn_ticket_replies', [
+            'ticket_id'       => $ticketId,
+            'user_id'         => $userId,
+            'is_admin'        => 0,
+            'message'         => $message,
+            'attachment_path' => $attachmentPath,
+            'created_at'      => date('Y-m-d H:i:s')
+        ]);
+
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            if ($this->db->getPdo()->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($attachmentPath) {
+                @unlink(dirname(__DIR__) . $attachmentPath);
+            }
+            $_SESSION['flash_error'] = $error instanceof \DomainException ? $error->getMessage() : 'ثبت پیام یا پیوست انجام نشد.';
+            header('Location: ' . '/client/tickets/new', true, 303);
+            exit;
+        }
+        $_SESSION['flash_success'] = "تیکت شما با شماره {$ticketNumber} با موفقیت ثبت شد و کارشناسان در اسرع وقت پاسخ خواهند داد.";
+        header('Location: /client/tickets/' . $ticketId);
+        exit;
+    }
+
+    /**
+     * نمایش صفحه تیکت و گفت‌وگوها
+     */
+    public function ticketDetail(array $params): void
+    {
+        $userId = $this->requireAuth();
+        $ticketId = (int)($params['id'] ?? 0);
+
+        $ticket = $this->db->fetchOne("
+            SELECT t.*, s.server_name, s.ip_address
+            FROM `vn_tickets` t
+            LEFT JOIN `vn_services` s ON t.service_id = s.id
+            WHERE t.id = ? AND t.user_id = ?
+        ", [$ticketId, $userId]);
+
+        if (!$ticket) {
+            $_SESSION['flash_error'] = 'تیکت مورد نظر یافت نشد.';
+            header('Location: /client/tickets');
+            exit;
+        }
+
+        $replies = $this->db->fetchAll("
+            SELECT * FROM `vn_ticket_replies` WHERE `ticket_id` = ? ORDER BY `id` ASC
+        ", [$ticketId]);
+
+        require_once dirname(__DIR__) . '/views/client/ticket_detail.php';
+    }
+
+    /**
+     * ارسال پاسخ جدید مشتری در تیکت
+     */
+    public function replyTicket(array $params): void
+    {
+        $userId = $this->requireAuth();
+        \VnServer\Core\Csrf::check();
+        $ticketId = (int)($params['id'] ?? 0);
+        if (!$this->db->fetchOne("SELECT id FROM vn_tickets WHERE id = ? AND user_id = ? AND status <> 'closed'", [$ticketId, $userId])) {
+            http_response_code(404);
+            return;
+        }
+        $message = (is_string($_POST['message'] ?? null) ? trim($_POST['message']) : '');
+
+        if ($message === '' || strlen($message) > 16000) {
+            $_SESSION['flash_error'] = 'متن پاسخ نمی‌تواند خالی باشد.';
+            header('Location: /client/tickets/' . $ticketId);
+            exit;
+        }
+
+        $attachmentPath = null;
+        try {
+            $attachmentPath = $this->handleFileUpload();
+            $this->db->beginTransaction();
+            if (!$this->db->fetchOne("SELECT id FROM vn_tickets WHERE id = ? AND user_id = ? AND status <> 'closed' FOR UPDATE", [$ticketId, $userId])) {
+                throw new \DomainException('تیکت برای پاسخ‌گویی در دسترس نیست.');
+            }
+
+        $this->db->insert('vn_ticket_replies', [
+            'ticket_id'       => $ticketId,
+            'user_id'         => $userId,
+            'is_admin'        => 0,
+            'message'         => $message,
+            'attachment_path' => $attachmentPath,
+            'created_at'      => date('Y-m-d H:i:s')
+        ]);
+
+        // تغییر وضعیت به پاسخ مشتری
+        $this->db->update('vn_tickets', [
+            'status'     => 'customer_reply',
+            'updated_at' => date('Y-m-d H:i:s')
+        ], 'id = ?', [$ticketId]);
+
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            if ($this->db->getPdo()->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($attachmentPath) {
+                @unlink(dirname(__DIR__) . $attachmentPath);
+            }
+            $_SESSION['flash_error'] = $error instanceof \DomainException ? $error->getMessage() : 'ثبت پیام یا پیوست انجام نشد.';
+            header('Location: ' . '/client/tickets/' . $ticketId, true, 303);
+            exit;
+        }
+        $_SESSION['flash_success'] = 'پاسخ شما با موفقیت ارسال شد.';
+        header('Location: /client/tickets/' . $ticketId);
+        exit;
+    }
+
+    /**
+     * لیست فاکتورهای مالی مشتری
+     */
+    public function invoices(): void
+    {
+        $userId = $this->requireAuth();
+
+        $invoices = $this->db->fetchAll("
+            SELECT i.*, s.server_name, s.status AS service_status, s.next_due_date, o.delivery_state
+            FROM `vn_invoices` i
+            LEFT JOIN `vn_services` s ON i.service_id = s.id
+            LEFT JOIN vn_orders o ON o.id = i.order_id
+            WHERE i.user_id = ?
+            ORDER BY i.id DESC
+        ", [$userId]);
+
+        $pendingOrders = $this->db->fetchAll(
+            "SELECT id, order_number, total_amount_irr, delivery_state FROM vn_orders WHERE user_id = ? AND status = 'pending_payment' AND checkout_key IS NOT NULL",
+            [$userId]
+        );
+        $_SESSION['renewal_csrf'] ??= bin2hex(random_bytes(32));
+        require_once dirname(__DIR__) . '/views/client/invoices.php';
+    }
+
+    public function payRenewal(array $params): void
+    {
+        $userId = $this->requireAuth();
+        $csrf = $_POST['csrf'] ?? null;
+        if (!is_string($csrf) || !isset($_SESSION['renewal_csrf'])
+            || !hash_equals($_SESSION['renewal_csrf'], $csrf)) {
+            http_response_code(403);
+            return;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $invoice = $this->db->fetchOne(
+                "SELECT i.* FROM vn_invoices i JOIN vn_services s ON s.id = i.service_id
+                 WHERE i.id = ? AND i.user_id = ? AND i.type = 'renewal' AND i.status = 'unpaid'
+                   AND s.user_id = i.user_id AND s.next_due_date = i.due_date
+                   AND s.status IN ('active', 'suspended') FOR UPDATE",
+                [(int)($params['id'] ?? 0), $userId]
+            );
+            if ($invoice) {
+                $amount = (int)$invoice['amount_irr'];
+                $previous = $invoice['core_invoice_num'];
+                $idempotencyKey = null;
+                if ($previous) {
+                    $status = $this->coreBridge->getInvoiceStatus($previous);
+                    $gatewayStatus = $status['invoice']['status'] ?? '';
+                    if (($status['success'] ?? false) === true && $gatewayStatus === 'paid') {
+                        $this->db->commit();
+                        $this->confirmRenewal($invoice['invoice_number'], $previous);
+                    }
+                    if (($status['success'] ?? false) === true && $gatewayStatus === 'pending') {
+                        $this->db->commit();
+                        header('Location: ' . VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $previous]), true, 303);
+                        exit;
+                    }
+                    if (($status['success'] ?? false) !== true || !in_array($gatewayStatus, ['cancelled', 'failed'], true)) {
+                        $_SESSION['flash_error'] = 'وضعیت فاکتور قبلی درگاه مشخص نیست. پرداخت را با پشتیبانی پیگیری کنید.';
+                        $this->db->commit();
+                        header('Location: /client/invoices', true, 303);
+                        exit;
+                    }
+                    $idempotencyKey = hash('sha256', $invoice['invoice_number'] . ':' . $previous);
+                }
+                if ($amount >= 10000 && $amount % 10 === 0) {
+                    $response = $this->coreBridge->createInvoice(
+                        $amount, $invoice['description'], VNSERVER_BASE_URL . '/order/callback',
+                        $invoice['invoice_number'], $_SESSION['venux_token'] ?? null, $userId, $idempotencyKey
+                    );
+                    $gateway = $response['invoice'] ?? [];
+                    if (($response['success'] ?? false) === true && !empty($gateway['invoice_num']) && !empty($gateway['payment_url'])) {
+                        $updated = $this->db->update('vn_invoices', [
+                            'core_invoice_num' => $gateway['invoice_num'],
+                            'payment_method' => 'gateway'
+                        ], "id = ? AND status = 'unpaid' AND core_invoice_num <=> ?", [$invoice['id'], $previous]);
+                        if ($updated === 1 || $this->db->fetchOne(
+                            "SELECT id FROM vn_invoices WHERE id = ? AND status = 'unpaid' AND core_invoice_num = ?",
+                            [$invoice['id'], $gateway['invoice_num']]
+                        )) {
+                            $this->db->commit();
+                            header('Location: ' . $gateway['payment_url'], true, 303);
+                            exit;
+                        }
+                    }
+                }
+            }
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            if ($this->db->getPdo()->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('Could not start renewal payment: ' . $error->getMessage());
+        }
+
+        $_SESSION['flash_error'] = 'درگاه پرداخت این فاکتور در دسترس نیست.';
+        header('Location: /client/invoices', true, 303);
+        exit;
+    }
+
+    public function confirmRenewal(string $orderNumber, string $invoiceNumber): void
+    {
+        $invoice = $this->db->fetchOne(
+            "SELECT * FROM vn_invoices WHERE invoice_number = ? AND type = 'renewal' AND payment_method = 'gateway'",
+            [$orderNumber]
+        );
+        $renewal = new \VnServer\Core\RenewalPayment($this->db, $this->coreBridge);
+        if (!$invoice || $invoice['core_invoice_num'] !== $invoiceNumber || !$renewal->recordGatewayPayment($invoice)) {
+            $_SESSION['flash_error'] = 'پرداخت تمدید هنوز تأیید نشده است.';
+        } else {
+            $_SESSION['flash_success'] = 'پرداخت تمدید تأیید شد. وضعیت سرویس پس از پردازش به‌روزرسانی می‌شود.';
+        }
+
+        header('Location: /client/invoices', true, 303);
+        exit;
+    }
+
+    /**
+     * لیست اخبار و اطلاعیه‌های سامانه برای مشتریان
+     */
+    public function news(): void
+    {
+        $userId = !empty($_SESSION['venux_user']['id']) ? (int)$_SESSION['venux_user']['id'] : null;
+        $currentUser = $_SESSION['venux_user'] ?? [];
+
+        $newsList = $this->db->fetchAll("
+            SELECT * FROM `vn_news` 
+            WHERE `is_published` = 1 
+            ORDER BY `is_pinned` DESC, `id` DESC
+        ");
+
+        $pageTitle = 'اخبار و اطلاعیه‌های سامانه | پرتال مشتریان ونوکس';
+        require_once dirname(__DIR__) . '/views/client/news.php';
+    }
+
+    /**
+     * مشاهده متن کامل یک خبر یا اطلاعیه
+     */
+    public function newsDetail(array $params): void
+    {
+        $userId = !empty($_SESSION['venux_user']['id']) ? (int)$_SESSION['venux_user']['id'] : null;
+        $currentUser = $_SESSION['venux_user'] ?? [];
+        $idOrSlug = $params['id'] ?? '';
+
+        $article = $this->db->fetchOne("
+            SELECT * FROM `vn_news` 
+            WHERE (`id` = ? OR `slug` = ?) AND `is_published` = 1
+        ", [$idOrSlug, $idOrSlug]);
+
+        if (!$article) {
+            header('Location: /client/news');
+            exit;
+        }
+
+        try {
+            $this->db->query("UPDATE `vn_news` SET `views_count` = `views_count` + 1 WHERE id = ?", [$article['id']]);
+        } catch (\Throwable $t) {}
+
+        $recentNews = $this->db->fetchAll("
+            SELECT * FROM `vn_news` 
+            WHERE `is_published` = 1 AND id != ? 
+            ORDER BY id DESC LIMIT 5
+        ", [$article['id']]);
+
+        $pageTitle = $article['title'] . ' | اخبار ونوکس سرور';
+        require_once dirname(__DIR__) . '/views/client/news_detail.php';
+    }
+
+    public function downloadTicketAttachment(array $params): void
+    {
+        $userId = (int)($_SESSION['venux_user']['id'] ?? 0);
+        $admin = \VnServer\Core\StaffAccess::userId() > 0;
+        $attachment = $this->db->fetchOne(
+            'SELECT r.attachment_path FROM vn_ticket_replies r JOIN vn_tickets t ON t.id = r.ticket_id
+             WHERE r.id = ? AND (t.user_id = ? OR ? = 1)',
+            [(int)$params['id'], $userId, $admin ? 1 : 0]
+        );
+        $name = basename($attachment['attachment_path'] ?? '');
+        if ((!$userId && !$admin) || !preg_match('/^att_[a-f0-9_]+\.[a-z]+$/D', $name)) {
+            http_response_code(404);
+            return;
+        }
+        $file = dirname(__DIR__) . '/uploads/tickets/' . $name;
+        if (!is_file($file)) {
+            http_response_code(404);
+            return;
+        }
+        header('Content-Type: application/octet-stream');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        readfile($file);
+    }
+
+    private function handleFileUpload(): ?string
+    {
+        $file = $_FILES['attachment'] ?? null;
+        if (!$file || $file['error'] === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        $types = [
+            'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif',
+            'pdf' => 'application/pdf', 'txt' => 'text/plain', 'log' => 'text/plain', 'zip' => 'application/zip',
+        ];
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] < 1 || $file['size'] > 10485760
+            || !isset($types[$ext]) || (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) !== $types[$ext]) {
+            throw new \DomainException('نوع یا حجم پیوست معتبر نیست. سقف حجم ۱۰ مگابایت است.');
+        }
+        $dir = dirname(__DIR__) . '/uploads/tickets';
+        if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
+            throw new \RuntimeException('Attachment directory unavailable');
+        }
+        $name = 'att_' . bin2hex(random_bytes(16)) . '.' . $ext;
+        if (!move_uploaded_file($file['tmp_name'], $dir . '/' . $name)) {
+            throw new \RuntimeException('Attachment could not be saved');
+        }
+        return '/uploads/tickets/' . $name;
+    }
+
+    public function profile(): void
+    {
+        $userId = $this->requireAuth();
+        $currentUser = $_SESSION['venux_user'] ?? [];
+
+        // ایجاد جدول vn_users در صورت عدم وجود جهت ذخیره ایمن تغییرات پروفایل
+        try {
+            $this->db->query("
+                CREATE TABLE IF NOT EXISTS `vn_users` (
+                    `id` BIGINT UNSIGNED NOT NULL,
+                    `username` VARCHAR(100) NULL,
+                    `display_name` VARCHAR(150) NULL,
+                    `email` VARCHAR(191) NULL,
+                    `phone` VARCHAR(50) NULL,
+                    `password` VARCHAR(255) NULL,
+                    `created_at` DATETIME NULL,
+                    `updated_at` DATETIME NULL,
+                    PRIMARY KEY (`id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+
+            // بررسی وجود رکورد کاربر در دیتابیس
+            $localUser = $this->db->fetchOne("SELECT * FROM `vn_users` WHERE `id` = ?", [$userId]);
+            if ($localUser) {
+                if (!empty($localUser['display_name'])) $currentUser['display_name'] = $localUser['display_name'];
+                if (!empty($localUser['email'])) $currentUser['email'] = $localUser['email'];
+                if (!empty($localUser['phone'])) $currentUser['phone'] = $localUser['phone'];
+                if (!empty($localUser['username'])) $currentUser['username'] = $localUser['username'];
+                $_SESSION['venux_user'] = array_merge($_SESSION['venux_user'], $currentUser);
+            } else {
+                $this->db->query("
+                    INSERT INTO `vn_users` (`id`, `username`, `display_name`, `email`, `phone`, `created_at`, `updated_at`)
+                    VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+                    ON DUPLICATE KEY UPDATE `updated_at` = NOW()
+                ", [
+                    $userId,
+                    $currentUser['username'] ?? '',
+                    $currentUser['display_name'] ?? '',
+                    $currentUser['email'] ?? '',
+                    $currentUser['phone'] ?? ''
+                ]);
+            }
+        } catch (\Throwable $t) {
+            error_log("Profile sync error: " . $t->getMessage());
+        }
+
+        $servicesCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` WHERE `user_id` = ? AND `status` = 'active'", [$userId]);
+        $ticketsCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_tickets` WHERE `user_id` = ? AND `status` != 'closed'", [$userId]);
+
+        $pageTitle = 'مشخصات من و تنظیمات حساب | پرتال مشتریان ونوکس';
+        require_once dirname(__DIR__) . '/views/client/profile.php';
+    }
+
+    /**
+     * به‌روزرسانی مشخصات و تغییر رمز عبور کاربر
+     */
+    public function updateProfile(): void
+    {
+        $userId = $this->requireAuth();
+        \VnServer\Core\Csrf::check();
+        $currentUser = $_SESSION['venux_user'] ?? [];
+
+        $displayName = trim($_POST['display_name'] ?? '');
+        if ($displayName === '' || strlen($displayName) > 150) {
+            $_SESSION['flash_error'] = 'نام نمایشی معتبر نیست.';
+        } else {
+            $this->db->query(
+                'INSERT INTO vn_users (id, display_name) VALUES (?, ?) ON DUPLICATE KEY UPDATE display_name = VALUES(display_name)',
+                [$userId, $displayName]
+            );
+            $_SESSION['venux_user']['display_name'] = $displayName;
+            $_SESSION['flash_success'] = 'نام نمایشی ذخیره شد.';
+        }
+        header('Location: /client/profile', true, 303);
+        exit;
+    }
+}

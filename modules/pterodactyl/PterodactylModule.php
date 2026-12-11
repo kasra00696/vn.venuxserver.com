@@ -1,0 +1,700 @@
+<?php
+/**
+ * vnserver - Pterodactyl Game Server Module
+ * یکپارچه‌سازی کامل گیم‌سرورها با کنترل‌پنل Pterodactyl Application & Client API
+ * پشتیبانی از تنظیمات حرفه‌ای مشابه WHMCS: Nests, Eggs, Allocations, Port Ranges, Dedicated/Shared IP, OOM Killer
+ */
+
+namespace VnServer\Modules\Pterodactyl;
+
+use VnServer\Core\BaseServiceModule;
+
+class PterodactylModule extends BaseServiceModule
+{
+    private string $panelUrl;
+    private string $apiKey;
+
+    public const LABEL = 'پتروداکتیل (Pterodactyl Game Server)';
+    public const HTTP_PORT = '443';
+    public const HTTPS_PORT = '443';
+    public const KEY_LABEL = 'کلید اختصاصی اپلیکیشن پتروداکتیل';
+    public const SECRET_LABEL = 'تکرار کلید یا توکن ثانویه';
+
+    public static function connect(array $target, array $config): ?static
+    {
+        $config['client_api_key'] = getenv('VNSERVER_PTERODACTYL_CLIENT_KEY_' . (int)$target['id']) ?: '';
+        return new static($config);
+    }
+
+    public function __construct(array $moduleConfig = [])
+    {
+        parent::__construct($moduleConfig);
+        $this->panelUrl = rtrim($moduleConfig['panel_url'] ?? getenv('PTERODACTYL_URL') ?: 'https://game.venuxserver.com', '/');
+        $this->apiKey   = $moduleConfig['api_key'] ?? getenv('PTERODACTYL_API_KEY') ?: 'ptla_venux_pterodactyl_demo_key';
+    }
+
+    public function getManifest(): array
+    {
+        $jsonFile = __DIR__ . '/module.json';
+        if (file_exists($jsonFile)) {
+            return json_decode(file_get_contents($jsonFile), true) ?: [];
+        }
+        return [
+            'name'    => 'Pterodactyl Game Server Engine',
+            'slug'    => 'pterodactyl',
+            'version' => '2.5.0',
+            'author'  => 'VenuxServer Engineering'
+        ];
+    }
+
+    public function renderProductConfigForm(array $context = []): string
+    {
+        $servers = $context['servers'] ?? [];
+        $adminSlug = $context['adminSlug'] ?? 'vx-manage-x79';
+        ob_start();
+        require __DIR__ . '/config_form.php';
+        return ob_get_clean();
+    }
+
+    public function getProductConfigFields(): array
+    {
+        return [
+            'nest_id' => [
+                'label'       => 'شناسه Nest (مجموعه بازی)',
+                'type'        => 'number',
+                'default'     => 1,
+                'description' => 'شناسه Nest در پنل پتروداکتیل (مثال: ۱ برای ماینکرفت)'
+            ],
+            'egg_id' => [
+                'label'       => 'شناسه Egg (کانفیگ بازی)',
+                'type'        => 'number',
+                'default'     => 2,
+                'description' => 'شناسه Egg در پتروداکتیل (مثال: Paper یا Purpur)'
+            ],
+            'cpu_limit' => [
+                'label'       => 'سقف درصد پردازنده (CPU Limit %)',
+                'type'        => 'number',
+                'default'     => 100,
+                'description' => 'درصد توان پردازشی مجاز (۱۰۰ برای ۱ هسته، ۲۰۰ برای ۲ هسته، ۰ برای نامحدود)'
+            ],
+            'memory_mb' => [
+                'label'       => 'حافظه RAM بر حسب مگابایت (Memory MB)',
+                'type'        => 'number',
+                'default'     => 2048,
+                'description' => 'مقدار حافظه رم مجاز سرور بازی'
+            ],
+            'swap_mb' => [
+                'label'       => 'حافظه مجازی (Swap MB)',
+                'type'        => 'number',
+                'default'     => 0,
+                'description' => 'مقدار حافظه سواپ (۰ برای غیرفعال)'
+            ],
+            'disk_mb' => [
+                'label'       => 'فضای دیسک (Disk Space MB)',
+                'type'        => 'number',
+                'default'     => 10240,
+                'description' => 'میزان فضای هارد دیسک بر حسب مگابایت'
+            ],
+            'io_weight' => [
+                'label'       => 'وزن دیسک (Block IO Weight)',
+                'type'        => 'number',
+                'default'     => 500,
+                'description' => 'اولویت ورودی/خروجی دیسک (۱۰ الی ۱۰۰۰، پیش‌فرض ۵۰۰)'
+            ],
+            'docker_image' => [
+                'label'       => 'ایمیج داکر (Docker Image)',
+                'type'        => 'text',
+                'default'     => 'ghcr.io/pterodactyl/yolks:java_21',
+                'description' => 'آدرس مخزن داکر برای اجرای گیم‌سرور'
+            ],
+            'startup_cmd' => [
+                'label'       => 'دستور راه‌اندازی (Startup Command)',
+                'type'        => 'text',
+                'default'     => 'java -Xms128M -XX:MaxRAMPercentage=95.0 -jar {{SERVER_JARFILE}}',
+                'description' => 'دستور اجرای سرور بازی'
+            ],
+            'location_id' => [
+                'label'       => 'شناسه لوکیشن دیتاسنتر (Location ID)',
+                'type'        => 'number',
+                'default'     => 1,
+                'description' => 'شناسه موقعیت جغرافیایی نودها در پتروداکتیل'
+            ],
+            'dedicated_ip' => [
+                'label'       => 'آی‌پی اختصاصی (Dedicated IP)',
+                'type'        => 'boolean',
+                'default'     => false,
+                'description' => 'آیا سرور روی آی‌پی اختصاصی یا آی‌پی اشتراکی راه‌اندازی شود'
+            ],
+            'allocations' => [
+                'label'       => 'تعداد کل پورت‌ها (Total Allocations)',
+                'type'        => 'number',
+                'default'     => 1,
+                'description' => 'تعداد پورت‌های اختصاصی/اشتراکی به سرور (مثلاً ۲ پورت: یک پورت اصلی + یک پورت کمکی)'
+            ],
+            'port_ranges' => [
+                'label'       => 'محدوده پورت (Port Ranges)',
+                'type'        => 'text',
+                'default'     => '',
+                'description' => 'محدوده پورت مجاز (مثال: 25565-25600 یا خالی برای تخصیص خودکار از استخر پورت نود)'
+            ],
+            'databases' => [
+                'label'       => 'سقف دیتابیس (Databases Limit)',
+                'type'        => 'number',
+                'default'     => 1,
+                'description' => 'تعداد مجاز دیتابیس MySQL برای گیم‌سرور'
+            ],
+            'backups' => [
+                'label'       => 'سقف بکاپ (Backups Limit)',
+                'type'        => 'number',
+                'default'     => 2,
+                'description' => 'تعداد مجاز نسخه پشتیبان'
+            ],
+            'disable_oom_killer' => [
+                'label'       => 'غیرفعال‌سازی OOM Killer',
+                'type'        => 'boolean',
+                'default'     => false,
+                'description' => 'جلوگیری از بسته شدن اجباری سرور هنگام پر شدن رم'
+            ]
+        ];
+    }
+
+    /**
+     * ساخت و تحویل خودکار گیم‌سرور در کنترل‌پنل Pterodactyl
+     */
+    public function validateProvisioning(array $product, array $specs): ?string
+    {
+        try {
+            $this->prepareModuleConfig($product);
+            return null;
+        } catch (\DomainException $error) {
+            return $error->getMessage();
+        }
+    }
+
+    public function eggVariables(int $nest, int $egg): array
+    {
+        $data = $this->callPanelApi('GET', $this->panelUrl . "/api/application/nests/$nest/eggs/$egg?include=variables",
+            ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json'], null, 8, $diagnostic)['attributes'] ?? [];
+        $variables = $data['relationships']['variables']['data'] ?? null;
+        if ($egg < 1 || (int)($data['id'] ?? 0) !== $egg || !is_array($variables)) {
+            throw new \DomainException($this->describeProvisionFailure('خواندن متغیرهای Egg', $diagnostic));
+        }
+        return array_column($variables, 'attributes');
+    }
+
+    public function prepareModuleConfig(array $product, string $corrections = '', bool $checkLocation = true): array
+    {
+        $config = json_decode($product['module_config'] ?? '{}', true) ?: [];
+        $variables = $this->eggVariables((int)($config['nest_id'] ?? 0), (int)($config['egg_id'] ?? 0));
+        $overrides = $this->parseEnvironment($corrections);
+        $supplied = $overrides + ($config['resolved_environment'] ?? $this->parseEnvironment($config['default_variables'] ?? ''));
+        $environment = [];
+        foreach ($variables as $variable) {
+            $key = $variable['env_variable'] ?? '';
+            if (!is_string($key) || !preg_match('/\A[A-Za-z_][A-Za-z0-9_]*\z/', $key)) {
+                throw new \DomainException('نام یکی از متغیرهای Egg معتبر نیست.');
+            }
+            $value = $supplied[$key] ?? $variable['default_value'] ?? null;
+            $rules = explode('|', (string)($variable['rules'] ?? ''));
+            if (in_array('required', $rules, true) && ($value === null || $value === '')) {
+                throw new \DomainException("متغیر الزامی Egg مقدار ندارد: $key");
+            }
+            if ($value !== null && !is_scalar($value)) {
+                throw new \DomainException("مقدار متغیر Egg معتبر نیست: $key");
+            }
+            foreach ($rules as $rule) {
+                if ($value === null || ($value === '' && in_array('nullable', $rules, true))) {
+                    break;
+                }
+                [$kind, $argument] = array_pad(explode(':', $rule, 2), 2, '');
+                $valid = match ($kind) {
+                    'string' => is_string($value),
+                    'integer' => filter_var($value, FILTER_VALIDATE_INT) !== false,
+                    'numeric' => is_numeric($value),
+                    'in' => in_array((string)$value, str_getcsv($argument, ',', '"', ''), true),
+                    default => true,
+                };
+                if (!$valid) {
+                    throw new \DomainException("مقدار $key با قاعدهٔ $kind در Egg سازگار نیست.");
+                }
+            }
+            if ($value !== null) {
+                $environment[$key] = $value;
+            }
+        }
+        if (array_diff_key($overrides, $environment)) {
+            throw new \DomainException('حداقل یکی از متغیرهای اصلاحی در Egg تعریف نشده است.');
+        }
+        if ($checkLocation) {
+            $location = (int)($config['location_id'] ?? 0);
+            $data = $this->callPanelApi('GET', $this->panelUrl . "/api/application/locations/$location",
+                ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json'], null, 8, $diagnostic)['attributes'] ?? [];
+            if ($location < 1 || (int)($data['id'] ?? 0) !== $location) {
+                throw new \DomainException($this->describeProvisionFailure('بررسی موقعیت پلن', $diagnostic));
+            }
+        }
+        $config['resolved_environment'] = $environment;
+        return $config;
+    }
+
+    private function parseEnvironment(string $raw): array
+    {
+        $json = json_decode($raw, true);
+        if (is_array($json)) {
+            return $json;
+        }
+        $variables = [];
+        foreach (preg_split('/\R/', $raw) as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+            if (!str_contains($line, '=')) {
+                throw new \DomainException('متغیرهای Egg را به‌صورت NAME=value وارد کنید.');
+            }
+            [$name, $value] = explode('=', $line, 2);
+            $variables[trim($name)] = trim($value);
+        }
+        return $variables;
+    }
+
+    public function onProvision(array $serviceData): array
+    {
+        $specs = $serviceData['specs'] ?? [];
+        $productConfig = json_decode($serviceData['product']['module_config'] ?? '{}', true) ?: [];
+        if (!empty($specs['is_custom'])) {
+            unset($productConfig['cpu_limit'], $productConfig['memory_mb'], $productConfig['disk_mb']);
+        }
+
+        // محاسبات منابع سخت‌افزاری
+        $cpuPercent = (int)$specs['cpu'] * 100;
+        $ramMb = (int)$specs['ram_gb'] * 1024;
+        $swapMb     = (int)($productConfig['swap_mb'] ?? 0);
+        $diskMb = (int)$specs['disk_gb'] * 1024;
+        $ioWeight   = (int)($productConfig['io_weight'] ?? 500);
+
+        // پیکربندی بازی
+        $nestId      = (int)($productConfig['nest_id'] ?? 1);
+        $eggId       = (int)($productConfig['egg_id'] ?? 2);
+        $dockerImage = !empty($productConfig['docker_image']) ? $productConfig['docker_image'] : 'ghcr.io/pterodactyl/yolks:java_21';
+        $startupCmd = $productConfig['startup'] ?? '';
+        if (!is_string($startupCmd) || trim($startupCmd) === '' || trim($startupCmd) === '[object Object]') {
+            $egg = $this->callPanelApi('GET', $this->panelUrl . "/api/application/nests/$nestId/eggs/$eggId", [
+                'Authorization: Bearer ' . $this->apiKey,
+                'Accept: application/json',
+            ], null, 8, $diagnostic)['attributes'] ?? [];
+            $startupCmd = $egg['startup'] ?? $egg['config']['startup'] ?? '';
+            if (!is_string($startupCmd) || trim($startupCmd) === '' || trim($startupCmd) === '[object Object]') {
+                return ['success' => false, 'message' => $this->describeProvisionFailure('خواندن دستور اجرای Egg', $diagnostic)];
+            }
+        }
+        $locationId  = (int)($productConfig['location_id'] ?? 1);
+
+        // پورت‌ها، شبکه و قابلیت‌ها
+        $allocationsCount = max(1, (int)($productConfig['allocations'] ?? 1));
+        $dedicatedIp      = !empty($productConfig['dedicated_ip']);
+        $portRangeMode    = $productConfig['port_range_mode'] ?? 'random';
+        $portRangesRaw    = trim($productConfig['port_ranges'] ?? '');
+        $portRanges       = [];
+        if ($portRangeMode === 'range' && !empty($portRangesRaw)) {
+            $portRanges = array_filter(array_map('trim', explode(',', $portRangesRaw)));
+        }
+
+        $databasesLimit   = (int)($productConfig['databases'] ?? 1);
+        $backupsLimit     = (int)($productConfig['backups'] ?? 2);
+        $oomDisabled      = !empty($productConfig['disable_oom_killer']);
+
+        try {
+            $envVariables = $productConfig['resolved_environment']
+                ?? $this->prepareModuleConfig($serviceData['product'], '', false)['resolved_environment'];
+        } catch (\DomainException $error) {
+            return ['success' => false, 'message' => $error->getMessage()];
+        }
+
+        $serviceId  = (int)($serviceData['id'] ?? 0);
+        $serverName = $serviceData['server_name'] ?: ('Venux Game #' . ($serviceId ?: rand(1000, 9999)));
+
+        // ۱. ساخت یا دریافت شناسه کاربر در پتروداکتیل (همراه با تولید و ذخیره ایمن پسورد)
+        $pteroUser = $this->getOrCreatePterodactylUser($serviceData);
+        $pterodactylUserId = (int)($pteroUser['user_id'] ?? 0);
+        if (!$pterodactylUserId) {
+            return ['success' => false, 'message' => $pteroUser['message']];
+        }
+        $pteroUsername     = $pteroUser['username'];
+
+        // ۲. ارسال درخواست ساخت سرور به Application API
+        $payload = [
+            'name'         => $serverName,
+            'external_id'  => 'venux-service-' . $serviceId,
+            'user'         => $pterodactylUserId,
+            'egg'          => $eggId,
+            'docker_image' => $dockerImage,
+            'startup'      => $startupCmd,
+            'environment'  => (object)$envVariables,
+            'limits' => [
+                'memory' => $ramMb,
+                'swap'   => $swapMb,
+                'disk'   => $diskMb,
+                'io'     => $ioWeight,
+                'cpu'    => $cpuPercent
+            ],
+            'feature_limits' => [
+                'databases'   => $databasesLimit,
+                'backups'     => $backupsLimit,
+                'allocations' => $allocationsCount
+            ],
+            'deploy' => [
+                'locations'    => [$locationId],
+                'dedicated_ip' => $dedicatedIp,
+                'port_range'   => $portRanges
+            ],
+            'start_on_completion' => true,
+            'oom_disabled'        => $oomDisabled
+        ];
+
+        $apiUrl = $this->panelUrl . '/api/application/servers';
+        $headers = [
+            'Authorization: Bearer ' . $this->apiKey,
+            'Content-Type: application/json',
+            'Accept: application/json'
+        ];
+
+        $res = $this->callPanelApi('POST', $apiUrl, $headers, $payload, 25, $diagnostic);
+
+        if ($res === null || empty($res['attributes']['id']) || empty($res['attributes']['identifier'])) {
+            return ['success' => false, 'message' => $this->describeProvisionFailure('ساخت سرور', $diagnostic)];
+        }
+
+        $attributes  = $res['attributes'];
+        $serverId    = $attributes['id'];
+        $identifier  = $attributes['identifier'];
+        $allocations = $attributes['relationships']['allocations']['data'] ?? [];
+
+        $primaryIp   = null;
+        $primaryPort = null;
+        $extraPorts  = [];
+
+        if (!empty($allocations)) {
+            foreach ($allocations as $idx => $allocItem) {
+                $aAttr = $allocItem['attributes'] ?? [];
+                if ($idx === 0) {
+                    $primaryIp   = $aAttr['ip'] ?? $primaryIp;
+                    $primaryPort = $aAttr['port'] ?? $primaryPort;
+                } else {
+                    if (!empty($aAttr['port'])) {
+                        $extraPorts[] = $aAttr['port'];
+                    }
+                }
+            }
+        }
+
+        $moduleData = [
+            'pterodactyl_server_id' => $serverId,
+            'pterodactyl_uuid'      => $identifier,
+            'ip'                    => $primaryIp,
+            'port'                  => $primaryPort,
+            'extra_ports'           => $extraPorts,
+            'connection_address'    => $primaryIp && $primaryPort ? "{$primaryIp}:{$primaryPort}" : null,
+            'panel_url'             => $this->panelUrl . "/server/{$identifier}",
+            'ptero_username'        => $pteroUsername,
+        ];
+
+        $this->logServiceAction(
+            $serviceId,
+            'provision',
+            'success',
+            "سرور گیم پتروداکتیل ساخته شد: ID {$serverId} / UUID {$identifier}"
+        );
+
+        return [
+            'success'           => true,
+            'ip'                => $primaryIp,
+            'server_identifier' => $identifier,
+            'module_data'       => $moduleData,
+            'message'           => 'گیم‌سرور با موفقیت در پتروداکتیل راه‌اندازی شد.'
+        ];
+    }
+
+    public function onSuspend(array $serviceData): array
+    {
+        $moduleData = is_array($serviceData['module_data']) ? $serviceData['module_data'] : (json_decode($serviceData['module_data'] ?? '{}', true) ?: []);
+        $serverId = $moduleData['pterodactyl_server_id'] ?? null;
+        $serviceId = (int)($serviceData['id'] ?? 0);
+
+        if (!$serverId) {
+            return ['success' => false, 'message' => 'شناسه سرور موجود نیست.'];
+        }
+
+        $apiUrl = $this->panelUrl . "/api/application/servers/{$serverId}/suspend";
+        $headers = [
+            'Authorization: Bearer ' . $this->apiKey,
+            'Content-Type: application/json',
+            'Accept: application/json'
+        ];
+
+        $res = $this->callPanelApi('POST', $apiUrl, $headers, []);
+        if ($res === null) {
+            $this->logServiceAction($serviceId, 'suspend', 'failed', 'Infrastructure operation was not confirmed.');
+            return ['success' => false, 'message' => 'تغییر وضعیت سرور تأیید نشد.'];
+        }
+        $this->logServiceAction($serviceId, 'suspend', 'success', "سرور {$serverId} در پتروداکتیل تعلیق شد.", null, $res);
+
+        return ['success' => true, 'message' => 'گیم‌سرور به دلیل سررسید تعلیق شد.'];
+    }
+
+    public function onUnsuspend(array $serviceData): array
+    {
+        $moduleData = is_array($serviceData['module_data']) ? $serviceData['module_data'] : (json_decode($serviceData['module_data'] ?? '{}', true) ?: []);
+        $serverId = $moduleData['pterodactyl_server_id'] ?? null;
+        $serviceId = (int)($serviceData['id'] ?? 0);
+
+        if (!$serverId) {
+            return ['success' => false, 'message' => 'شناسه سرور موجود نیست.'];
+        }
+
+        $apiUrl = $this->panelUrl . "/api/application/servers/{$serverId}/unsuspend";
+        $headers = [
+            'Authorization: Bearer ' . $this->apiKey,
+            'Content-Type: application/json',
+            'Accept: application/json'
+        ];
+
+        $res = $this->callPanelApi('POST', $apiUrl, $headers, []);
+        if ($res === null) {
+            $this->logServiceAction($serviceId, 'unsuspend', 'failed', 'Infrastructure operation was not confirmed.');
+            return ['success' => false, 'message' => 'تغییر وضعیت سرور تأیید نشد.'];
+        }
+        $this->logServiceAction($serviceId, 'unsuspend', 'success', "سرور {$serverId} رفع تعلیق شد.", null, $res);
+
+        return ['success' => true, 'message' => 'گیم‌سرور پس از تمدید مجدداً فعال شد.'];
+    }
+
+    public function onTerminate(array $serviceData): array
+    {
+        $moduleData = is_array($serviceData['module_data']) ? $serviceData['module_data'] : (json_decode($serviceData['module_data'] ?? '{}', true) ?: []);
+        $serverId = $moduleData['pterodactyl_server_id'] ?? null;
+        $serviceId = (int)($serviceData['id'] ?? 0);
+
+        if (!$serverId) {
+            return ['success' => false, 'message' => 'شناسه سرور موجود نیست.'];
+        }
+
+        $apiUrl = $this->panelUrl . "/api/application/servers/{$serverId}";
+        $headers = [
+            'Authorization: Bearer ' . $this->apiKey,
+            'Accept: application/json'
+        ];
+
+        $res = $this->callPanelApi('DELETE', $apiUrl, $headers);
+        if ($res === null) {
+            $this->logServiceAction($serviceId, 'terminate', 'failed', 'Infrastructure operation was not confirmed.');
+            return ['success' => false, 'message' => 'تغییر وضعیت سرور تأیید نشد.'];
+        }
+        $this->logServiceAction($serviceId, 'terminate', 'success', "سرور {$serverId} از پتروداکتیل کاملاً پاکسازی شد.", null, $res);
+
+        return ['success' => true, 'message' => 'سرور و منابع آن از پتروداکتیل پاکسازی گردید.'];
+    }
+
+    public function recoverProvision(array $serviceData): ?array
+    {
+        return $this->lookupProvision($serviceData, $http);
+    }
+
+    public function lookupProvision(array $serviceData, ?int &$http): ?array
+    {
+        $external = 'venux-service-' . (int)$serviceData['id'];
+        $server = $this->callPanelApi('GET', $this->panelUrl . "/api/application/servers/external/$external", [
+            'Authorization: Bearer ' . $this->apiKey,
+            'Accept: application/json',
+        ], null, 8, $diagnostic)['attributes'] ?? [];
+        $http = (int)$diagnostic['http'];
+        if (($server['external_id'] ?? '') !== $external || empty($server['id']) || empty($server['identifier'])) {
+            return null;
+        }
+        return [
+            'identifier' => $server['identifier'],
+            'data' => [
+                'pterodactyl_server_id' => $server['id'],
+                'panel_url' => $this->panelUrl,
+            ],
+        ];
+    }
+
+    public function readiness(array $serviceData): array
+    {
+        $data = json_decode($serviceData['module_data'] ?? '{}', true) ?: [];
+        $id = (int)($data['pterodactyl_server_id'] ?? 0);
+        if (!$id) {
+            return ['ready' => false];
+        }
+        $server = $this->callPanelApi('GET', $this->panelUrl . "/api/application/servers/$id?include=allocations", [
+            'Authorization: Bearer ' . $this->apiKey,
+            'Accept: application/json',
+        ])['attributes'] ?? [];
+        if (($server['external_id'] ?? '') !== 'venux-service-' . $serviceData['id']
+            || !array_key_exists('status', $server) || $server['status'] !== null || !empty($server['suspended'])) {
+            return ['ready' => false];
+        }
+        foreach ($server['relationships']['allocations']['data'] ?? [] as $item) {
+            $allocation = $item['attributes'] ?? [];
+            if ((int)($server['allocation'] ?? 0) === (int)($allocation['id'] ?? -1)
+                && filter_var($allocation['ip'] ?? '', FILTER_VALIDATE_IP)) {
+                $data['port'] = $allocation['port'];
+                $data['ip'] = $allocation['ip'];
+                return ['ready' => true, 'ip' => $allocation['ip'], 'module_data' => $data];
+            }
+        }
+        return ['ready' => false];
+    }
+
+    public function clientPanelUrl(array $service): ?string
+    {
+        if (!in_array(parse_url($this->panelUrl, PHP_URL_SCHEME), ['http', 'https'], true) || empty($service['server_identifier'])) {
+            return null;
+        }
+
+        return $this->panelUrl . '/server/' . rawurlencode($service['server_identifier']);
+    }
+
+    public function changeOwnerPassword(array $service, string $password): array
+    {
+        if ($this->clientPanelUrl($service) === null) {
+            return ['success' => false, 'message' => 'آدرس پنل برای تنظیم رمز این سرویس در دسترس نیست.'];
+        }
+
+        $externalUser = 'venux-user-' . (int)$service['user_id'];
+        $externalServer = 'venux-service-' . (int)$service['id'];
+        $api = $this->panelUrl . '/api/application';
+        $headers = ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json', 'Content-Type: application/json'];
+        $user = $this->callPanelApi('GET', "$api/users/external/$externalUser", $headers, null, 8, $diagnostic)['attributes'] ?? [];
+        if (!$user) {
+            return ['success' => false, 'message' => $this->describeProvisionFailure('استعلام حساب', $diagnostic)];
+        }
+        $server = $this->callPanelApi('GET', "$api/servers/external/$externalServer", $headers, null, 8, $diagnostic)['attributes'] ?? [];
+        if (!$server) {
+            return ['success' => false, 'message' => $this->describeProvisionFailure('استعلام سرور', $diagnostic)];
+        }
+        $owner = (int)($user['id'] ?? 0);
+        if (!$owner || ($user['external_id'] ?? '') !== $externalUser || ($user['root_admin'] ?? true) !== false
+            || ($server['external_id'] ?? '') !== $externalServer || ($server['identifier'] ?? '') !== $service['server_identifier']
+            || (int)($server['user'] ?? 0) !== $owner) {
+            return ['success' => false, 'message' => 'مالکیت حساب و سرور در Pterodactyl مطابقت ندارد.'];
+        }
+
+        $payload = array_intersect_key($user, array_flip(['email', 'username', 'first_name', 'last_name']));
+        $payload['password'] = $password;
+        $updated = $this->callPanelApi('PATCH', "$api/users/$owner", $headers, $payload, 10, $diagnostic)['attributes'] ?? [];
+        return (int)($updated['id'] ?? 0) === $owner
+            ? ['success' => true, 'message' => 'رمز حساب Pterodactyl تغییر کرد.']
+            : ['success' => false, 'message' => $this->describeProvisionFailure('تغییر رمز حساب', $diagnostic)];
+    }
+
+    public function getClientActions(array $serviceData): array
+    {
+        $actions = [[
+            'label' => 'کنترل سرور در پنل Pterodactyl',
+            'type' => 'link',
+            'icon' => 'external-link',
+            'url' => $this->panelUrl . '/server/' . rawurlencode($serviceData['server_identifier'] ?? ''),
+            'target' => '_blank',
+        ]];
+        if (!empty($this->moduleConfig['client_api_key'])) {
+            $actions[] = ['action' => 'start', 'type' => 'button', 'icon' => 'play', 'label' => 'روشن کردن'];
+            $actions[] = ['action' => 'restart', 'type' => 'button', 'icon' => 'rotate-cw', 'label' => 'راه‌اندازی مجدد'];
+            $actions[] = ['action' => 'stop', 'type' => 'button', 'icon' => 'square', 'label' => 'خاموش کردن'];
+        }
+        return $actions;
+    }
+
+    public function actionStart(array $serviceData): array
+    {
+        return $this->power($serviceData, 'start');
+    }
+
+    public function actionRestart(array $serviceData): array
+    {
+        return $this->power($serviceData, 'restart');
+    }
+
+    public function actionStop(array $serviceData): array
+    {
+        return $this->power($serviceData, 'stop');
+    }
+
+    private function power(array $service, string $signal): array
+    {
+        $key = $this->moduleConfig['client_api_key'] ?? '';
+        $identifier = $service['server_identifier'] ?? '';
+        $response = $key !== '' && preg_match('/^[a-z0-9-]{8,36}$/iD', $identifier)
+            ? $this->callPanelApi('POST', $this->panelUrl . '/api/client/servers/' . rawurlencode($identifier) . '/power', [
+                'Authorization: Bearer ' . $key,
+                'Content-Type: application/json',
+                'Accept: application/json',
+            ], ['signal' => $signal])
+            : null;
+        $success = (int)($response['http_code'] ?? 0) === 204;
+        $message = $success ? 'پنل دریافت فرمان را تأیید کرد.' : 'اجرای فرمان در پنل تأیید نشد.';
+        $this->logServiceAction((int)$service['id'], $signal, $success ? 'success' : 'failed', $message);
+        return ['success' => $success, 'message' => $message];
+    }
+
+    private function getOrCreatePterodactylUser(array $serviceData): array
+    {
+        $userId = (int)$serviceData['user_id'];
+        $email = $serviceData['product']['customer_email'] ?? '';
+        if (!$userId || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return ['message' => 'ایمیل معتبر مالک در تنظیمات ثبت‌شدهٔ سفارش وجود ندارد.'];
+        }
+        $externalId = 'venux-user-' . $userId;
+        $url = $this->panelUrl . '/api/application/users';
+        $headers = ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json', 'Content-Type: application/json'];
+        $existing = $this->callPanelApi('GET', "$url/external/$externalId", $headers, null, 25, $diagnostic)['attributes'] ?? [];
+        if (($existing['external_id'] ?? '') === $externalId && !empty($existing['id'])) {
+            return ['user_id' => $existing['id'], 'username' => $existing['username']];
+        }
+        if ($diagnostic['http'] !== 404) {
+            return ['message' => $this->describeProvisionFailure('استعلام مالک', $diagnostic)];
+        }
+        $created = $this->callPanelApi('POST', $url, $headers, [
+            'external_id' => $externalId,
+            'email' => $email,
+            'username' => 'venux_' . $userId,
+            'first_name' => 'Venux',
+            'last_name' => 'Client',
+            'password' => bin2hex(random_bytes(24)),
+        ], 25, $diagnostic)['attributes'] ?? [];
+        return ($created['external_id'] ?? '') === $externalId && !empty($created['id'])
+            ? ['user_id' => $created['id'], 'username' => $created['username']]
+            : ['message' => $this->describeProvisionFailure('ساخت حساب مالک', $diagnostic)];
+    }
+
+    private function describeProvisionFailure(string $stage, array $diagnostic): string
+    {
+        $http = (int)$diagnostic['http'];
+        $curl = (int)$diagnostic['curl'];
+        if ($curl !== 0) {
+            return "$stage در Pterodactyl: cURL $curl (" . curl_strerror($curl) . ')';
+        }
+
+        $errors = $diagnostic['errors'] ?? [];
+        $fields = [];
+        foreach (is_array($errors) ? $errors : [] as $error) {
+            if (($error['code'] ?? null) === 'NoViableNodeException') {
+                return "$stage در Pterodactyl (HTTP $http): نود یا تخصیص شبکهٔ مناسب برای منابع و موقعیت پلن در دسترس نیست.";
+            }
+            $field = $error['source']['field'] ?? $error['meta']['source_field'] ?? '';
+            if (is_string($field) && preg_match('/\A(?:email|username|external_id|name|user|egg|startup|docker_image|environment|limits|feature_limits|deploy|allocation)(?:\.[A-Za-z0-9_]{1,24}){0,2}\z/D', $field)) {
+                $fields[$field] = true;
+            }
+        }
+        $detail = match ($http) {
+            401 => 'کلید Application API پذیرفته نشد.',
+            403 => 'کلید Application API مجوز این عملیات را ندارد.',
+            404 => 'مسیر یا منبع در پنل مقصد پیدا نشد.',
+            409 => 'درخواست با یک رکورد موجود در پنل تداخل دارد.',
+            422 => $fields ? 'پنل این فیلدها را رد کرد: ' . implode(', ', array_slice(array_keys($fields), 0, 2)) : 'پنل داده‌های درخواست را رد کرد.',
+            429 => 'پنل تعداد درخواست‌ها را محدود کرده است.',
+            default => $http >= 200 && $http < 300 ? 'پاسخ پنل دادهٔ معتبر لازم برای این مرحله را نداشت.' : 'پنل پاسخ موفق نداد.',
+        };
+        return "$stage در Pterodactyl (HTTP $http): $detail";
+    }
+}

@@ -1,0 +1,582 @@
+{
+  "minecraft": [
+    {
+      "name": "سرور ماینکرافت 1",
+      "url": "https://my.venuxserver.com/store/minecraft/plan-1",
+      "specs": {
+        "قدرت پردازنده": "2 هسته",
+        "میزان رم": "3 گیگ",
+        "فضای هارد": "5 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 460000,
+      "quarterly_toman": 1242000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 2",
+      "url": "https://my.venuxserver.com/store/minecraft/plan-21",
+      "specs": {
+        "قدرت پردازنده": "2 هسته",
+        "میزان رم": "5 گیگ",
+        "فضای هارد": "5 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 640000,
+      "quarterly_toman": 1728000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 3",
+      "url": "https://my.venuxserver.com/store/minecraft/plan-3",
+      "specs": {
+        "قدرت پردازنده": "3 هسته",
+        "میزان رم": "8 گیگ",
+        "فضای هارد": "10 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 1020000,
+      "quarterly_toman": 2754000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 4",
+      "url": "https://my.venuxserver.com/store/minecraft/plan-4",
+      "specs": {
+        "قدرت پردازنده": "4 هسته",
+        "میزان رم": "12 گیگ",
+        "فضای هارد": "10 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 1460000,
+      "quarterly_toman": 3942000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 5",
+      "url": "https://my.venuxserver.com/store/minecraft/plan-5",
+      "specs": {
+        "قدرت پردازنده": "6 هسته",
+        "میزان رم": "18 گیگ",
+        "فضای هارد": "10 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 2160000,
+      "quarterly_toman": 5832000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 6",
+      "url": "https://my.venuxserver.com/store/minecraft/plan-6",
+      "specs": {
+        "قدرت پردازنده": "8 هسته",
+        "میزان رم": "18 گیگ",
+        "فضای هارد": "20 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 2380000,
+      "quarterly_toman": 6426000,
+      "quarterly_discount_percent": 10
+    }
+  ],
+  "minecraft-ryzen": [
+    {
+      "name": "سرور ماینکرافت 1",
+      "url": "https://my.venuxserver.com/store/minecraft-ryzen/plan-1",
+      "specs": {
+        "قدرت پردازنده": "2 هسته",
+        "میزان رم": "3 گیگ",
+        "نوع حافظه": "DDR5",
+        "فضای هارد": "5 گیگ NVMe M.2",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 1555000,
+      "quarterly_toman": 4199000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 2",
+      "url": "https://my.venuxserver.com/store/minecraft-ryzen/plan-2",
+      "specs": {
+        "قدرت پردازنده": "2 هسته",
+        "میزان رم": "5 گیگ",
+        "نوع حافظه": "DDR5",
+        "فضای هارد": "5 گیگ NVMe M.2",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 1855000,
+      "quarterly_toman": 5009000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 3",
+      "url": "https://my.venuxserver.com/store/minecraft-ryzen/plan-3",
+      "specs": {
+        "قدرت پردازنده": "3 هسته",
+        "میزان رم": "8 گیگ",
+        "نوع حافظه": "DDR5",
+        "فضای هارد": "10 گیگ NVMe M.2",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 2920000,
+      "quarterly_toman": 7884000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 4",
+      "url": "https://my.venuxserver.com/store/minecraft-ryzen/plan-4",
+      "specs": {
+        "قدرت پردازنده": "4 هسته",
+        "میزان رم": "12 گیگ",
+        "نوع حافظه": "DDR5",
+        "فضای هارد": "15 گیگ NVMe M.2",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 4135000,
+      "quarterly_toman": 11165000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 5",
+      "url": "https://my.venuxserver.com/store/minecraft-ryzen/plan-5",
+      "specs": {
+        "قدرت پردازنده": "6 هسته",
+        "میزان رم": "18 گیگ",
+        "نوع حافظه": "DDR5",
+        "فضای هارد": "20 گیگ NVMe M.2",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 6140000,
+      "quarterly_toman": 16578000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "سرور ماینکرافت 6",
+      "url": "https://my.venuxserver.com/store/minecraft-ryzen/plan-6",
+      "specs": {
+        "قدرت پردازنده": "8 هسته",
+        "میزان رم": "18 گیگ",
+        "نوع حافظه": "DDR5",
+        "فضای هارد": "40 گیگ NVMe M.2",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 7620000,
+      "quarterly_toman": 20574000,
+      "quarterly_discount_percent": 10
+    }
+  ],
+  "vps-iran": [
+    {
+      "name": "iranvps-2",
+      "url": "https://my.venuxserver.com/store/vps-iran/iranvps-2",
+      "specs": {
+        "قدرت پردازنده": "2 هسته",
+        "میزان رم": "5 گیگ",
+        "فضای هارد": "35 گیگ",
+        "میزان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "آپ‌تایم": "99 درصد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 820000,
+      "quarterly_toman": 2214000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "iranvps-3",
+      "url": "https://my.venuxserver.com/store/vps-iran/iranvps-31",
+      "specs": {
+        "قدرت پردازنده": "3 هسته",
+        "میزان رم": "6 گیگ",
+        "فضای هارد": "35 گیگ",
+        "میزان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "آپ‌تایم": "99 درصد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 990000,
+      "quarterly_toman": 2673000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "iranvps-4",
+      "url": "https://my.venuxserver.com/store/vps-iran/iranvps-4",
+      "specs": {
+        "قدرت پردازنده": "4 هسته",
+        "میزان رم": "8 گیگ",
+        "فضای هارد": "40 گیگ",
+        "میزان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "آپ‌تایم": "99 درصد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 1280000,
+      "quarterly_toman": 3456000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "iranvps-5",
+      "url": "https://my.venuxserver.com/store/vps-iran/iranvps-5",
+      "specs": {
+        "قدرت پردازنده": "5 هسته",
+        "میزان رم": "12 گیگ",
+        "فضای هارد": "45 گیگ",
+        "میزان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "آپ‌تایم": "99 درصد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 1750000,
+      "quarterly_toman": 4725000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "iranvps-6",
+      "url": "https://my.venuxserver.com/store/vps-iran/iranvps-6",
+      "specs": {
+        "قدرت پردازنده": "6 هسته",
+        "میزان رم": "16 گیگ",
+        "فضای هارد": "50 گیگ",
+        "میزان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "آپ‌تایم": "99 درصد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 2220000,
+      "quarterly_toman": 5994000,
+      "quarterly_discount_percent": 10
+    },
+    {
+      "name": "iranvps-7",
+      "url": "https://my.venuxserver.com/store/vps-iran/iranvps-7",
+      "specs": {
+        "قدرت پردازنده": "8 هسته",
+        "میزان رم": "32 گیگ",
+        "فضای هارد": "60 گیگ",
+        "میزان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "آپ‌تایم": "99 درصد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 3880000,
+      "quarterly_toman": 10476000,
+      "quarterly_discount_percent": 10
+    }
+  ],
+  "vps-iran-ryzen": [
+    {
+      "name": "iranRyzen-1",
+      "url": "https://my.venuxserver.com/store/vps-iran-ryzen/iranRyzen-1",
+      "specs": {
+        "قدرت پردازنده": "1 هسته",
+        "میزان رم": "4 گیگ",
+        "فضای هارد": "25 گیگ",
+        "مزیان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "اپ تایم": "99 درصد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 3685000,
+      "quarterly_toman": 11055000,
+      "quarterly_discount_percent": 0
+    },
+    {
+      "name": "iranRyzen-2",
+      "url": "https://my.venuxserver.com/store/vps-iran-ryzen/iranRyzen-2",
+      "specs": {
+        "قدرت پردازنده": "1 هسته",
+        "میزان رم": "6 گیگ",
+        "فضای هارد": "30 گیگ",
+        "مزیان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "اپ تایم": "99 درصد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 4190000,
+      "quarterly_toman": 12570000,
+      "quarterly_discount_percent": 0
+    },
+    {
+      "name": "iranRyzen-3",
+      "url": "https://my.venuxserver.com/store/vps-iran-ryzen/iranRyzen-3",
+      "specs": {
+        "قدرت پردازنده": "2 هسته",
+        "میزان رم": "6 گیگ",
+        "فضای هارد": "30 گیگ",
+        "مزیان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "اپ تایم": "99 درصد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 6490000,
+      "quarterly_toman": 19470000,
+      "quarterly_discount_percent": 0
+    },
+    {
+      "name": "iranRyzen-4",
+      "url": "https://my.venuxserver.com/store/vps-iran-ryzen/iranRyzen-4",
+      "specs": {
+        "قدرت پردازنده": "3 هسته",
+        "میزان رم": "8 گیگ",
+        "فضای هارد": "35 گیگ",
+        "مزیان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "اپ تایم": "99 درصد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 9295000,
+      "quarterly_toman": 27885000,
+      "quarterly_discount_percent": 0
+    },
+    {
+      "name": "iranRyzen-5",
+      "url": "https://my.venuxserver.com/store/vps-iran-ryzen/iranRyzen-5",
+      "specs": {
+        "قدرت پردازنده": "4 هسته",
+        "میزان رم": "12 گیگ",
+        "فضای هارد": "40 گیگ",
+        "مزیان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "اپ تایم": "99 درصد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 12480000,
+      "quarterly_toman": 37440000,
+      "quarterly_discount_percent": 0
+    },
+    {
+      "name": "iranRyzen-6",
+      "url": "https://my.venuxserver.com/store/vps-iran-ryzen/iranRyzen-6",
+      "specs": {
+        "قدرت پردازنده": "6 هسته",
+        "میزان رم": "24 گیگ",
+        "فضای هارد": "60 گیگ",
+        "مزیان ترافیک": "نامحدود",
+        "فایروال": "دارد",
+        "اپ تایم": "99 درصد",
+        "پردازنده": "AMD Ryzen™ 9 7950X 4.5 GHz Up to 5.7 GHz"
+      },
+      "monthly_toman": 19860000,
+      "quarterly_toman": 59580000,
+      "quarterly_discount_percent": 0
+    }
+  ],
+  "vmp": [
+    {
+      "name": "سرور vmp(1)",
+      "url": "https://my.venuxserver.com/store/vmp/plan-1",
+      "specs": {
+        "قدرت پردازنده": "2 هسته",
+        "میزان رم": "3 گیگ",
+        "فضای هارد": "15 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 212000,
+      "quarterly_toman": 446000,
+      "quarterly_discount_percent": 30
+    },
+    {
+      "name": "سرور  vmp(2)",
+      "url": "https://my.venuxserver.com/store/vmp/plan-2",
+      "specs": {
+        "قدرت پردازنده": "3 هسته",
+        "میزان رم": "5 گیگ",
+        "فضای هارد": "15 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 312000,
+      "quarterly_toman": 655000,
+      "quarterly_discount_percent": 30
+    },
+    {
+      "name": "سرور  vmp(3)",
+      "url": "https://my.venuxserver.com/store/vmp/plan-3",
+      "specs": {
+        "قدرت پردازنده": "4 هسته",
+        "میزان رم": "8 گیگ",
+        "فضای هارد": "15 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 437000,
+      "quarterly_toman": 918000,
+      "quarterly_discount_percent": 30
+    },
+    {
+      "name": "سرور  vmp(4)",
+      "url": "https://my.venuxserver.com/store/vmp/plan-4",
+      "specs": {
+        "قدرت پردازنده": "5 هسته",
+        "میزان رم": "12 گیگ",
+        "فضای هارد": "20 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 600000,
+      "quarterly_toman": 1260000,
+      "quarterly_discount_percent": 30
+    },
+    {
+      "name": "سرور  vmp(5)",
+      "url": "https://my.venuxserver.com/store/vmp/plan-5",
+      "specs": {
+        "قدرت پردازنده": "6 هسته",
+        "میزان رم": "18 گیگ",
+        "فضای هارد": "30 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 825000,
+      "quarterly_toman": 1733000,
+      "quarterly_discount_percent": 30
+    },
+    {
+      "name": "سرور  vmp(6)",
+      "url": "https://my.venuxserver.com/store/vmp/plan-6",
+      "specs": {
+        "قدرت پردازنده": "8 هسته",
+        "میزان رم": "26 گیگ",
+        "فضای هارد": "50 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 1175000,
+      "quarterly_toman": 2468000,
+      "quarterly_discount_percent": 30
+    }
+  ],
+  "cs2": [
+    {
+      "name": "سرور CS2 (1)",
+      "url": "https://my.venuxserver.com/store/cs2/plan-1",
+      "specs": {
+        "قدرت پردازنده": "2 هسته",
+        "میزان رم": "3 گیگ",
+        "فضای هارد": "65 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 400000,
+      "quarterly_toman": 840000,
+      "quarterly_discount_percent": 30
+    },
+    {
+      "name": "سرور CS2 (2)",
+      "url": "https://my.venuxserver.com/store/cs2/plan-2",
+      "specs": {
+        "قدرت پردازنده": "3 هسته",
+        "میزان رم": "8 گیگ",
+        "فضای هارد": "65 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد",
+        "پردازنده": "Intel Xeon Processor E5-2667 V4"
+      },
+      "monthly_toman": 625000,
+      "quarterly_toman": 1313000,
+      "quarterly_discount_percent": 30
+    }
+  ],
+  "cs-1.6": [
+    {
+      "name": "خرید سرور cs-1.6",
+      "url": "https://my.venuxserver.com/store/cs-1-6/cs-1-6",
+      "specs": {
+        "قدرت پردازنده": "1 هسته",
+        "میزان رم": "1 گیگ",
+        "فضای هارد": "5 گیگ",
+        "ساخت دیتابیس": "دارد",
+        "پنل بکاپ": "دارد",
+        "پنل مدیریتی": "دارد",
+        "فایروال": "دارد"
+      },
+      "monthly_toman": 200000,
+      "quarterly_toman": 540000,
+      "quarterly_discount_percent": 10
+    }
+  ],
+  "teamspeak": [
+    {
+      "name": "سرور تیم اسپیک رایگان",
+      "url": "https://my.venuxserver.com/store/team-speak/team-speak",
+      "specs": {
+        "ظرفیت پایه": "۳۲ اسلات",
+        "پنل مدیریتی": "دارد",
+        "پهنای باند": "نامحدود"
+      },
+      "monthly_toman": 0
+    }
+  ]
+}

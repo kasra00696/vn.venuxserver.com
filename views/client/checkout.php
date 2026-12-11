@@ -1,0 +1,301 @@
+<?php
+$pageTitle = 'تکمیل سفارش و پرداخت نهایی (' . htmlspecialchars($product['name'] ?? 'سرور ابری') . ') | پرتال ونوکس';
+require_once __DIR__ . '/layout/header.php';
+
+$specs = $priceData['specs'] ?? [
+    'cpu'       => 2,
+    'ram_gb'    => 4,
+    'disk_gb'   => 40,
+    'disk_type' => 'nvme',
+    'ips'       => 1
+];
+
+$userBalanceIrr = $_SESSION['venux_user']['balance_irr'] ?? 0;
+$userBalanceToman = (int)floor($userBalanceIrr / 10);
+$totalToman = $priceData['total_toman'] ?? 0;
+$totalIrr = $priceData['total_irr'] ?? 0;
+$isFreeOrder = !empty($priceData['is_free']);
+$hasEnoughBalance = $isFreeOrder || ($userBalanceIrr >= $totalIrr);
+
+$currentCycle = $priceData['billing_cycle'] ?? 'monthly';
+$appliedCoupon = $priceData['coupon_code'] ?? '';
+$couponMessage = $priceData['coupon_message'] ?? null;
+$couponValid = !empty($priceData['coupon_valid']);
+
+$flashError = $_SESSION['flash_error'] ?? null;
+unset($_SESSION['flash_error']);
+$flashSuccess = $_SESSION['flash_success'] ?? null;
+unset($_SESSION['flash_success']);
+
+// دوره‌های پرداخت تعریف‌شده در سیستم
+$billingCycles = [
+    'monthly'       => ['label' => '۱ ماهه', 'badge' => 'عادی'],
+    'quarterly'     => ['label' => '۳ ماهه', 'badge' => '۵٪ تخفیف'],
+    'semi_annually' => ['label' => '۶ ماهه', 'badge' => '۱۰٪ تخفیف'],
+    'annually'      => ['label' => '۱۲ ماهه (سالانه)', 'badge' => '۲۰٪ تخفیف']
+];
+?>
+
+<div class="space-y-6 max-w-5xl mx-auto w-full">
+
+  <!-- Breadcrumb & Header -->
+  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
+    <div>
+      <a href="/client/store" class="inline-flex items-center gap-1.5 text-xs text-[var(--accent-vivid)] hover:underline mb-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"></path></svg>
+        <span>بازگشت به فروشگاه سرویس‌ها</span>
+      </a>
+      <h1 class="text-lg sm:text-2xl font-black text-[var(--text-primary)]">
+        تایید نهایی سفارش و راه‌اندازی سرور
+      </h1>
+      <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+        مشخصات منابع، دوره پرداخت و اعتبار خود را بازبینی نموده و سفارش خود را تکمیل فرمایید.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span class="px-3 py-1.5 rounded-2xl text-xs font-bold <?= $isFreeOrder ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30' ?> flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full <?= $isFreeOrder ? 'bg-emerald-400 animate-pulse' : 'bg-cyan-400 animate-pulse' ?>"></span>
+        <span><?= $isFreeOrder ? 'پلن هدیه و رایگان (Free)' : 'پردازش تحویل خودکار' ?></span>
+      </span>
+    </div>
+  </div>
+
+  <?php if ($flashError): ?>
+    <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center gap-2 shadow-sm animate-pulse">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+      <span><?= htmlspecialchars($flashError) ?></span>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($flashSuccess): ?>
+    <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-2 shadow-sm">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+      <span><?= htmlspecialchars($flashSuccess) ?></span>
+    </div>
+  <?php endif; ?>
+
+  <form action="/order/process" method="POST" id="checkout-form" class="space-y-6" onsubmit="handleCheckoutSubmit(event)">
+    <input type="hidden" name="checkout_key" value="<?= htmlspecialchars($checkoutKey) ?>">
+    <input type="hidden" name="product_id" value="<?= (int)($product['id'] ?? 1) ?>">
+    <input type="hidden" name="cpu" value="<?= (int)$specs['cpu'] ?>">
+    <input type="hidden" name="ram_gb" value="<?= (int)$specs['ram_gb'] ?>">
+    <input type="hidden" name="disk_gb" value="<?= (int)$specs['disk_gb'] ?>">
+    <input type="hidden" name="disk_type" value="<?= htmlspecialchars($specs['disk_type']) ?>">
+    <input type="hidden" name="ips" value="<?= (int)$specs['ips'] ?>">
+    <input type="hidden" name="is_custom" value="<?= !empty($specs['is_custom']) ? '1' : '0' ?>">
+    <input type="hidden" name="pricing_template_id" value="<?= !empty($specs['pricing_template_id']) ? (int)$specs['pricing_template_id'] : '' ?>">
+    <input type="hidden" name="billing_cycle" id="input-billing-cycle" value="<?= htmlspecialchars($currentCycle) ?>">
+    <input type="hidden" name="coupon_code" id="input-coupon-code" value="<?= htmlspecialchars($appliedCoupon) ?>">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- Right: Configurations & Identity (Span 7) -->
+      <div class="lg:col-span-7 space-y-5">
+        
+        <!-- Hardware Specs Card -->
+        <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[var(--accent-vivid)]"></span>
+              <h3 class="text-sm font-bold text-[var(--text-primary)]">
+                <?= htmlspecialchars($product['name'] ?? 'سرور ابری شخصی‌ساز KVM') ?>
+              </h3>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <span class="text-[var(--text-muted)] block mb-1">پردازنده اختصاصی:</span>
+              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['cpu'] ?> هسته</span>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <span class="text-[var(--text-muted)] block mb-1">حافظه رم DDR5:</span>
+              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['ram_gb'] ?> گیگابایت</span>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <span class="text-[var(--text-muted)] block mb-1">دیسک پرسرعت:</span>
+              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['disk_gb'] ?> GB <?= strtoupper($specs['disk_type']) ?></span>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <span class="text-[var(--text-muted)] block mb-1">آدرس اختصاصی IPv4:</span>
+              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['ips'] ?> عدد</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Billing Cycle Selector (In-place) -->
+        <?php if (!$isFreeOrder && empty($product['is_onetime'])): ?>
+          <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-3">
+            <label class="block text-xs font-bold text-[var(--text-primary)]">انتخاب دوره صورتحساب (Billing Cycle):</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <?php foreach ($billingCycles as $cKey => $cInfo): 
+                $isSelected = ($currentCycle === $cKey);
+              ?>
+                <button type="button" 
+                        onclick="switchBillingCycle('<?= $cKey ?>')" 
+                        class="p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 <?= $isSelected ? 'border-[var(--accent-vivid)] bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] shadow-sm' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-vivid)]' ?>">
+                  <span class="text-xs font-bold"><?= $cInfo['label'] ?></span>
+                  <span class="text-[9px] px-1.5 py-0.5 rounded-full font-mono <?= $isSelected ? 'bg-[var(--accent-vivid)] text-white' : 'bg-slate-700/40 text-[var(--text-muted)]' ?>">
+                    <?= $cInfo['badge'] ?>
+                  </span>
+                </button>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        <?php endif; ?>
+
+        <!-- Server Identity & Settings Card -->
+        <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
+          <div class="flex items-center gap-2 pb-3 border-b border-[var(--border-subtle)]">
+            <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+            <h3 class="text-sm font-bold text-[var(--text-primary)]">تنظیمات اولیه و شناسه سرور</h3>
+          </div>
+
+          <div class="space-y-3.5 text-xs">
+            <div>
+              <label class="block font-bold text-[var(--text-secondary)] mb-1.5">نام دلخواه برای سرور در پنل کاربری:</label>
+              <input type="text" name="server_name" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-vivid)]" value="سرور ابری من" required>
+            </div>
+
+            <div>
+              <label class="block font-bold text-[var(--text-secondary)] mb-1.5">نام هاست (Hostname):</label>
+              <input type="text" name="hostname" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono text-left focus:outline-none focus:border-[var(--accent-vivid)]" value="vm-<?= bin2hex(random_bytes(6)) ?>.venuxserver.com" required>
+            </div>
+
+            <?php if (isset($checkoutView)) require $checkoutView; ?>
+          </div>
+        </div>
+
+        <input type="hidden" name="payment_method" value="gateway">
+      </div>
+
+      <!-- Order summary -->
+      <div class="lg:col-span-5 lg:sticky lg:top-6 space-y-4">
+        
+        <div class="p-6 rounded-3xl bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-sm space-y-5 relative overflow-hidden">
+
+          <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+            <span class="text-xs font-bold text-[var(--text-secondary)]">صورتحساب نهایی سفارش</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-[var(--accent-vivid)] border border-blue-400/30 font-mono">
+              <?= htmlspecialchars($priceData['billing_cycle_info']['label'] ?? 'ماهانه') ?>
+            </span>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="flex justify-between text-[var(--text-secondary)]">
+              <span>هزینه پایه منابع:</span>
+              <span class="font-mono text-[var(--text-primary)] font-bold"><?= number_format($priceData['base_toman'] ?? $totalToman) ?> تومان</span>
+            </div>
+
+            <?php if (!empty($priceData['cycle_discount_amount_irr'])): ?>
+              <div class="flex justify-between text-[var(--accent-vivid)]">
+                <span>تخفیف دوره پرداخت:</span>
+                <span class="font-mono font-bold">- <?= number_format((int)floor($priceData['cycle_discount_amount_irr'] / 10)) ?> تومان</span>
+              </div>
+            <?php endif; ?>
+
+            <?php if (!empty($priceData['coupon_discount_irr'])): ?>
+              <div class="flex justify-between text-[var(--status-live)]">
+                <span>تخفیف کوپن (<?= htmlspecialchars($priceData['coupon_code']) ?>):</span>
+                <span class="font-mono font-bold">- <?= number_format((int)floor($priceData['coupon_discount_irr'] / 10)) ?> تومان</span>
+              </div>
+            <?php endif; ?>
+
+            <div class="pt-3 border-t border-[var(--border-subtle)] flex justify-between items-baseline">
+              <span class="text-[var(--text-secondary)] font-bold">مبلغ نهایی فاکتور:</span>
+              <?php if ($isFreeOrder): ?>
+                <span class="text-2xl font-black font-mono text-[var(--status-live)]">۰ تومان (رایگان)</span>
+              <?php else: ?>
+                <span class="text-2xl font-black font-mono text-[var(--text-primary)]"><?= number_format($totalToman) ?> تومان</span>
+              <?php endif; ?>
+            </div>
+          </div>
+
+          <!-- Coupon Code Input Box -->
+          <?php if (!$isFreeOrder): ?>
+            <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+              <label class="block text-[11px] text-[var(--text-secondary)] font-semibold">کد تخفیف دارید؟</label>
+              <div class="flex items-center gap-2">
+                <input type="text" id="coupon-field" aria-label="کد تخفیف" value="<?= htmlspecialchars($appliedCoupon) ?>" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-mono uppercase text-[var(--text-primary)] focus:outline-none focus:border-blue-400" placeholder="مثال: VENUX20">
+                <button type="button" onclick="applyCoupon()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors cursor-pointer flex-shrink-0">
+                  اعمال
+                </button>
+              </div>
+              <?php if (!empty($couponMessage)): ?>
+                <p class="text-[10px] <?= $couponValid ? 'text-[var(--status-live)]' : 'text-rose-600 dark:text-rose-300' ?> font-semibold">
+                  <?= htmlspecialchars($couponMessage) ?>
+                </p>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
+
+          <!-- Wallet Balance Status Box -->
+          <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)]/90 border border-[var(--border-subtle)] space-y-2 text-xs">
+            <div class="flex justify-between">
+              <span class="text-[var(--text-secondary)]">موجودی کیف پول شما:</span>
+              <span class="font-bold font-mono text-[var(--text-primary)]"><?= number_format($userBalanceToman) ?> تومان</span>
+            </div>
+
+            <?php if ($isFreeOrder): ?>
+              <div class="text-[11px] text-[var(--status-live)] font-bold flex items-center gap-1.5 pt-1.5 border-t border-[var(--border-subtle)]">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                <span>پلن هدیه: بدون نیاز به کسر وجه یا پرداخت بانکی.</span>
+              </div>
+            <?php else: ?>
+              <p class="text-[var(--text-secondary)]">پرداخت از درگاه بانکی</p>
+            <?php endif; ?>
+          </div>
+
+          <!-- Submit / Checkout Action Button -->
+          <button type="submit" id="btn-submit-order" class="w-full py-3.5 px-4 rounded-2xl <?= $isFreeOrder ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-[var(--accent-vivid)] hover:opacity-90' ?> text-white text-xs sm:text-sm font-bold shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer">
+            <svg class="w-4 h-4" id="btn-icon" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+            <span id="btn-text">
+              <?php if ($isFreeOrder): ?>
+                تکمیل نهایی و پردازش تحویل سرور (رایگان)
+              <?php else: ?>
+                پرداخت از درگاه بانکی شاپرک و پردازش تحویل
+              <?php endif; ?>
+            </span>
+          </button>
+
+          <p class="text-[10px] text-[var(--text-secondary)] text-center leading-normal">
+            پس از تأیید پرداخت، وضعیت تحویل در فاکتورها قابل پیگیری است.
+          </p>
+        </div>
+
+      </div>
+
+    </div>
+  </form>
+
+</div>
+
+<script>
+function switchBillingCycle(cycle) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('billing_cycle', cycle);
+  window.location.href = url.toString();
+}
+
+function applyCoupon() {
+  const code = document.getElementById('coupon-field').value.trim();
+  const url = new URL(window.location.href);
+  if (code) {
+    url.searchParams.set('coupon', code);
+  } else {
+    url.searchParams.delete('coupon');
+  }
+  window.location.href = url.toString();
+}
+
+function handleCheckoutSubmit(e) {
+  const btn = document.getElementById('btn-submit-order');
+  const btnText = document.getElementById('btn-text');
+  btn.disabled = true;
+  btn.classList.add('opacity-75', 'cursor-not-allowed');
+  btnText.innerText = 'در حال ثبت سفارش...';
+}
+</script>
+
+<?php require_once __DIR__ . '/layout/footer.php'; ?>

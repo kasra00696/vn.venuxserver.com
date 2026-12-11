@@ -1,0 +1,44 @@
+# ==============================================================================
+# vnserver - Apache & LiteSpeed Configuration (cPanel Compatible)
+# ==============================================================================
+
+DirectoryIndex index.php
+
+<IfModule mod_autoindex.c>
+    Options -Indexes
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^sitemap\.xml$ index.php [L]
+    RewriteRule ^index\.html$ / [R=301,L]
+    RewriteRule ^uploads/tickets(?:/|$) - [F,L]
+
+    # عبور دادن هدر احراز هویت Authorization به PHP در لایت‌اسپید و آپاچی
+    RewriteCond %{HTTP:Authorization} ^(.*)
+    RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
+
+    # اگر مسیر درخواست مستقیماً به فایل setup.php یا assets اشاره دارد، مستقیماً لود شود
+    RewriteRule ^setup$ setup.php [L]
+    RewriteRule ^setup.php$ setup.php [L]
+
+    # اگر فایل واقعی نیست و دایرکتوری واقعی نیست، به index.php هدایت کن
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
+
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+
+# جلوگیری از دسترسی به فایل‌های حساس سیستمی
+<FilesMatch "^(database_credentials\.php|core_secrets\.local\.php|service_credentials\.local\.php|\.env|[^/]+\.(sql|log|sqlite|zip)|installed\.lock)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

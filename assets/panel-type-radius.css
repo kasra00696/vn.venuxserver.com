@@ -1,0 +1,36 @@
+/* Type and corner treatment shared by the client and staff panels. */
+.vn-panel {
+    --panel-radius-small: 9px;
+    --panel-radius-control: 11px;
+    --panel-radius-tile: 16px;
+    --panel-radius-panel: 22px;
+    font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif;
+}
+
+.vn-panel :where(button, input, select, textarea) {
+    font-family: inherit;
+}
+
+.vn-panel :where(h1, h2, h3) {
+    letter-spacing: normal;
+    line-height: 1.45;
+}
+
+.vn-panel h1.font-black,
+.vn-panel h2.font-black,
+.vn-panel h3.font-black {
+    font-weight: 850;
+    letter-spacing: normal;
+}
+
+.vn-panel .rounded-lg { border-radius: var(--panel-radius-small); }
+.vn-panel .rounded-xl { border-radius: var(--panel-radius-control); }
+.vn-panel .rounded-2xl { border-radius: var(--panel-radius-tile); }
+.vn-panel .rounded-3xl, .vn-panel .card { border-radius: var(--panel-radius-panel); }
+.vn-panel .rounded-t-3xl {
+    border-start-start-radius: var(--panel-radius-panel);
+    border-start-end-radius: var(--panel-radius-panel);
+}
+.vn-panel :is(button, input, select, textarea, .btn, .form-control):is(.rounded-xl, .rounded-2xl, .rounded-3xl, .btn, .form-control):not(.rounded-full) {
+    border-radius: var(--panel-radius-control);
+}

@@ -1,0 +1,56 @@
+<div class="vn-plan-grid">
+  <?php
+  $upgrades = [
+      'vps-iran' => ['/vps-iran-ryzen#choices', 'مقایسه با سرور مجازی رایزن', 'برای کارهایی که سرعت هر هسته اهمیت دارد.'],
+      'minecraft' => ['/minecraft-ryzen#choices', 'مقایسه با ماینکرفت رایزن', 'برای دنیای سنگین، مودپک یا بازیکنان بیشتر.'],
+  ];
+  foreach ($planCards as $plan):
+      $upgrade = $upgrades[$plan['service_path'] ?? $slug] ?? null;
+  ?>
+    <article class="vn-plan">
+      <?php if (isset($plan['service_path'])): ?>
+        <a class="vn-plan-service" href="/<?= $escape($plan['service_path']) ?>"><?= $escape($plan['service_name']) ?><?= $icon('external') ?></a>
+      <?php endif; ?>
+      <h3><bdi><?= $escape($fa(str_replace('ماینکرافت', 'ماینکرفت', $plan['name']))) ?></bdi></h3>
+      <?php if (isset($plan['monthly_toman'])): ?>
+        <div class="vn-plan-prices">
+          <div class="vn-monthly">
+            <?php if ($plan['monthly_toman'] === 0): ?><strong>رایگان</strong>
+            <?php else: ?><strong><?= $fa(number_format($plan['monthly_toman'], 0, '', '٬')) ?></strong> <span>تومان / ماه</span><?php endif; ?>
+          </div>
+          <?php if (isset($plan['quarterly_toman'])): ?>
+            <div class="vn-quarterly"><span><?= $fa(number_format($plan['quarterly_toman'], 0, '', '٬')) ?> تومان / ۳ ماه</span>
+              <?php if (!empty($plan['quarterly_discount_percent'])): ?><span class="vn-price-badge">٪<?= $fa($plan['quarterly_discount_percent']) ?> تخفیف</span><?php endif; ?>
+            </div>
+          <?php endif; ?>
+        </div>
+      <?php endif; ?>
+      <dl>
+        <?php foreach (array_slice($plan['specs'], 0, 3, true) as $label => $value): ?>
+          <div><dt><?= $escape($label) ?></dt><dd><bdi><?= $escape($fa($value)) ?></bdi></dd></div>
+        <?php endforeach; ?>
+      </dl>
+      <?php if (count($plan['specs']) > 3 || $upgrade): ?>
+        <details class="vn-plan-details">
+          <summary>تمام مشخصات فنی</summary>
+          <div class="vn-plan-detail-body">
+            <?php if (count($plan['specs']) > 3): ?>
+              <dl>
+                <?php foreach (array_slice($plan['specs'], 3, null, true) as $label => $value): ?>
+                  <div><dt><?= $escape($label) ?></dt><dd><bdi><?= $escape($value) ?></bdi></dd></div>
+                <?php endforeach; ?>
+              </dl>
+            <?php endif; ?>
+            <?php if ($upgrade): ?>
+              <aside class="vn-plan-upgrade">
+                <a href="<?= $escape($upgrade[0]) ?>"><?= $escape($upgrade[1]) ?> <?= $icon('arrow') ?></a>
+                <p><?= $escape($upgrade[2]) ?></p>
+              </aside>
+            <?php endif; ?>
+          </div>
+        </details>
+      <?php endif; ?>
+      <a class="vn-btn vn-btn-primary" href="<?= $escape($plan['url']) ?>" aria-label="<?= $escape('قیمت و سفارش ' . $plan['name']) ?>">قیمت و سفارش <?= $icon('arrow') ?></a>
+    </article>
+  <?php endforeach; ?>
+</div>

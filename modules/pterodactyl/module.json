@@ -1,0 +1,11 @@
+{
+  "name": "Pterodactyl Game Server Engine",
+  "slug": "pterodactyl",
+  "version": "2.2.0",
+  "author": "VenuxServer Engineering",
+  "description": "اتوماسیون کامل ساخت، مدیریت، ریبوت و کنترل گیم‌سرورهای پتروداکتیل با وب‌سوکت و وب‌سرویس REST",
+  "icon": "gamepad-2",
+  "supports_sso": true,
+  "supports_live_stats": true,
+  "default_panel_url": "https://game.venuxserver.com"
+}

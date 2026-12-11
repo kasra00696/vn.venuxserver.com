@@ -1,0 +1,240 @@
+<?php
+
+namespace VnServer\Core;
+
+final class OrderDelivery
+{
+    public function __construct(private Database $db, private VenuxCoreBridge $bridge) {}
+
+    public function gatewayPaid(array $order): bool
+    {
+        return $this->gatewayStatus($order) === 'paid';
+    }
+
+    public function gatewayStatus(array $order): ?string
+    {
+        if (empty($order['core_invoice_num'])) {
+            return null;
+        }
+        $result = $this->bridge->getInvoiceStatus($order['core_invoice_num']);
+        $invoice = $result['invoice'] ?? [];
+        if (($result['success'] ?? false) !== true
+            || ($invoice['invoice_num'] ?? '') !== $order['core_invoice_num']
+            || ($invoice['client_order_id'] ?? $invoice['order_id'] ?? '') !== $order['order_number']
+            || (string)($invoice['amount_irr'] ?? '') !== (string)$order['total_amount_irr']) {
+            return null;
+        }
+        return $invoice['status'] ?? null;
+    }
+
+    public function recordPayment(int $id): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $order = $this->db->fetchOne('SELECT * FROM vn_orders WHERE id = ? FOR UPDATE', [$id]);
+            if (!$order || !($order['status'] === 'pending_payment'
+                || ($order['payment_method'] === 'gateway' && !$order['delivery_state'] && in_array($order['status'], ['failed', 'processing'], true)))) {
+                $this->db->commit();
+                return false;
+            }
+            $this->db->insert('vn_invoices', [
+                'invoice_number' => 'INV-' . $order['order_number'],
+                'user_id' => $order['user_id'],
+                'order_id' => $id,
+                'type' => 'new_service',
+                'description' => 'Order ' . $order['order_number'],
+                'amount_irr' => $order['total_amount_irr'],
+                'status' => 'paid',
+                'payment_method' => $order['payment_method'],
+                'core_invoice_num' => $order['core_invoice_num'],
+                'due_date' => date('Y-m-d'),
+                'paid_at' => date('Y-m-d H:i:s'),
+            ]);
+            if ($order['discount_id'] && $order['product_snapshot']) {
+                $this->db->query('UPDATE vn_discounts SET times_used = times_used + 1 WHERE id = ?', [$order['discount_id']]);
+            }
+            $this->db->update('vn_orders', [
+                'status' => 'processing',
+                'delivery_state' => $order['product_snapshot'] && $order['delivery_state'] !== 'payment_expired' ? 'queued' : 'review',
+            ], 'id = ?', [$id]);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    public function deliver(int $id): ?int
+    {
+        $claimed = $this->db->query(
+            "UPDATE vn_orders SET delivery_state = 'creating', delivery_error = NULL, delivery_attempts = delivery_attempts + 1
+             WHERE id = ? AND status = 'processing' AND delivery_state = 'queued'
+               AND EXISTS (SELECT 1 FROM vn_invoices i WHERE i.order_id = vn_orders.id AND i.type = 'new_service'
+                   AND i.status = 'paid' AND i.user_id = vn_orders.user_id AND i.amount_irr = vn_orders.total_amount_irr)",
+            [$id]
+        )->rowCount();
+        if ($claimed !== 1) {
+            return null;
+        }
+
+        $channel = 'module';
+        $reason = 'ثبت نتیجهٔ ساخت کامل نشد. وضعیت سرور در پنل مقصد بررسی شود.';
+        try {
+            $order = $this->db->fetchOne('SELECT * FROM vn_orders WHERE id = ?', [$id]);
+            $product = json_decode($order['product_snapshot'], true, 512, JSON_THROW_ON_ERROR);
+            $specs = json_decode($order['specs'], true, 512, JSON_THROW_ON_ERROR);
+            $channel = isset(ModuleRegistry::classes()[$product['module']]) ? $product['module'] : 'module';
+            $registry = new ModuleRegistry($this->db);
+            $driver = $registry->forService(['module' => $product['module'], 'module_server_id' => $product['server_id']]);
+            if (!$driver) {
+                $reason = 'پنل مقصد یا تنظیمات درایور در دسترس نیست.';
+                throw new \RuntimeException('Provisioning target unavailable');
+            }
+
+            $months = PricingEngine::BILLING_CYCLES[$order['billing_cycle']]['months'];
+            $service = $this->db->fetchOne('SELECT id FROM vn_services WHERE order_id = ?', [$id]);
+            $serviceId = $service ? (int)$service['id'] : $this->db->insert('vn_services', [
+                'order_id' => $id,
+                'user_id' => $order['user_id'],
+                'product_id' => $order['product_id'],
+                'module' => $product['module'],
+                'module_server_id' => $product['server_id'],
+                'server_name' => $specs['server_name'],
+                'hostname' => $specs['hostname'],
+                'status' => 'pending',
+                'specs' => $order['specs'],
+                'billing_cycle' => $order['billing_cycle'],
+                'is_recurring' => empty($product['is_onetime']) ? 1 : 0,
+                'current_monthly_rate_irr' => intdiv((int)$order['subtotal_irr'], $months),
+                'next_due_date' => BillingDates::advance(date('Y-m-d'), $months),
+                'auto_renew' => 0,
+            ]);
+            if (!ModuleCheckout::for($product['module'], $this->db)->ready()) {
+                $reason = 'کلید رمزگذاری مشخصات VPS تنظیم نشده است.';
+                throw new \RuntimeException('Service credential key is unavailable');
+            }
+            $result = $driver->onProvision([
+                'id' => $serviceId,
+                'user_id' => $order['user_id'],
+                'server_name' => $specs['server_name'],
+                'hostname' => $specs['hostname'],
+                'os_template' => $specs['os_template'],
+                'specs' => $specs,
+                'product' => $product,
+            ]);
+            if (empty($result['success']) || empty($result['server_identifier'])) {
+                $reason = 'پنل مقصد ساخت سرور را تأیید نکرد. پیش از تلاش مجدد، وجود سرور را بررسی کنید.';
+                if ($channel !== 'module'
+                    && empty($result['success']) && !empty($result['message'])) {
+                    $reason = $result['message'];
+                }
+                throw new \RuntimeException('Provisioning outcome needs reconciliation');
+            }
+            // Persist provider identity before finalizing so a failed local commit never repeats creation.
+            $this->db->update('vn_services', [
+                'server_identifier' => $result['server_identifier'],
+                'module_data' => json_encode(ServiceCredentials::seal($result['module_data'] ?? []), JSON_THROW_ON_ERROR),
+                'ip_address' => $result['ip'] ?? null,
+            ], 'id = ?', [$serviceId]);
+            $this->db->update('vn_orders', ['delivery_state' => 'verifying'], 'id = ?', [$id]);
+            return $this->finish($id) ? $serviceId : null;
+        } catch (\Throwable $error) {
+            error_log("Order delivery $id: " . $error->getMessage());
+            $this->db->update('vn_orders', ['delivery_state' => 'review', 'delivery_error' => $reason], "id = ? AND delivery_state = 'creating'", [$id]);
+            try {
+                $this->db->insert('vn_system_logs', [
+                    'channel' => $channel,
+                    'level' => 'error',
+                    'message' => "شکست ساخت سرویس سفارش #$id",
+                    'details' => $reason,
+                    'user_id' => $order['user_id'] ?? null,
+                ]);
+            } catch (\Throwable $logError) {
+                error_log("Order delivery $id: system log could not be saved");
+            }
+            return null;
+        }
+    }
+
+    public function reconcile(int $id): bool
+    {
+        $service = $this->db->fetchOne('SELECT * FROM vn_services WHERE order_id = ?', [$id]);
+        if (!$service) {
+            return false;
+        }
+        if (!$service['server_identifier']) {
+            $driver = (new ModuleRegistry($this->db))->forService($service);
+            $found = $driver?->recoverProvision($service);
+            if (!$found) {
+                return false;
+            }
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $order = $this->db->fetchOne('SELECT * FROM vn_orders WHERE id = ? FOR UPDATE', [$id]);
+            if (!$order || $order['status'] !== 'processing' || $order['delivery_state'] !== 'review') {
+                $this->db->commit();
+                return false;
+            }
+            if (isset($found)) {
+                $this->db->update('vn_services', [
+                    'server_identifier' => $found['identifier'],
+                    'module_data' => json_encode($found['data'], JSON_THROW_ON_ERROR),
+                ], 'id = ? AND server_identifier IS NULL', [$service['id']]);
+            }
+            $this->db->update('vn_orders', ['delivery_state' => 'verifying'], 'id = ?', [$id]);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    public function finish(int $id, ?string &$reason = null): bool
+    {
+        $service = $this->db->fetchOne(
+            "SELECT s.* FROM vn_services s JOIN vn_orders o ON o.id = s.order_id
+             WHERE o.id = ? AND o.delivery_state = 'verifying' AND s.status = 'pending'",
+            [$id]
+        );
+        if (!$service || !$service['server_identifier']) {
+            return false;
+        }
+        $driver = (new ModuleRegistry($this->db))->forService($service);
+        $ready = $driver?->readiness($service);
+        if (empty($ready['ready'])) {
+            $reason = $ready['reason'] ?? null;
+            $reason = $driver?->onPendingReadiness($service, $ready ?? []) ?? $reason;
+            return false;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $order = $this->db->fetchOne('SELECT * FROM vn_orders WHERE id = ? FOR UPDATE', [$id]);
+            $current = $this->db->fetchOne('SELECT status, server_identifier, module_server_id FROM vn_services WHERE id = ? FOR UPDATE', [$service['id']]);
+            if (!$order || $order['delivery_state'] !== 'verifying' || !$current || $current['status'] !== 'pending'
+                || $current['server_identifier'] !== $service['server_identifier'] || $current['module_server_id'] !== $service['module_server_id']) {
+                $this->db->commit();
+                return false;
+            }
+
+            $months = PricingEngine::BILLING_CYCLES[$order['billing_cycle']]['months'];
+            $this->db->update('vn_services', [
+                'status' => 'active',
+                'ip_address' => $ready['ip'] ?? $service['ip_address'],
+                'module_data' => json_encode($ready['module_data'] ?? json_decode($service['module_data'], true), JSON_THROW_ON_ERROR),
+                'next_due_date' => BillingDates::advance(date('Y-m-d'), $months),
+            ], 'id = ?', [$service['id']]);
+            $this->db->update('vn_invoices', ['service_id' => $service['id']], 'order_id = ?', [$id]);
+            $this->db->update('vn_orders', ['status' => 'completed', 'delivery_state' => 'delivered', 'delivery_error' => null], 'id = ?', [$id]);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+}

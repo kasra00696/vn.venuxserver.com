@@ -1,0 +1,11 @@
+{
+  "name": "Virtualizor Cloud & KVM Automation Engine",
+  "slug": "virtualizor",
+  "version": "2.5.0",
+  "author": "VenuxServer Engineering",
+  "description": "ماژول حرفه‌ای ساخت، اتوماسیون، مانیتورینگ منابع، کنسول وب VNC و تحویل خودکار سرورهای مجازی KVM",
+  "icon": "server",
+  "supports_vnc": true,
+  "supports_reinstall": true,
+  "default_panel_url": "https://vps.venuxserver.com:4085"
+}

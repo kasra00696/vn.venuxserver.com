@@ -1,0 +1,126 @@
+<?php
+$pageTitle = 'پاسخ به تیکت ' . htmlspecialchars($ticket['ticket_number']) . ' | پنل ادمین';
+require_once __DIR__ . '/layout/header.php';
+$adminSlug = $adminSlug ?? 'vx-manage-x79';
+?>
+
+<div class="max-w-4xl mx-auto w-full space-y-6">
+  
+  <!-- Breadcrumb & Header -->
+  <div class="space-y-3">
+    <a href="/<?= $adminSlug ?>/tickets" class="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--accent-vivid)] transition-colors">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></svg>
+      <span>بازگشت به لیست تیکت‌های ادمین</span>
+    </a>
+
+    <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-mono">
+            <?= htmlspecialchars($ticket['ticket_number']) ?>
+          </span>
+          <span class="text-xs text-[var(--text-muted)] font-mono">کاربر: #<?= (int)$ticket['user_id'] ?></span>
+          <span class="text-xs text-[var(--text-muted)] font-mono">دپارتمان: <?= htmlspecialchars($ticket['department']) ?></span>
+        </div>
+        <h1 class="text-base sm:text-lg font-black text-[var(--text-primary)] mt-1.5">
+          <?= htmlspecialchars($ticket['subject']) ?>
+        </h1>
+      </div>
+
+      <div>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+          <?= htmlspecialchars($ticket['status']) ?>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Replies Timeline -->
+  <div class="space-y-4">
+    <?php foreach ($replies as $reply): ?>
+      <?php $isAdmin = (bool)$reply['is_admin']; ?>
+      <div class="p-5 rounded-3xl border <?= $isAdmin ? 'border-blue-500/30 bg-blue-500/5 sm:mr-8' : 'border-[var(--border-subtle)] bg-[var(--bg-card)] sm:ml-8' ?> shadow-sm space-y-3">
+        
+        <div class="flex items-center justify-between pb-2.5 border-b border-[var(--border-subtle)]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl <?= $isAdmin ? 'bg-blue-600 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)]' ?> flex items-center justify-center font-bold text-xs shrink-0">
+              <?php if ($isAdmin): ?>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+              <?php else: ?>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              <?php endif; ?>
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-xs text-[var(--text-primary)]">
+                  <?= $isAdmin ? 'پاسخ کارشناس پشتیبانی (شما)' : 'پیام مشتری' ?>
+                </span>
+                <?php if ($isAdmin): ?>
+                  <span class="px-2 py-0.2 rounded-full text-[9px] font-bold bg-blue-600 text-white font-mono">STAFF</span>
+                <?php endif; ?>
+              </div>
+              <span class="text-[10px] text-[var(--text-muted)] font-mono block">
+                <?= htmlspecialchars($reply['created_at']) ?>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-line font-normal">
+          <?= htmlspecialchars($reply['message']) ?>
+        </div>
+
+        <?php if (!empty($reply['attachment_path'])): ?>
+          <div class="pt-2 border-t border-[var(--border-subtle)]">
+            <a href="/ticket-attachments/<?= (int)$reply['id'] ?>" target="_blank" class="inline-flex items-center gap-1.5 text-xs text-[var(--accent-vivid)] hover:underline font-bold">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+              <span>مشاهده و دانلود پیوست ارسال‌شده</span>
+            </a>
+          </div>
+        <?php endif; ?>
+
+      </div>
+    <?php endforeach; ?>
+  </div>
+
+  <!-- Admin Reply Form Card -->
+  <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
+    <div class="flex items-center gap-2 pb-2 border-b border-[var(--border-subtle)]">
+      <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
+      <h3 class="text-sm font-bold text-[var(--text-primary)]">ارسال پاسخ کارشناس به کاربر</h3>
+    </div>
+
+    <form action="/<?= $adminSlug ?>/tickets/<?= (int)$ticket['id'] ?>/reply" method="POST" class="space-y-4 text-xs">
+      <?= \VnServer\Core\Csrf::field() ?>
+      <div class="space-y-1.5">
+        <label class="font-bold text-[var(--text-primary)] block">متن پاسخ رسمی:</label>
+        <textarea name="message" rows="6" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="پاسخ را با دقت وارد فرمایید. پس از ارسال، پیامک اطلاع‌رسانی خودکار برای شماره کاربر فرستاده خواهد شد..." required></textarea>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[var(--border-subtle)]">
+        <div class="flex items-center gap-2">
+          <label class="font-bold text-[var(--text-primary)]">تغییر وضعیت تیکت:</label>
+          <select name="status" class="py-1.5 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-bold text-xs">
+            <option value="answered" selected>پاسخ داده شده (Answered)</option>
+            <option value="closed">بستن تیکت (Closed)</option>
+            <option value="open">باز ماندن (Open)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            وب‌سرویس پیامک فعال
+          </span>
+          <button type="submit" class="px-6 py-2.5 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            <span>ثبت پاسخ و ارسال SMS</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+</div>
+
+<?php require_once __DIR__ . '/layout/footer.php'; ?>
