@@ -44,9 +44,10 @@ class OrderController
         $billingCycle = is_string($billingCycle) && isset(PricingEngine::BILLING_CYCLES[$billingCycle]) ? $billingCycle : 'monthly';
 
         // ورود اجباری به پرتال مشتری قبل از تکمیل سفارش (همراه با حفظ پارامترهای خرید)
-        if (empty($_SESSION['venux_user']['id'])) {
+        if (empty($_SESSION['venux_user']['id']) || empty($_SESSION['venux_core_sso_confirmed_at'])) {
             $_SESSION['pending_order_params'] = $_GET;
-            header('Location: ' . VENUX_SSO_LOGIN_URL);
+            $next = '/order/checkout?' . http_build_query($_GET);
+            header('Location: ' . VENUX_SSO_LOGIN_URL . '?next=' . rawurlencode($next));
             exit;
         }
 

@@ -27,8 +27,9 @@ class ClientController
      */
     private function requireAuth(): int
     {
-        if (empty($_SESSION['venux_user']['id'])) {
-            header('Location: /auth/login?next=' . rawurlencode($_SERVER['REQUEST_URI'] ?? '/client'));
+        $next = $_SERVER['REQUEST_URI'] ?? '/client';
+        if (empty($_SESSION['venux_user']['id']) || empty($_SESSION['venux_core_sso_confirmed_at'])) {
+            header('Location: /auth/login?next=' . rawurlencode($next));
             exit;
         }
         return (int)$_SESSION['venux_user']['id'];
@@ -106,6 +107,7 @@ class ClientController
         $res = $this->coreBridge->verifyToken($token);
         if (!empty($res['success']) && !empty($res['user'])) {
             session_regenerate_id(true);
+            $_SESSION['venux_core_sso_confirmed_at'] = time();
             $_SESSION['venux_token'] = $token;
             $_SESSION['venux_user']  = $res['user'];
             try {
