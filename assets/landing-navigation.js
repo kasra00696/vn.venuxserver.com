@@ -9,11 +9,36 @@ const mobileViewport = matchMedia('(max-width: 920px)');
 if (typeof drawer.showModal === 'function') {
     mobileToggle.hidden = false;
     header.classList.add('vn-drawer-ready');
+    const closeAnimationMs = 280;
+    let closeTimer;
+    const closeDrawer = (animate = true) => {
+        if (!drawer.open || drawer.classList.contains('is-closing')) return;
+        if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            drawer.close();
+            return;
+        }
+        drawer.classList.add('is-closing');
+        closeTimer = window.setTimeout(() => drawer.close(), closeAnimationMs);
+    };
+
     mobileToggle.addEventListener('click', () => {
+        window.clearTimeout(closeTimer);
+        drawer.classList.remove('is-closing');
         drawer.showModal();
         mobileToggle.setAttribute('aria-expanded', 'true');
     });
+    drawer.addEventListener('submit', event => {
+        if (!event.target.matches('form[method="dialog"]')) return;
+        event.preventDefault();
+        closeDrawer();
+    });
+    drawer.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeDrawer();
+    });
     drawer.addEventListener('close', () => {
+        window.clearTimeout(closeTimer);
+        drawer.classList.remove('is-closing');
         mobileToggle.setAttribute('aria-expanded', 'false');
         for (const menu of drawer.querySelectorAll('details[open]')) menu.open = false;
     });
@@ -21,13 +46,13 @@ if (typeof drawer.showModal === 'function') {
         if (event.target !== drawer) return;
         const bounds = drawer.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right ||
-            event.clientY < bounds.top || event.clientY > bounds.bottom) drawer.close();
+            event.clientY < bounds.top || event.clientY > bounds.bottom) closeDrawer();
     });
     mobileViewport.addEventListener('change', event => {
-        if (!event.matches && drawer.open) drawer.close();
+        if (!event.matches && drawer.open) closeDrawer(false);
     });
     window.addEventListener('pagehide', () => {
-        if (drawer.open) drawer.close();
+        if (drawer.open) closeDrawer(false);
     });
 }
 

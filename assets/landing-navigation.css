@@ -374,11 +374,15 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 }
 @media (min-width:921px) { .vn-shop { scroll-margin-top:130px; } }
 @keyframes vn-slide-drawer { from { transform:translateX(100%); } to { transform:translateX(0); } }
+@keyframes vn-slide-drawer-out { from { transform:translateX(0); } to { transform:translateX(100%); } }
 @keyframes vn-soft-enter { from { opacity:.78; transform:translateY(8px); } to { opacity:1; transform:none; } }
 @keyframes vn-dim-backdrop { from { opacity:0; } to { opacity:1; } }
+@keyframes vn-dim-backdrop-out { from { opacity:1; } to { opacity:0; } }
 @media (prefers-reduced-motion:no-preference) {
-    .vn-drawer[open] { animation:vn-slide-drawer .28s cubic-bezier(.2,.8,.2,1) both; }
+    .vn-drawer[open]:not(.is-closing) { animation:vn-slide-drawer .28s cubic-bezier(.2,.8,.2,1) both; }
+    .vn-drawer.is-closing { animation:vn-slide-drawer-out .28s cubic-bezier(.2,.8,.2,1) both; }
     .vn-drawer[open]::backdrop { animation:vn-dim-backdrop .24s ease-out both; }
+    .vn-drawer.is-closing::backdrop { animation:vn-dim-backdrop-out .24s ease-in both; }
     .vn-hero-content { animation:vn-soft-enter .44s ease-out both; }
     .vn-entered { animation:vn-soft-enter .36s ease-out; }
     .vn-guide-grid .vn-entered:nth-child(2n), .vn-plan-grid .vn-entered:nth-child(2n) { animation-duration:.48s; }
