@@ -121,6 +121,29 @@
 .login-card form { display: grid; gap: 1rem; }
 .login-card label { display: grid; gap: .35rem; font-size: .875rem; font-weight: 600; }
 .login-card img { display: block; border-radius: 1rem; }
+.account-submit { order: 1; }
+.captcha-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.panel-button.captcha-refresh {
+  gap: .35rem;
+  min-height: 44px;
+  padding: .35rem .65rem;
+  border-color: var(--border-subtle);
+  border-radius: .75rem;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+.panel-button.captcha-refresh:hover {
+  border-color: var(--accent-vivid);
+  background: var(--accent-vivid-soft);
+}
+.captcha-refresh span { font-size: 1.15rem; line-height: 1; }
 .login-error { margin-bottom: 1rem; padding: .65rem .85rem; border: 1px solid #ef4444; border-radius: .875rem; }
 .login-back { display: inline-block; margin-top: 1.25rem; color: var(--text-secondary); font-size: .875rem; }
 .account-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
