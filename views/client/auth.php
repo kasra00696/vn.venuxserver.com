@@ -46,6 +46,14 @@ require __DIR__ . '/../layout/standalone.php';
         <input class="panel-field" name="password_confirmation" type="password" required minlength="6" maxlength="72" autocomplete="new-password" dir="ltr">
       </label>
     <?php endif; ?>
+    <?php if ($captcha->siteKey() !== ''): ?>
+      <div class="cf-turnstile"
+           data-sitekey="<?= htmlspecialchars($captcha->siteKey()) ?>"
+           data-action="<?= $captchaAction ?>" data-size="flexible" data-language="fa"
+           data-refresh-expired="auto" dir="ltr"></div>
+      <noscript><p class="login-error">برای انجام بررسی امنیتی جاوااسکریپت را فعال کنید.</p></noscript>
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <?php endif; ?>
     <button class="panel-button" type="submit"><?= $register ? 'ساخت حساب' : 'ورود' ?></button>
   </form>
   <nav class="account-links" aria-label="گزینه‌های حساب">

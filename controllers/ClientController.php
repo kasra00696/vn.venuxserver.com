@@ -8,6 +8,7 @@ namespace VnServer\Controllers;
 
 use VnServer\Core\Database;
 use VnServer\Core\Csrf;
+use VnServer\Core\Turnstile;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\VenuxCoreBridge;
 use VnServer\Core\Router;
@@ -50,6 +51,8 @@ class ClientController
     {
         header('Cache-Control: no-store');
         $next = $this->accountNext();
+        $captcha = new Turnstile();
+        $captchaAction = $register ? 'register' : 'login';
         $fields = [];
         $error = '';
         $notice = $_SESSION['account_notice'] ?? '';
@@ -62,11 +65,18 @@ class ClientController
                     $fields[$name] = trim($this->formValue($name));
                 }
                 $fields['phone'] = self::asciiDigits($fields['phone']);
+            } else {
+                $fields['identifier'] = trim($this->formValue('identifier'));
+            }
+
+            $captchaError = $captcha->error($_POST['cf-turnstile-response'] ?? null, $captchaAction);
+            if ($captchaError !== null) {
+                $result = ['message' => $captchaError];
+            } elseif ($register) {
                 $result = $password === $this->formValue('password_confirmation')
                     ? $this->coreBridge->register($fields + ['password' => $password])
                     : ['message' => 'رمز عبور و تکرار آن یکسان نیستند.'];
             } else {
-                $fields['identifier'] = trim($this->formValue('identifier'));
                 $result = $this->coreBridge->login($fields['identifier'], $password);
             }
 
