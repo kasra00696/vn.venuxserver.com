@@ -1,0 +1,246 @@
+<?php
+use VnServer\Core\AdminServiceSettings;
+use VnServer\Core\Csrf;
+use VnServer\Core\PricingEngine;
+
+$pageTitle = 'مدیریت ' . $service['server_name'] . ' | پنل ادمین';
+$serviceWorkspace = true;
+$escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+$listPath = '/' . $adminSlug . '/services';
+$servicePath = $listPath . '/' . (int)$service['id'];
+$settingsPath = $escape($servicePath . '/settings');
+$actionPath = $escape($servicePath . '/action/');
+$settingsFields = static fn(string $section): string => Csrf::field()
+    . '<input type="hidden" name="section" value="' . $section . '">'
+    . '<input type="hidden" name="version" value="' . AdminServiceSettings::version($service, $section) . '">';
+$specs = json_decode($service['specs'] ?? '', true) ?: [];
+$access = $isManual && $editable ? (json_decode($service['module_data'] ?? '', true) ?: []) : [];
+$owner = $service['display_name'] ?: $service['username'] ?: '#' . (int)$service['user_id'];
+$module = match ($service['module']) {
+    'manual' => 'تحویل دستی', 'virtualizor' => 'Virtualizor', 'pterodactyl' => 'Pterodactyl', default => $service['module'],
+};
+[$label, $tone] = match ($service['status']) {
+    'active' => ['فعال', 'success'],
+    'suspended' => ['معلق', 'warning'],
+    'pending' => ['در انتظار راه‌اندازی', 'info'],
+    'terminated' => ['حذف‌شده', 'neutral'],
+    default => ['نامشخص', 'neutral'],
+};
+$cycles = PricingEngine::BILLING_CYCLES;
+$lifecycleAction = $service['status'] === 'active' ? 'suspend' : 'unsuspend';
+$lifecycleLabel = $service['status'] === 'active' ? 'تعلیق سرویس' : 'رفع تعلیق';
+$target = null;
+if ($service['target_host']) {
+    $host = parse_url('https://' . preg_replace('#^https?://#i', '', trim($service['target_host'])), PHP_URL_HOST);
+    if ($host) {
+        $target = ($service['target_ssl'] ? 'https://' : 'http://') . $host
+            . ($service['target_port'] ? ':' . (int)$service['target_port'] : '');
+    }
+}
+$actionLabels = [
+    'edit_profile' => 'ویرایش مشخصات', 'edit_connection' => 'ویرایش دسترسی', 'edit_resources' => 'ویرایش منابع',
+    'edit_billing' => 'ویرایش تمدید', 'bind' => 'ثبت پنل مقصد', 'suspend' => 'تعلیق', 'unsuspend' => 'رفع تعلیق',
+    'terminate' => 'حذف', 'admin_start' => 'روشن کردن مدیر', 'admin_restart' => 'راه‌اندازی مجدد مدیر',
+    'admin_reboot' => 'راه‌اندازی مجدد مدیر', 'admin_stop' => 'خاموش کردن مدیر', 'admin_poweroff' => 'خاموش کردن مدیر',
+];
+require __DIR__ . '/layout/header.php';
+?>
+
+<div class="service-workspace">
+  <header class="service-page-heading">
+    <a class="service-text-link" href="<?= $escape($listPath) ?>">→ فهرست سرویس‌ها</a>
+    <div class="service-title-line">
+      <h1><bdi><?= $escape($service['server_name']) ?></bdi></h1>
+      <span class="panel-tag panel-tag--<?= $tone ?>"><?= $label ?></span>
+    </div>
+    <p>سرویس #<?= (int)$service['id'] ?> · <?= $escape($service['product_name']) ?> · <bdi><?= $escape($module) ?></bdi></p>
+  </header>
+
+  <dl class="service-overview service-surface">
+    <div><dt>مشتری</dt><dd><a class="service-text-link" href="<?= $escape($listPath . '?customer=' . (int)$service['user_id']) ?>"><bdi><?= $escape($owner) ?></bdi></a></dd></div>
+    <div><dt>میزبان</dt><dd><bdi><?= $escape($service['hostname'] ?: '—') ?></bdi></dd></div>
+    <div><dt>آدرس IP</dt><dd><bdi><?= $escape($service['ip_address'] ?: '—') ?></bdi></dd></div>
+    <div><dt>سررسید</dt><dd><bdi><?= $escape($service['is_recurring'] ? $service['next_due_date'] : 'بدون تمدید') ?></bdi></dd></div>
+  </dl>
+
+  <nav class="service-tabs service-section-links" aria-label="بخش‌های تنظیمات سرویس">
+    <a href="#service-profile">مشخصات</a>
+    <a href="#service-resources">منابع</a>
+    <a href="#service-billing">تمدید</a>
+    <a href="#service-operations">عملیات</a>
+    <a href="#service-history">سابقه</a>
+  </nav>
+
+  <div class="service-detail-grid">
+    <section class="service-surface service-section" id="service-profile">
+      <h2>مشخصات و اتصال</h2>
+      <?php if ($editable): ?>
+        <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+          <?= $settingsFields('profile') ?>
+          <label class="service-wide">نام نمایشی سرویس
+            <input class="panel-field" name="server_name" value="<?= $escape($service['server_name']) ?>" required maxlength="150" dir="auto">
+          </label>
+          <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ نام</button></div>
+        </form>
+      <?php endif; ?>
+      <?php if ($isManual && $editable): ?>
+        <details class="service-disclosure">
+          <summary>ویرایش اطلاعات اتصال مشتری</summary>
+          <p class="service-meta">اطلاعاتی را وارد کنید که از قبل روی سرور تنظیم شده‌اند. برای نگه داشتن رمز فعلی، فیلد رمز را خالی بگذارید.</p>
+          <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+            <?= $settingsFields('connection') ?>
+            <label>نام میزبان<input class="panel-field" name="hostname" value="<?= $escape($service['hostname']) ?>" maxlength="150" dir="ltr"></label>
+            <label>آدرس IP<input class="panel-field" name="ip_address" value="<?= $escape($service['ip_address']) ?>" maxlength="45" dir="ltr"></label>
+            <label>نام کاربری اتصال<input class="panel-field" name="access_user" value="<?= $escape($access['root_user'] ?? '') ?>" maxlength="100" dir="ltr"></label>
+            <label>جایگزینی رمز اتصال<input class="panel-field" name="access_password" type="password" maxlength="255" dir="ltr" autocomplete="new-password"></label>
+            <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ اطلاعات اتصال</button></div>
+          </form>
+        </details>
+      <?php elseif (!$isManual): ?>
+        <dl class="service-facts">
+          <div><dt>پنل مقصد</dt><dd><?= $escape($service['target_name'] ?? 'ثبت نشده') ?></dd></div>
+          <div><dt>شناسه در پنل</dt><dd><bdi><?= $escape($service['server_identifier'] ?: '—') ?></bdi></dd></div>
+        </dl>
+        <?php if ($target): ?>
+          <a class="service-secondary" href="<?= $escape($target) ?>" target="_blank" rel="noopener noreferrer">باز کردن پنل مقصد ↗</a>
+        <?php elseif ($moduleServers): ?>
+          <details class="service-disclosure">
+            <summary>اتصال به پنل مقصد</summary>
+            <form method="post" action="<?= $actionPath ?>bind" class="service-form-grid">
+              <?= Csrf::field() ?>
+              <label class="service-wide">کنترل‌پنل
+                <select class="panel-field" name="module_server_id" required>
+                  <option value="">انتخاب پنل</option>
+                  <?php foreach ($moduleServers as $row): ?>
+                    <option value="<?= (int)$row['id'] ?>"><?= $escape($row['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <label class="service-check service-wide"><input type="checkbox" name="verified_binding" value="1" required> شناسهٔ این سرویس را در پنل مقصد تأیید کردم.</label>
+              <div class="service-wide"><button class="panel-button" type="submit">ثبت پنل</button></div>
+            </form>
+          </details>
+        <?php elseif ($editable): ?>
+          <p class="service-meta">برای اتصال، این سرویس باید شناسهٔ مقصد و یک پنل سازگار در بخش پیکربندی داشته باشد.</p>
+        <?php endif; ?>
+      <?php else: ?>
+        <p class="service-meta">این سرویس در وضعیت فقط خواندنی قرار دارد.</p>
+      <?php endif; ?>
+    </section>
+
+    <section class="service-surface service-section" id="service-resources">
+      <h2>منابع ثبت‌شده</h2>
+      <dl class="service-facts">
+        <?php foreach (AdminServiceSettings::RESOURCE_FIELDS as $key => [$title]): ?>
+          <div><dt><?= $title ?></dt><dd><bdi><?= $escape($specs[$key] ?? '—') ?></bdi></dd></div>
+        <?php endforeach; ?>
+        <div><dt>نوع دیسک</dt><dd><bdi><?= $escape(strtoupper($specs['disk_type'] ?? '—')) ?></bdi></dd></div>
+      </dl>
+      <?php if ($isManual && $editable): ?>
+        <details class="service-disclosure">
+          <summary>ویرایش منابع ثبت‌شده</summary>
+          <p class="service-meta">پس از اعمال تغییر روی سرور، مقادیر تازه را اینجا ثبت کنید. منابع ممکن است روی مبلغ تمدید اثر بگذارند.</p>
+          <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+            <?= $settingsFields('resources') ?>
+            <?php foreach (AdminServiceSettings::RESOURCE_FIELDS as $key => [$title, $min, $max]): ?>
+              <label><?= $title ?><input class="panel-field" name="<?= $key ?>" type="number" dir="ltr" min="<?= $min ?>" max="<?= $max ?>" value="<?= $escape($specs[$key] ?? '') ?>" required></label>
+            <?php endforeach; ?>
+            <label>نوع دیسک<select class="panel-field" name="disk_type" required>
+              <option value="">انتخاب کنید</option>
+              <?php foreach (['ssd', 'nvme'] as $disk): ?>
+                <option value="<?= $disk ?>"<?= ($specs['disk_type'] ?? '') === $disk ? ' selected' : '' ?>><?= strtoupper($disk) ?></option>
+              <?php endforeach; ?>
+            </select></label>
+            <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ منابع</button></div>
+          </form>
+        </details>
+      <?php elseif (!$isManual): ?>
+        <p class="service-meta">برای تغییر منابع سرور مدیریت‌شده، از پنل مقصد استفاده کنید.</p>
+      <?php endif; ?>
+    </section>
+
+    <section class="service-surface service-section" id="service-billing">
+      <h2>تمدید سرویس</h2>
+      <?php if (!$service['is_recurring']): ?>
+        <p class="service-meta">این سرویس خرید یک‌باره است و تمدید دوره‌ای ندارد.</p>
+      <?php else: ?>
+        <p class="service-meta">آخرین نرخ ماهانهٔ ثبت‌شده <bdi class="vn-amount"><?= number_format((int)$service['current_monthly_rate_irr'] / 10, (int)$service['current_monthly_rate_irr'] % 10 ? 1 : 0) ?></bdi> تومان</p>
+        <?php if ($editable): ?>
+          <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+            <?= $settingsFields('billing') ?>
+            <label>سررسید بعدی<input class="panel-field" name="next_due_date" type="date" dir="ltr" value="<?= $escape($service['next_due_date']) ?>" required></label>
+            <label>دورهٔ تمدید<select class="panel-field" name="billing_cycle" required>
+              <?php if (!isset($cycles[$service['billing_cycle']])): ?><option value="">انتخاب دوره</option><?php endif; ?>
+              <?php foreach ($cycles as $key => $cycle): ?>
+                <option value="<?= $key ?>"<?= $key === $service['billing_cycle'] ? ' selected' : '' ?>><?= $escape($cycle['label']) ?></option>
+              <?php endforeach; ?>
+            </select></label>
+            <p class="service-meta service-wide">تغییرات برای تمدید بعدی اعمال می‌شوند. فاکتور باز یا پرداخت‌شده می‌تواند مانع تغییر سررسید یا دوره شود.</p>
+            <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ تمدید</button></div>
+          </form>
+        <?php else: ?>
+          <p class="service-meta">دورهٔ تمدید <?= $escape($cycles[$service['billing_cycle']]['label'] ?? $service['billing_cycle']) ?></p>
+        <?php endif; ?>
+      <?php endif; ?>
+    </section>
+
+    <section class="service-surface service-section" id="service-operations">
+      <h2>عملیات سرویس</h2>
+      <?php if ($power): ?>
+        <div class="service-actions" aria-label="کنترل برق سرور">
+          <?php foreach ($power as $action => $text): ?>
+            <form method="post" action="<?= $actionPath . $action ?>"
+              <?= $action === 'start' ? '' : 'onsubmit="return confirm(\'این فرمان ممکن است اتصال کاربران را قطع کند. ادامه می‌دهید؟\')"' ?>>
+              <?= Csrf::field() ?>
+              <button type="submit" class="service-secondary"><?= $text ?></button>
+            </form>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+      <?php if ($editable): ?>
+        <details class="service-disclosure">
+          <summary><?= $lifecycleLabel ?></summary>
+          <form method="post" action="<?= $actionPath . $lifecycleAction ?>" class="service-form-grid">
+            <?= Csrf::field() ?>
+            <?php if ($isManual): ?>
+              <label class="service-check service-wide"><input type="checkbox" name="external_confirmed" value="1" required> تغییر وضعیت را روی سرور دستی انجام دادم.</label>
+            <?php endif; ?>
+            <div class="service-wide"><button class="panel-button" type="submit">تأیید <?= $lifecycleLabel ?></button></div>
+          </form>
+        </details>
+        <details class="service-disclosure service-danger">
+          <summary>حذف دائمی سرویس</summary>
+          <form method="post" action="<?= $actionPath ?>terminate" class="service-form-grid">
+            <?= Csrf::field() ?>
+            <label class="service-check service-wide"><input type="checkbox" name="confirm_terminate" value="1" required> تأیید می‌کنم حذف دائمی و غیرقابل بازگشت است.</label>
+            <?php if ($isManual): ?>
+              <label class="service-check service-wide"><input type="checkbox" name="external_confirmed" value="1" required> سرور دستی را در پنل مقصد حذف کردم.</label>
+            <?php endif; ?>
+            <div class="service-wide"><button class="service-secondary" type="submit">حذف دائمی</button></div>
+          </form>
+        </details>
+      <?php else: ?>
+        <p class="service-meta">برای وضعیت فعلی سرویس عملیاتی در دسترس نیست.</p>
+      <?php endif; ?>
+    </section>
+  </div>
+
+  <section class="service-surface service-section" id="service-history">
+    <h2>آخرین عملیات</h2>
+    <?php if (!$logs): ?>
+      <p class="service-meta">عملیاتی برای این سرویس ثبت نشده است.</p>
+    <?php else: ?>
+      <ul class="service-log">
+        <?php foreach ($logs as $log): ?>
+          <li>
+            <strong><bdi><?= $escape($actionLabels[$log['action']] ?? $log['action']) ?></bdi></strong>
+            <span class="panel-tag panel-tag--<?= $log['status'] === 'success' ? 'success' : 'warning' ?>"><?= $log['status'] === 'success' ? 'موفق' : 'ناموفق' ?></span>
+            <bdi class="service-meta"><?= $escape($log['created_at']) ?></bdi>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+  </section>
+</div>
+
+<?php require __DIR__ . '/layout/footer.php'; ?>

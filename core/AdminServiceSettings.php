@@ -1,0 +1,187 @@
+<?php
+
+namespace VnServer\Core;
+
+use DomainException;
+
+final class AdminServiceSettings
+{
+    public const RESOURCE_FIELDS = [
+        'cpu' => ['هستهٔ پردازنده', 1, 1024],
+        'ram_gb' => ['رم (گیگابایت)', 1, 65535],
+        'disk_gb' => ['فضای دیسک (گیگابایت)', 1, 1048576],
+        'ips' => ['تعداد IP', 0, 256],
+    ];
+
+    private const SECTIONS = [
+        'profile' => ['server_name'],
+        'connection' => ['hostname', 'ip_address', 'module_data'],
+        'resources' => ['specs'],
+        'billing' => ['next_due_date', 'billing_cycle', 'is_recurring'],
+    ];
+
+    public function __construct(private Database $db) {}
+
+    public static function version(array $service, string $section): string
+    {
+        $fields = array_intersect_key($service, array_flip(self::SECTIONS[$section]));
+        ksort($fields);
+        return hash_hmac('sha256', serialize([(int)$service['id'], $section, $fields]), Csrf::token());
+    }
+
+    public function save(int $id, int $staffId, array $input): string
+    {
+        $section = $input['section'] ?? '';
+        if ($staffId < 1 || !is_string($section) || !isset(self::SECTIONS[$section])) {
+            throw new DomainException('بخش تنظیمات معتبر نیست.');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $service = $this->db->fetchOne('SELECT * FROM vn_services WHERE id = ? FOR UPDATE', [$id]);
+            if (!$service || !in_array($service['status'], ['active', 'suspended'], true)) {
+                throw new DomainException('تنظیمات فقط برای سرویس فعال یا معلق قابل ویرایش است.');
+            }
+            if (!is_string($input['version'] ?? null) || !hash_equals(self::version($service, $section), $input['version'])) {
+                throw new DomainException('تنظیمات تغییر کرده است. مقادیر تازه را بررسی و دوباره ذخیره کنید.');
+            }
+            if (in_array($section, ['connection', 'resources'], true) && $service['module'] !== 'manual') {
+                throw new DomainException('شبکه و منابع این سرویس در کنترل‌پنل مقصد مدیریت می‌شود.');
+            }
+
+            $patch = match ($section) {
+                'profile' => ['server_name' => self::field($input, 'server_name', 150, true)],
+                'connection' => $this->connection($service, $input),
+                'resources' => $this->resources($service, $input),
+                'billing' => $this->billing($service, $input),
+            };
+            $patch = array_filter($patch, static fn($value, $key) => $value !== $service[$key], ARRAY_FILTER_USE_BOTH);
+            if ($patch) {
+                $this->db->update('vn_services', $patch, 'id = ?', [$id]);
+                $this->db->insert('vn_service_logs', [
+                    'service_id' => $id,
+                    'module' => $service['module'],
+                    'action' => 'edit_' . $section,
+                    'status' => 'success',
+                    'message' => 'Staff ' . $staffId . ': ' . implode(', ', array_keys($patch)),
+                ]);
+            }
+            $this->db->commit();
+            return $patch ? 'تنظیمات سرویس ذخیره شد.' : 'مقادیر از قبل ثبت شده‌اند.';
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    private function connection(array $service, array $input): array
+    {
+        $hostname = strtolower(self::field($input, 'hostname', 150));
+        $ip = self::field($input, 'ip_address', 45);
+        $username = self::field($input, 'access_user', 100);
+        $password = $input['access_password'] ?? '';
+        if ($hostname !== '' && !filter_var($hostname, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+            throw new DomainException('نام میزبان معتبر نیست.');
+        }
+        if ($ip !== '' && !filter_var($ip, FILTER_VALIDATE_IP)) {
+            throw new DomainException('آدرس IPv4 یا IPv6 معتبر وارد کنید.');
+        }
+        if (!is_string($password) || strlen($password) > 255 || !mb_check_encoding($password, 'UTF-8') || str_contains($password, "\0")) {
+            throw new DomainException('رمز اتصال معتبر نیست.');
+        }
+
+        $patch = ['hostname' => $hostname ?: null, 'ip_address' => $ip ?: null];
+        $stored = self::decode($service['module_data']);
+        if ($password !== '') {
+            $access = ServiceCredentials::reveal($stored);
+            if (!ServiceCredentials::available() || (isset($stored['credentials']) && $access === $stored)) {
+                throw new DomainException('ذخیرهٔ امن رمز سرویس فعلاً در دسترس نیست.');
+            }
+            $access['root_password'] = $password;
+            $stored = ServiceCredentials::seal($access);
+        }
+        if ($password !== '' || $username !== ($stored['root_user'] ?? '')) {
+            $stored['root_user'] = $username;
+            $patch['module_data'] = json_encode($stored, JSON_THROW_ON_ERROR);
+        }
+        return $patch;
+    }
+
+    private function resources(array $service, array $input): array
+    {
+        $specs = self::decode($service['specs']);
+        $updated = $specs;
+        foreach (self::RESOURCE_FIELDS as $key => [$label, $min, $max]) {
+            $value = filter_var($input[$key] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
+            if ($value === false) {
+                throw new DomainException($label . ' باید عددی بین ' . $min . ' و ' . $max . ' باشد.');
+            }
+            if (!isset($specs[$key]) || (int)$specs[$key] !== $value) {
+                $updated[$key] = $value;
+            }
+        }
+        $disk = $input['disk_type'] ?? '';
+        if (!in_array($disk, ['ssd', 'nvme'], true)) {
+            throw new DomainException('نوع دیسک را انتخاب کنید.');
+        }
+        $updated['disk_type'] = $disk;
+        if ($updated === $specs) {
+            return [];
+        }
+        if ($service['is_recurring']) {
+            $this->checkRenewal($service, $service['next_due_date']);
+        }
+        return ['specs' => json_encode($updated, JSON_THROW_ON_ERROR)];
+    }
+
+    private function billing(array $service, array $input): array
+    {
+        if (!$service['is_recurring']) {
+            throw new DomainException('این سرویس تمدید دوره‌ای ندارد.');
+        }
+        $due = self::field($input, 'next_due_date', 10, true);
+        $cycle = $input['billing_cycle'] ?? '';
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $due);
+        if (!$date || $date->format('Y-m-d') !== $due || !is_string($cycle) || !isset(PricingEngine::BILLING_CYCLES[$cycle])
+            || ($due !== $service['next_due_date'] && $due < date('Y-m-d'))) {
+            throw new DomainException('دورهٔ تمدید و تاریخ سررسید معتبر وارد کنید. تاریخ جدید باید امروز یا پس از آن باشد.');
+        }
+        if ($due === $service['next_due_date'] && $cycle === $service['billing_cycle']) {
+            return [];
+        }
+        $this->checkRenewal($service, $due);
+        return ['next_due_date' => $due, 'billing_cycle' => $cycle];
+    }
+
+    private function checkRenewal(array $service, string $newDueDate): void
+    {
+        $current = $service['next_due_date'];
+        if ($this->db->fetchOne(
+            "SELECT id FROM vn_invoices WHERE service_id = ? AND type = 'renewal'
+             AND ((due_date >= ? AND status IN ('unpaid', 'paid')) OR (? <> ? AND due_date = ?))
+             LIMIT 1 FOR UPDATE",
+            [$service['id'], $current, $current, $newDueDate, $newDueDate]
+        )) {
+            throw new DomainException('برای سررسید فعلی یا جدید فاکتور تمدید ثبت شده است. ابتدا وضعیت فاکتور را بررسی کنید.');
+        }
+    }
+
+    private static function decode(?string $value): array
+    {
+        $result = json_decode($value ?? '', true);
+        if ($value !== null && $value !== '' && !is_array($result)) {
+            throw new DomainException('ساختار اطلاعات ذخیره‌شده برای ویرایش معتبر نیست.');
+        }
+        return $result ?? [];
+    }
+
+    private static function field(array $input, string $key, int $max, bool $required = false): string
+    {
+        $value = $input[$key] ?? '';
+        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || preg_match('/[\x00-\x1f\x7f]/', $value)
+            || mb_strlen(trim($value)) > $max || ($required && trim($value) === '')) {
+            throw new DomainException('یکی از فیلدهای متنی خالی، طولانی یا نامعتبر است.');
+        }
+        return trim($value);
+    }
+}

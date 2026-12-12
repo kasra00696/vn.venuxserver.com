@@ -143,6 +143,8 @@ try {
     $router->post('/' . $adminSlug . '/products/groups/delete', [AdminController::class, 'deleteGroup']);
     $router->get('/' . $adminSlug . '/modules/{module}/{endpoint}', [AdminController::class, 'liveModuleData']);
     $router->get('/' . $adminSlug . '/services', [AdminController::class, 'services']);
+    $router->get('/' . $adminSlug . '/services/{id}', [AdminController::class, 'serviceDetail']);
+    $router->post('/' . $adminSlug . '/services/{id}/settings', [AdminController::class, 'updateServiceSettings']);
     $router->post('/' . $adminSlug . '/services/{id}/action/{action}', [AdminController::class, 'serviceAction']);
     $router->get('/admin/customers', [AdminController::class, 'customers']);
     $router->post('/admin/orders/{id}/deliver', [AdminController::class, 'deliverOrder']);

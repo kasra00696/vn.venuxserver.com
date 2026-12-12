@@ -1,0 +1,163 @@
+.service-workspace {
+  display: grid;
+  gap: 1.125rem;
+  width: min(100%, 78rem);
+  margin-inline: auto;
+  font-size: .875rem;
+  line-height: 1.65;
+}
+
+.service-page-heading { display: grid; justify-items: start; gap: .35rem; }
+.service-page-heading h1 { font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 850; overflow-wrap: anywhere; }
+.service-page-heading p, .service-meta, .service-empty { color: var(--text-secondary); }
+.service-title-line, .service-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.service-meta { display: block; font-size: .78rem; overflow-wrap: anywhere; }
+.service-text-link { color: var(--accent-vivid); font-weight: 700; }
+.service-text-link:hover, .service-row-title:hover { text-decoration: underline; }
+.service-page-heading p > a { margin-inline-start: .6rem; }
+
+.service-tabs { display: flex; flex-wrap: wrap; gap: .125rem .65rem; border-block-end: 1px solid var(--border-subtle); }
+.service-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .35rem .7rem;
+  border-block-end: 2px solid transparent;
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+.service-tabs a:hover, .service-tabs a[aria-current="page"] { color: var(--accent-vivid); }
+.service-tabs a[aria-current="page"] { border-color: var(--accent-vivid); }
+.service-count { padding: .08rem .4rem; background: var(--accent-vivid-soft); color: var(--accent-vivid); font-size: .75rem; }
+
+.service-surface {
+  min-width: 0;
+  padding: clamp(.85rem, 2vw, 1.4rem);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--panel-radius-panel);
+  background: var(--bg-card);
+}
+.service-filters, .service-form-grid { display: grid; gap: .85rem; }
+.service-filters { grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(8rem, 1fr)) auto; align-items: end; padding-block-end: 1rem; }
+.service-filters label, .service-form-grid label { min-width: 0; font-size: .8rem; font-weight: 650; }
+.service-filters label > .panel-field, .service-form-grid label > .panel-field { display: block; width: 100%; margin-block-start: .25rem; font-weight: 500; }
+.service-workspace .panel-field, .service-workspace .panel-button { min-height: 42px; }
+.service-workspace .panel-button { max-width: 100%; white-space: normal; text-align: center; }
+.service-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.service-wide { grid-column: 1 / -1; }
+.service-check { display: flex; align-items: flex-start; gap: .55rem; }
+.service-check input { flex: 0 0 auto; margin-block-start: .33rem; accent-color: var(--accent-vivid); }
+.service-empty { text-align: center; padding: 2.75rem .5rem; }
+
+.service-table { width: 100%; text-align: start; font-size: .82rem; }
+.service-table th, .service-table td { text-align: start; padding: .68rem .55rem; border-block-start: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+.service-table th { color: var(--text-secondary); font-size: .76rem; font-weight: 700; }
+.service-table th:last-child, .service-table td:last-child { text-align: end; }
+.service-table tbody tr:hover { background: var(--bg-surface); }
+.service-row-title { display: inline-block; font-weight: 800; color: var(--text-primary); }
+.service-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 40px;
+  padding: .4rem .8rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius-control);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  font-size: .8rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.service-secondary:hover { color: var(--accent-vivid); border-color: var(--accent-vivid); }
+.service-manage { white-space: nowrap; }
+.service-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.service-order { scroll-margin-block-start: 5.5rem; }
+.service-order + .service-order { border-block-start: 1px solid var(--border-subtle); }
+.service-order > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .65rem;
+  align-items: center;
+  min-height: 58px;
+  padding: .55rem .35rem;
+  cursor: pointer;
+}
+.service-order-name { min-width: 0; overflow-wrap: anywhere; }
+.service-order-expand { color: var(--accent-vivid); font-size: 1.15rem; }
+.service-order[open] > summary .service-order-expand { transform: rotate(180deg); }
+.service-order > summary::-webkit-details-marker { display: none; }
+.service-order-body {
+  display: grid;
+  gap: .8rem;
+  margin-block-end: .8rem;
+  padding: .8rem;
+  border-radius: var(--panel-radius-tile);
+  background: var(--bg-surface);
+}
+.service-order-body > .service-meta { display: flex; }
+.service-notice {
+  padding: .5rem .75rem;
+  border-inline-start: 2px solid var(--accent-vivid);
+  background: var(--accent-vivid-soft);
+  overflow-wrap: anywhere;
+}
+.service-disclosure { border: 1px solid var(--border-subtle); border-radius: var(--ui-radius-control); padding-inline: .75rem; }
+.service-disclosure > summary { padding-block: .62rem; color: var(--accent-vivid); font-weight: 700; cursor: pointer; }
+.service-disclosure[open] { padding-block-end: .75rem; }
+.service-disclosure > :is(form, label, .service-meta):not(:last-child) { margin-block-end: .6rem; }
+.service-disclosure > label { display: block; }
+.service-danger { --service-danger: #a71939; }
+[data-theme="navy"] .service-danger { --service-danger: #fda4af; }
+.service-danger > summary, .service-danger button { color: var(--service-danger); }
+
+.service-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; }
+.service-overview > div { padding: .8rem 1rem; }
+.service-overview > div + div { border-inline-start: 1px solid var(--border-subtle); }
+.service-overview dt, .service-facts dt { font-size: .76rem; color: var(--text-secondary); }
+.service-overview dd, .service-facts dd { font-weight: 700; overflow-wrap: anywhere; }
+.service-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; align-items: start; }
+.service-section { display: grid; align-content: start; justify-items: stretch; gap: .75rem; scroll-margin-block-start: 5.5rem; }
+.service-section h2 { font-size: 1.04rem; font-weight: 800; }
+.service-section > .service-secondary { justify-self: start; }
+.service-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr)); gap: .55rem .8rem; }
+.service-log li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding-block: .55rem; border-block-start: 1px solid var(--border-subtle); }
+.service-log li > .service-meta { margin-inline-start: auto; }
+.service-workspace :is(a, button, summary, input, select):focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 3px; }
+
+@media (max-width: 1140px) {
+  .service-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 740px) {
+  .service-table, .service-table tbody { display: block; }
+  .service-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .service-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .45rem .7rem;
+    align-items: center;
+    padding: .75rem 0;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+  .service-table td { padding: 0; border: 0; }
+  .service-table td:first-child { grid-column: 1 / -1; }
+  .service-table td[data-label]::before { content: attr(data-label); display: block; font-size: .73rem; color: var(--text-secondary); }
+  .service-table td:last-child { grid-column: 2; grid-row: 3 / span 2; }
+  .service-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .service-overview > div:nth-child(odd) { border-inline-start: 0; }
+  .service-overview > div:nth-child(n+3) { border-block-start: 1px solid var(--border-subtle); }
+  .service-detail-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 460px) {
+  .service-filters > :first-of-type, .service-filters > .service-actions { grid-column: 1 / -1; }
+  .service-form-grid { grid-template-columns: 1fr; }
+  .service-order > summary { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .55rem; }
+  .service-order > summary .panel-tag { grid-row: 2; justify-self: start; }
+  .service-order-expand { grid-column: 2; grid-row: 1 / span 2; }
+}

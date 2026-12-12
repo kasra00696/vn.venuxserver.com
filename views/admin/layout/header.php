@@ -127,6 +127,7 @@ try {
   <link rel="stylesheet" href="/assets/panel-forms.css?v=2">
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
   <link rel="stylesheet" href="/assets/panel-type-radius.css?v=4">
+  <?php if (!empty($serviceWorkspace)): ?><link rel="stylesheet" href="/assets/admin-services.css?v=1"><?php endif; ?>
 </head>
 <body class="vn-panel min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex w-full relative overflow-x-hidden">
 

@@ -20,7 +20,7 @@
 
         <a href="/<?= $adminSlug ?>/services" class="flex items-center gap-3 p-2.5 rounded-2xl <?= strpos($currentUri, '/' . $adminSlug . '/services') === 0 ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)]' ?> transition-colors">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>
-          <span>سرویس‌های فعال</span>
+          <span>مدیریت سرویس‌ها</span>
         </a>
 
         <?php endif; ?>
