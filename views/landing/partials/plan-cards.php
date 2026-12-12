@@ -20,10 +20,10 @@
         <div class="vn-plan-prices">
           <div class="vn-monthly">
             <?php if ($plan['monthly_toman'] === 0): ?><strong>رایگان</strong>
-            <?php else: ?><strong><?= $fa(number_format($plan['monthly_toman'], 0, '', '٬')) ?></strong> <span>تومان / ماه</span><?php endif; ?>
+            <?php else: ?><strong class="vn-amount"><?= $fa(number_format($plan['monthly_toman'], 0, '', '٬')) ?></strong> <span>تومان / ماه</span><?php endif; ?>
           </div>
           <?php if (isset($plan['quarterly_toman'])): ?>
-            <div class="vn-quarterly"><span><?= $fa(number_format($plan['quarterly_toman'], 0, '', '٬')) ?> تومان / ۳ ماه</span>
+            <div class="vn-quarterly"><span class="vn-amount"><?= $fa(number_format($plan['quarterly_toman'], 0, '', '٬')) ?> تومان / ۳ ماه</span>
               <?php if (!empty($plan['quarterly_discount_percent'])): ?><span class="vn-badge vn-price-badge">٪<?= $fa($plan['quarterly_discount_percent']) ?> تخفیف</span><?php endif; ?>
             </div>
           <?php endif; ?>

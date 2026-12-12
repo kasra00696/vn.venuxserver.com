@@ -176,29 +176,29 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
           <div class="space-y-2.5 text-xs">
             <div class="flex justify-between text-[var(--text-secondary)]">
               <span>هزینه پایه منابع:</span>
-              <span class="font-mono text-[var(--text-primary)] font-bold"><?= number_format(intdiv($totalIrr + $priceData['cycle_discount_amount_irr'] + $priceData['coupon_discount_irr'], 10)) ?> تومان</span>
+              <span class="vn-amount text-[var(--text-primary)] font-bold"><?= number_format(intdiv($totalIrr + $priceData['cycle_discount_amount_irr'] + $priceData['coupon_discount_irr'], 10)) ?> تومان</span>
             </div>
 
             <?php if (!empty($priceData['cycle_discount_amount_irr'])): ?>
               <div class="flex justify-between text-[var(--accent-vivid)]">
                 <span>تخفیف دوره پرداخت:</span>
-                <span class="font-mono font-bold">- <?= number_format((int)floor($priceData['cycle_discount_amount_irr'] / 10)) ?> تومان</span>
+                <span class="vn-amount font-bold">- <?= number_format((int)floor($priceData['cycle_discount_amount_irr'] / 10)) ?> تومان</span>
               </div>
             <?php endif; ?>
 
             <?php if (!empty($priceData['coupon_discount_irr'])): ?>
               <div class="flex justify-between text-[var(--status-live)]">
                 <span>تخفیف کوپن (<?= htmlspecialchars($priceData['coupon_code']) ?>):</span>
-                <span class="font-mono font-bold">- <?= number_format((int)floor($priceData['coupon_discount_irr'] / 10)) ?> تومان</span>
+                <span class="vn-amount font-bold">- <?= number_format((int)floor($priceData['coupon_discount_irr'] / 10)) ?> تومان</span>
               </div>
             <?php endif; ?>
 
             <div class="pt-3 border-t border-[var(--border-subtle)] flex justify-between items-baseline">
               <span class="text-[var(--text-secondary)] font-bold">مبلغ نهایی فاکتور:</span>
               <?php if ($isFreeOrder): ?>
-                <span class="text-2xl font-black font-mono text-[var(--status-live)]">۰ تومان (رایگان)</span>
+                <span class="text-2xl font-black vn-amount text-[var(--status-live)]">۰ تومان (رایگان)</span>
               <?php else: ?>
-                <span class="text-2xl font-black font-mono text-[var(--text-primary)]"><?= number_format($totalToman) ?> تومان</span>
+                <span class="text-2xl font-black vn-amount text-[var(--text-primary)]"><?= number_format($totalToman) ?> تومان</span>
               <?php endif; ?>
             </div>
           </div>
@@ -225,7 +225,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)]/90 border border-[var(--border-subtle)] space-y-2 text-xs">
             <div class="flex justify-between">
               <span class="text-[var(--text-secondary)]">موجودی کیف پول شما:</span>
-              <span class="font-bold font-mono text-[var(--text-primary)]"><?= number_format($userBalanceToman) ?> تومان</span>
+              <span class="font-bold vn-amount text-[var(--text-primary)]"><?= number_format($userBalanceToman) ?> تومان</span>
             </div>
 
             <?php if ($isFreeOrder): ?>

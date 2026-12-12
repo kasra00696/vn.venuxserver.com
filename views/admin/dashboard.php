@@ -37,7 +37,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
       </div>
       <div>
         <span class="text-xs text-[var(--text-muted)] font-bold block">درآمد ماهانه (MRR)</span>
-        <div class="text-lg font-black font-mono text-[var(--text-primary)] mt-0.5">
+        <div class="text-lg font-black vn-amount text-[var(--text-primary)] mt-0.5">
           <?= number_format((int)($monthlyRevenueIrr / 10)) ?> <span class="text-[11px] font-normal text-[var(--text-muted)]">تومان</span>
         </div>
       </div>
@@ -105,7 +105,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
         <div class="grid grid-cols-2 gap-3 mb-4">
           <!-- Today -->
           <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
-            <div class="text-base sm:text-lg font-black font-mono text-emerald-400">
+            <div class="text-base sm:text-lg font-black vn-amount text-emerald-400">
               <?= number_format((int)($todayRevenueIrr / 10)) ?>
             </div>
             <div class="text-[11px] text-slate-400 font-bold mt-0.5">درآمد امروز</div>
@@ -113,7 +113,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
 
           <!-- This Month -->
           <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
-            <div class="text-base sm:text-lg font-black font-mono text-amber-400">
+            <div class="text-base sm:text-lg font-black vn-amount text-amber-400">
               <?= number_format((int)($thisMonthRevenueIrr / 10)) ?>
             </div>
             <div class="text-[11px] text-slate-400 font-bold mt-0.5">این ماه</div>
@@ -121,7 +121,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
 
           <!-- This Year -->
           <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
-            <div class="text-base sm:text-lg font-black font-mono text-rose-400">
+            <div class="text-base sm:text-lg font-black vn-amount text-rose-400">
               <?= number_format((int)($thisYearRevenueIrr / 10)) ?>
             </div>
             <div class="text-[11px] text-slate-400 font-bold mt-0.5">امسال</div>
@@ -129,7 +129,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
 
           <!-- Total All-Time -->
           <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
-            <div class="text-base sm:text-lg font-black font-mono text-cyan-300">
+            <div class="text-base sm:text-lg font-black vn-amount text-cyan-300">
               <?= number_format((int)($totalRevenueIrr / 10)) ?>
             </div>
             <div class="text-[11px] text-slate-400 font-bold mt-0.5">مجموع دریافتی</div>
@@ -205,7 +205,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
                   <td class="py-3 font-medium text-[var(--text-primary)]">
                     <?= htmlspecialchars($ro['product_name']) ?>
                   </td>
-                  <td class="py-3 font-mono font-bold text-emerald-600">
+                  <td class="py-3 vn-amount font-bold text-emerald-600">
                     <?= number_format((int)($ro['total_amount_irr'] / 10)) ?> ت
                   </td>
                   <td class="py-3 pl-2 text-left">

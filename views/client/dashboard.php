@@ -93,7 +93,7 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
         <div>
           <span class="text-xs font-bold text-[var(--text-secondary)] block">پرداخت‌ها و کیف پول</span>
           <div class="flex items-baseline gap-1 mt-0.5">
-            <span class="text-2xl sm:text-3xl font-black font-mono text-[var(--text-primary)]">
+            <span class="text-2xl sm:text-3xl font-black vn-amount text-[var(--text-primary)]">
               <?= number_format($balanceToman) ?>
             </span>
             <span class="text-xs font-bold text-[var(--text-muted)]">تومان</span>

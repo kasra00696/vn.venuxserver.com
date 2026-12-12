@@ -210,7 +210,7 @@ require_once __DIR__ . '/layout/header.php';
 
         <!-- Price Display -->
         <div class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center space-y-1">
-          <div class="text-2xl font-black font-mono text-[var(--text-primary)]">
+          <div class="text-2xl font-black vn-amount text-[var(--text-primary)]">
             <?= number_format((int)($service['current_monthly_rate_irr'] / 10)) ?>
             <span class="text-xs text-[var(--text-muted)] font-normal">تومان / ماه</span>
           </div>

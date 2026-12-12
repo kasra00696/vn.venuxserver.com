@@ -186,7 +186,7 @@ $customTemplate = $customTemplate ?? null;
                     <?php if ($isFree): ?>
                       <span class="text-base font-black text-emerald-600">۰ تومان</span>
                     <?php else: ?>
-                      <span class="text-base font-black text-[var(--text-primary)] font-mono">
+                      <span class="text-base font-black text-[var(--text-primary)] vn-amount">
                         <?= number_format($monthlyToman) ?>
                       </span>
                       <span class="text-[10px] font-bold text-[var(--text-muted)] mr-1">تومان</span>

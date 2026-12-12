@@ -14,7 +14,7 @@ require_once __DIR__ . '/layout/header.php';
     <div class="p-3.5 px-5 rounded-xl bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center gap-3 self-end sm:self-auto">
       <div>
         <span class="text-[10px] text-[var(--text-secondary)] block">موجودی کیف پول:</span>
-        <span class="text-sm font-bold font-mono"><?= number_format($balanceToman) ?> تومان</span>
+        <span class="text-sm font-bold vn-amount"><?= number_format($balanceToman) ?> تومان</span>
       </div>
       <a href="/client/wallet/topup" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition-colors">
         شارژ حساب
@@ -75,7 +75,7 @@ require_once __DIR__ . '/layout/header.php';
                   <?= htmlspecialchars($inv['server_name'] ?? '---') ?>
                 </td>
 
-                <td class="py-3.5 font-mono font-extrabold text-emerald-600">
+                <td class="py-3.5 vn-amount font-extrabold text-emerald-600">
                   <?= number_format((int)($inv['amount_irr'] / 10)) ?> تومان
                 </td>
 

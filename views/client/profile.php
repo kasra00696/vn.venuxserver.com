@@ -210,7 +210,7 @@ $userId      = (int)($currentUser['id'] ?? 0);
         </div>
 
         <div>
-          <span class="text-2xl sm:text-3xl font-black font-mono text-[var(--text-primary)] block">
+          <span class="text-2xl sm:text-3xl font-black vn-amount text-[var(--text-primary)] block">
             <?= number_format($balanceToman) ?> تومان
           </span>
           <span class="text-[11px] text-[var(--text-secondary)] mt-1 block">اعتبار جهت تمدید و ارتقای بدون قطعی سرور</span>

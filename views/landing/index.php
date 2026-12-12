@@ -56,7 +56,7 @@ require __DIR__ . '/config-hero.php';
       <div class="pt-6 mt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div>
           <span class="text-[11px] text-[var(--text-muted)] block">شروع تعرفه از:</span>
-          <span class="text-base font-black font-mono text-[var(--text-primary)]">۱۹۹,۰۰۰ تومان</span>
+          <span class="text-base font-black vn-amount text-[var(--text-primary)]">۱۹۹,۰۰۰ تومان</span>
         </div>
         <a href="/vps" class="px-5 py-2.5 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold shadow-sm hover:opacity-90 flex items-center justify-center gap-2 transition-opacity">
           <span>مشاهده پلن‌های سرور ابری</span>
@@ -104,7 +104,7 @@ require __DIR__ . '/config-hero.php';
       <div class="pt-6 mt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div>
           <span class="text-[11px] text-[var(--text-muted)] block">شروع تعرفه از:</span>
-          <span class="text-base font-black font-mono text-[var(--text-primary)]">۱۴۹,۰۰۰ تومان</span>
+          <span class="text-base font-black vn-amount text-[var(--text-primary)]">۱۴۹,۰۰۰ تومان</span>
         </div>
         <a href="/minecraft" class="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-2 transition-colors">
           <span>مشاهده پلن‌های ماینکرفت</span>
