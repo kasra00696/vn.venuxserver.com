@@ -161,8 +161,16 @@ class Database
             username VARCHAR(64) NOT NULL UNIQUE,
             password_hash VARCHAR(255) NOT NULL,
             must_change_password TINYINT(1) NOT NULL DEFAULT 0,
-            session_version INT UNSIGNED NOT NULL DEFAULT 1
+            session_version INT UNSIGNED NOT NULL DEFAULT 1,
+            `role` ENUM('full', 'support') NOT NULL DEFAULT 'full',
+            department_ids JSON NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $this->ensureColumns('vn_admin_users', [
+            'role' => "ENUM('full', 'support') NOT NULL DEFAULT 'full'",
+            'department_ids' => 'JSON NULL',
+            'is_active' => 'TINYINT(1) NOT NULL DEFAULT 1',
+        ]);
 
         // تضمین وجود جداول سرورهای ماژول، لاگ‌های سیستم و گروه‌های محصولات
         try {
@@ -455,6 +463,7 @@ class Database
                     CREATE TABLE IF NOT EXISTS `vn_news` (
                         `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                         `title` VARCHAR(255) NOT NULL,
+                        `author_admin_id` BIGINT UNSIGNED NULL,
                         `slug` VARCHAR(150) NOT NULL UNIQUE,
                         `category` VARCHAR(50) NOT NULL DEFAULT 'general',
                         `content` LONGTEXT NOT NULL,
@@ -468,6 +477,7 @@ class Database
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
                 ");
 
+                $this->ensureColumns('vn_news', ['author_admin_id' => 'BIGINT UNSIGNED NULL']);
                 $newsCount = (int)$this->pdo->query("SELECT COUNT(*) FROM `vn_news`")->fetchColumn();
                 if ($newsCount === 0) {
                     $this->pdo->exec("
@@ -535,15 +545,20 @@ class Database
         ];
 
         foreach ($columns as $table => $definitions) {
-            $existing = array_column($this->pdo->query("SHOW COLUMNS FROM $table")->fetchAll(), 'Field');
-            foreach ($definitions as $name => $definition) {
-                if (!in_array($name, $existing, true)) {
-                    try {
-                        $this->pdo->exec("ALTER TABLE $table ADD COLUMN $name $definition");
-                    } catch (\PDOException $error) {
-                        if ((int)($error->errorInfo[1] ?? 0) !== 1060) {
-                            throw $error;
-                        }
+            $this->ensureColumns($table, $definitions);
+        }
+    }
+
+    private function ensureColumns(string $table, array $definitions): void
+    {
+        $existing = array_column($this->pdo->query("SHOW COLUMNS FROM $table")->fetchAll(), 'Field');
+        foreach ($definitions as $name => $definition) {
+            if (!in_array($name, $existing, true)) {
+                try {
+                    $this->pdo->exec("ALTER TABLE `$table` ADD COLUMN `$name` $definition");
+                } catch (\PDOException $error) {
+                    if ((int)($error->errorInfo[1] ?? 0) !== 1060) {
+                        throw $error;
                     }
                 }
             }

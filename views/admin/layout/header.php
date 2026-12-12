@@ -9,9 +9,12 @@ $pageTitle = $pageTitle ?? 'پنل مدیریت مرکزی vnserver | ونوکس
 // استخراج تعداد تیکت‌های باز جهت نمایش در نشانگر منو
 $dbInstance = \VnServer\Core\Database::getInstance();
 $openTicketsBadge = 0;
-$staffUsername = \VnServer\Core\StaffAccess::account()['username'] ?? 'مدیر';
+$staffAccount = \VnServer\Core\StaffAccess::account();
+$staffUsername = $staffAccount['username'] ?? 'مدیر';
+$isFullAdmin = ($staffAccount['role'] ?? '') === 'full';
 try {
-    $openTicketsBadge = (int)$dbInstance->fetchColumn("SELECT COUNT(*) FROM `vn_tickets` WHERE `status` IN ('open', 'customer_reply')");
+    [$ticketScope, $ticketParams] = \VnServer\Core\StaffAccess::ticketScope($staffAccount, 'department');
+    $openTicketsBadge = (int)$dbInstance->fetchColumn("SELECT COUNT(*) FROM `vn_tickets` WHERE `status` IN ('open', 'customer_reply') AND $ticketScope", $ticketParams);
 } catch (\Throwable $t) {}
 ?>
 <!DOCTYPE html>

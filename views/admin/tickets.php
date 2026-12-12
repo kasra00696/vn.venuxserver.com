@@ -4,8 +4,8 @@ require_once __DIR__ . '/layout/header.php';
 $adminSlug = $adminSlug ?? 'vx-manage-x79';
 
 $departments = $departments ?? [];
-$currentDept = trim($_GET['department'] ?? '');
-$currentStatus = trim($_GET['status'] ?? '');
+$currentDept = $deptFilter;
+$currentStatus = $statusFilter;
 
 // ساخت نگاشت نام دپارتمان‌ها
 $deptMap = [];
@@ -18,26 +18,32 @@ foreach ($departments as $d) {
   
   <!-- Breadcrumb & Header -->
   <div class="space-y-2">
+    <?php if ($isFullAdmin): ?>
     <a href="/<?= $adminSlug ?>" class="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--accent-vivid)] transition-colors">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></svg>
       <span>بازگشت به پیشخوان ادمین</span>
     </a>
+    <?php endif; ?>
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h1 class="text-lg sm:text-xl font-black text-[var(--text-primary)]">
           مرکز مدیریت تیکت‌های پشتیبانی
         </h1>
         <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-          پاسخگویی به مشتریان، فیلتر تفکیک‌شده بر اساس دپارتمان و اعلان پیامک خودکار
+          <?= !$isFullAdmin && !$departments
+              ? 'هنوز دپارتمانی به حساب شما اختصاص داده نشده است.'
+              : 'پاسخگویی به مشتریان، فیلتر تفکیک‌شده بر اساس دپارتمان و اعلان پیامک خودکار' ?>
         </p>
       </div>
 
+      <?php if ($isFullAdmin): ?>
       <div class="flex items-center gap-2">
         <a href="/<?= $adminSlug ?>/departments" class="px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--accent-vivid)] text-xs font-bold text-[var(--text-primary)] transition-colors flex items-center gap-1.5 shadow-sm">
           <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
           <span>مدیریت دپارتمان‌ها</span>
         </a>
       </div>
+      <?php endif; ?>
     </div>
   </div>
 

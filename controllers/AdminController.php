@@ -10,6 +10,7 @@ use VnServer\Core\Database;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\VenuxCoreBridge;
 use VnServer\Core\Router;
+use VnServer\Core\StaffAccess;
 
 class AdminController
 {
@@ -29,9 +30,9 @@ class AdminController
     /**
      * دروازه احراز هویت امنیتی ادمین (PIN Security Gate)
      */
-    private function requireAdminAuth(): void
+    private function requireAdminAuth(bool $allowSupport = false): array
     {
-        $account = \VnServer\Core\StaffAccess::account();
+        $account = StaffAccess::account();
         if (!$account || $account['must_change_password']) {
             header('Location: /admin/' . ($account ? 'accounts' : 'login'), true, 303);
             exit;
@@ -39,6 +40,11 @@ class AdminController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             \VnServer\Core\Csrf::check();
         }
+        if (!$allowSupport && $account['role'] !== 'full') {
+            http_response_code(403);
+            exit('دسترسی به این بخش مجاز نیست.');
+        }
+        return $account;
     }
 
     /**
@@ -73,17 +79,21 @@ class AdminController
      */
     public function accounts(): void
     {
-        $account = \VnServer\Core\StaffAccess::account();
+        $account = StaffAccess::account();
         if (!$account) {
             header('Location: /admin/login', true, 303);
             exit;
+        }
+        if ($account['role'] !== 'full') {
+            http_response_code(403);
+            return;
         }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             \VnServer\Core\Csrf::check();
             try {
                 $username = is_string($_POST['username'] ?? null) ? strtolower(trim($_POST['username'])) : '';
                 $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
-                (new \VnServer\Core\StaffAccess($this->db))->save((int)($_POST['id'] ?? 0), $username, $password, $account);
+                (new StaffAccess($this->db))->save((int)($_POST['id'] ?? 0), $username, $password, $account, $_POST);
                 $_SESSION['flash_success'] = 'حساب مدیر ذخیره شد.';
             } catch (\DomainException $error) {
                 $_SESSION['flash_error'] = $error->getMessage();
@@ -92,7 +102,9 @@ class AdminController
             exit;
         }
         $accounts = $account['must_change_password'] ? [$account]
-            : $this->db->fetchAll('SELECT id, username FROM vn_admin_users ORDER BY username');
+            : $this->db->fetchAll('SELECT id, username, `role`, department_ids, is_active FROM vn_admin_users ORDER BY username');
+        $departments = $account['must_change_password'] ? []
+            : $this->db->fetchAll('SELECT id, name FROM vn_ticket_departments ORDER BY sort_order, id');
         $adminSlug = 'admin';
         require dirname(__DIR__) . '/views/admin/accounts.php';
     }
@@ -111,7 +123,11 @@ class AdminController
      */
     public function dashboard(): void
     {
-        $this->requireAdminAuth();
+        $account = $this->requireAdminAuth(true);
+        if ($account['role'] === 'support') {
+            header('Location: /admin/tickets', true, 303);
+            return;
+        }
 
         $totalServices     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services`");
         $activeServices    = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` WHERE `status` = 'active'");
@@ -1054,13 +1070,13 @@ class AdminController
      */
     public function tickets(): void
     {
-        $this->requireAdminAuth();
-        $statusFilter = $_GET['status'] ?? '';
-        $deptFilter   = $_GET['department'] ?? '';
+        $account = $this->requireAdminAuth(true);
+        $statusFilter = is_string($_GET['status'] ?? null) ? trim($_GET['status']) : '';
+        $deptFilter = is_string($_GET['department'] ?? null) ? trim($_GET['department']) : '';
 
         $sql = "SELECT t.*, s.server_name FROM `vn_tickets` t LEFT JOIN `vn_services` s ON t.service_id = s.id";
-        $where = [];
-        $params = [];
+        [$scope, $params] = StaffAccess::ticketScope($account, 't.department');
+        $where = [$scope];
 
         if (!empty($statusFilter)) {
             $where[] = "t.status = ?";
@@ -1072,19 +1088,19 @@ class AdminController
             $params[] = $deptFilter;
         }
 
-        if (!empty($where)) {
-            $sql .= " WHERE " . implode(' AND ', $where);
-        }
+        $sql .= " WHERE " . implode(' AND ', $where);
         $sql .= " ORDER BY t.updated_at DESC";
 
         $tickets = $this->db->fetchAll($sql, $params);
+        [$departmentScope, $departmentParams] = StaffAccess::ticketScope($account, 'd.slug');
         $departments = $this->db->fetchAll("
             SELECT d.*, 
                    (SELECT COUNT(*) FROM `vn_tickets` t WHERE t.department = d.slug AND t.status IN ('open', 'customer_reply')) as active_count,
                    (SELECT COUNT(*) FROM `vn_tickets` t WHERE t.department = d.slug) as total_count
             FROM `vn_ticket_departments` d 
+            WHERE $departmentScope
             ORDER BY d.sort_order ASC, d.id ASC
-        ");
+        ", $departmentParams);
 
         $adminSlug = $this->adminSlug;
         require_once dirname(__DIR__) . '/views/admin/tickets.php';
@@ -1092,14 +1108,15 @@ class AdminController
 
     public function ticketDetail(array $params): void
     {
-        $this->requireAdminAuth();
+        $account = $this->requireAdminAuth(true);
+        [$scope, $scopeParams] = StaffAccess::ticketScope($account, 't.department');
         $ticketId = (int)($params['id'] ?? 0);
         $ticket = $this->db->fetchOne("
             SELECT t.*, s.server_name, s.ip_address
             FROM `vn_tickets` t
             LEFT JOIN `vn_services` s ON t.service_id = s.id
-            WHERE t.id = ?
-        ", [$ticketId]);
+            WHERE t.id = ? AND $scope
+        ", [$ticketId, ...$scopeParams]);
 
         if (!$ticket) {
             header('Location: /' . $this->adminSlug . '/tickets');
@@ -1113,7 +1130,8 @@ class AdminController
 
     public function replyTicket(array $params): void
     {
-        $this->requireAdminAuth();
+        $account = $this->requireAdminAuth(true);
+        [$scope, $scopeParams] = StaffAccess::ticketScope($account, 'department');
         $ticketId = (int)($params['id'] ?? 0);
         $message = is_string($_POST['message'] ?? null) ? trim($_POST['message']) : '';
         $status = $_POST['status'] ?? 'answered';
@@ -1127,7 +1145,7 @@ class AdminController
 
         $this->db->beginTransaction();
         try {
-            $ticket = $this->db->fetchOne('SELECT * FROM vn_tickets WHERE id = ? FOR UPDATE', [$ticketId]);
+            $ticket = $this->db->fetchOne("SELECT * FROM vn_tickets WHERE id = ? AND $scope FOR UPDATE", [$ticketId, ...$scopeParams]);
             if (!$ticket) {
                 $this->db->commit();
                 http_response_code(404);
@@ -1135,7 +1153,7 @@ class AdminController
             }
             $this->db->insert('vn_ticket_replies', [
                 'ticket_id' => $ticketId,
-                'user_id' => \VnServer\Core\StaffAccess::userId(),
+                'user_id' => (int)$account['id'],
                 'is_admin' => 1,
                 'message' => $message,
             ]);
@@ -1299,16 +1317,22 @@ class AdminController
      */
     public function news(): void
     {
-        $this->requireAdminAuth();
+        $account = $this->requireAdminAuth(true);
         $adminSlug = $this->adminSlug;
-        $newsList = $this->db->fetchAll("SELECT * FROM `vn_news` ORDER BY `is_pinned` DESC, `id` DESC");
+        $isSupport = $account['role'] === 'support';
+        $newsScope = $isSupport ? 'WHERE author_admin_id = ?' : '';
+        $newsList = $this->db->fetchAll("SELECT * FROM `vn_news` $newsScope ORDER BY `is_pinned` DESC, `id` DESC",
+            $isSupport ? [$account['id']] : []);
         require_once dirname(__DIR__) . '/views/admin/news.php';
     }
 
     public function saveNews(): void
     {
-        $this->requireAdminAuth();
+        $account = $this->requireAdminAuth(true);
         $id          = !empty($_POST['id']) ? (int)$_POST['id'] : null;
+        $isSupport = $account['role'] === 'support';
+        $newsScope = $isSupport ? 'id = ? AND author_admin_id = ?' : 'id = ?';
+        $newsParams = $isSupport ? [$id, $account['id']] : [$id];
         $title       = trim($_POST['title'] ?? '');
         $slug        = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-zA-Z0-9_-]/', '-', $title));
         $slug        = trim($slug, '-');
@@ -1338,14 +1362,18 @@ class AdminController
         ];
 
         if ($id) {
-            $existing = $this->db->fetchOne('SELECT published_at FROM vn_news WHERE id = ?', [$id]);
+            $existing = $this->db->fetchOne("SELECT published_at FROM vn_news WHERE $newsScope", $newsParams);
+            if (!$existing) {
+                http_response_code(404);
+                return;
+            }
             if ($isPublished && !empty($existing['published_at'])) {
                 $data['published_at'] = $existing['published_at'];
             }
-            $this->db->update('vn_news', $data, 'id = ?', [$id]);
+            $this->db->update('vn_news', $data, $newsScope, $newsParams);
             $_SESSION['flash_success'] = "اطلاعیه '{$title}' به‌روزرسانی شد.";
         } else {
-            $this->db->insert('vn_news', $data);
+            $this->db->insert('vn_news', $data + ['author_admin_id' => $account['id']]);
             $_SESSION['flash_success'] = "خبر/اطلاعیه جدید '{$title}' منتشر گردید.";
         }
 
@@ -1355,9 +1383,16 @@ class AdminController
 
     public function deleteNews(): void
     {
-        $this->requireAdminAuth();
+        $account = $this->requireAdminAuth(true);
         $id = (int)($_POST['id'] ?? 0);
-        $this->db->delete('vn_news', 'id = ?', [$id]);
+        $isSupport = $account['role'] === 'support';
+        $deleted = $isSupport
+            ? $this->db->delete('vn_news', 'id = ? AND author_admin_id = ?', [$id, $account['id']])
+            : $this->db->delete('vn_news', 'id = ?', [$id]);
+        if (!$deleted) {
+            http_response_code(404);
+            return;
+        }
         $_SESSION['flash_success'] = 'خبر با موفقیت حذف گردید.';
         header('Location: /' . $this->adminSlug . '/news');
         exit;

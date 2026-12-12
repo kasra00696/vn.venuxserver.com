@@ -13,14 +13,14 @@ $totalViews = array_sum(array_column($newsList, 'views_count'));
 
   <!-- Breadcrumb & Header -->
   <div class="space-y-2">
-    <a href="/<?= $adminSlug ?>" class="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--accent-vivid)] transition-colors">
+    <a href="/<?= $adminSlug ?><?= $isFullAdmin ? '' : '/tickets' ?>" class="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--accent-vivid)] transition-colors">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></svg>
-      <span>بازگشت به پیشخوان ادمین</span>
+      <span><?= $isFullAdmin ? 'بازگشت به پیشخوان ادمین' : 'بازگشت به تیکت‌ها' ?></span>
     </a>
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h1 class="text-lg sm:text-xl font-black text-[var(--text-primary)]">
-          مدیریت اخبار و اطلاعیه‌های رسمی
+          <?= $isFullAdmin ? 'مدیریت اخبار و اطلاعیه‌های رسمی' : 'مدیریت اخبار و اطلاعیه‌های من' ?>
         </h1>
         <p class="text-xs text-[var(--text-secondary)] mt-0.5">
           انتشار گزارش‌های فنی، اعلام تخفیف‌ها و اطلاعیه‌های نگهداری زیرساخت جهت نمایش به کاربران

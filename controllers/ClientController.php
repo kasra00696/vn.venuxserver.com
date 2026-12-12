@@ -825,14 +825,17 @@ class ClientController
     public function downloadTicketAttachment(array $params): void
     {
         $userId = (int)($_SESSION['venux_user']['id'] ?? 0);
-        $admin = \VnServer\Core\StaffAccess::userId() > 0;
+        [$staffScope, $staffParams] = \VnServer\Core\StaffAccess::ticketScope(
+            \VnServer\Core\StaffAccess::account(),
+            't.department'
+        );
         $attachment = $this->db->fetchOne(
-            'SELECT r.attachment_path FROM vn_ticket_replies r JOIN vn_tickets t ON t.id = r.ticket_id
-             WHERE r.id = ? AND (t.user_id = ? OR ? = 1)',
-            [(int)$params['id'], $userId, $admin ? 1 : 0]
+            "SELECT r.attachment_path FROM vn_ticket_replies r JOIN vn_tickets t ON t.id = r.ticket_id
+             WHERE r.id = ? AND ((? > 0 AND t.user_id = ?) OR ($staffScope))",
+            [(int)$params['id'], $userId, $userId, ...$staffParams]
         );
         $name = basename($attachment['attachment_path'] ?? '');
-        if ((!$userId && !$admin) || !preg_match('/^att_[a-f0-9_]+\.[a-z]+$/D', $name)) {
+        if (!preg_match('/^att_[a-f0-9_]+\.[a-z]+$/D', $name)) {
             http_response_code(404);
             return;
         }
