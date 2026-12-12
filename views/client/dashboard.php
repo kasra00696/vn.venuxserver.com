@@ -4,7 +4,22 @@ require_once __DIR__ . '/layout/header.php';
 
 $displayName = $currentUser['display_name'] ?? $currentUser['username'] ?? 'مشتری گرامی';
 $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
+$today = new DateTimeImmutable('today');
+$serviceStatuses = [
+  'active' => ['فعال', 'bg-emerald-500/10 dashboard-service-active'],
+  'pending' => ['در انتظار راه‌اندازی', 'bg-amber-500/10 dashboard-service-warning'],
+  'suspended' => ['معلق', 'bg-rose-500/10 dashboard-service-suspended'],
+];
 ?>
+
+<style>
+  .dashboard-service-active { color: #047857; }
+  .dashboard-service-warning { color: #92400e; }
+  .dashboard-service-suspended { color: #be123c; }
+  [data-theme="navy"] .dashboard-service-active { color: #6ee7b7; }
+  [data-theme="navy"] .dashboard-service-warning { color: #fcd34d; }
+  [data-theme="navy"] .dashboard-service-suspended { color: #fda4af; }
+</style>
 
 <div class="max-w-7xl mx-auto w-full space-y-8">
   
@@ -116,7 +131,7 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
   <!-- ========================================================================= -->
   <!-- 2. بخش سرویس‌ها (سرویس‌ها و سرورهای در حال اجرای شما)                       -->
   <!-- ========================================================================= -->
-  <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-5">
+  <section aria-labelledby="dashboard-services-title" class="p-4 sm:p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-5">
     
     <!-- Section Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
@@ -130,15 +145,15 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
           </svg>
         </div>
         <div>
-          <h2 class="text-sm sm:text-base font-bold text-[var(--text-primary)]">
-            سرویس‌ها و سرورهای در حال اجرای شما
+          <h2 id="dashboard-services-title" class="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+            سرویس‌ها و سرورهای شما
           </h2>
-          <span class="text-xs text-[var(--text-muted)]">مدیریت کنسول VNC، ریبوت سخت‌افزاری و وضعیت عملکرد</span>
+          <span class="text-xs text-[var(--text-secondary)]">وضعیت، مشخصات اتصال و سررسید سرویس‌های اخیر</span>
         </div>
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex items-center gap-2.5 self-end sm:self-auto">
+      <div class="flex flex-wrap items-center gap-2.5">
         <a href="/client/services" class="px-3.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors flex items-center gap-1.5">
           <span>مشاهده همه سرویس‌ها</span>
           <span>&larr;</span>
@@ -152,35 +167,69 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
 
     <!-- Services Content -->
     <?php if (!empty($recentServices)): ?>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="grid gap-4" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr))">
         <?php foreach ($recentServices as $svc): ?>
-          <div class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-vivid)] transition-all space-y-3 shadow-sm">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-xs text-[var(--text-primary)] truncate max-w-[180px]"><?= htmlspecialchars($svc['product_name'] ?? 'سرور ابری') ?></span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $svc['status'] === 'active' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 border border-amber-500/20' ?>">
-                <?= $svc['status'] === 'active' ? 'فعال' : htmlspecialchars($svc['status']) ?>
-              </span>
-            </div>
-            
-            <div class="space-y-1.5 text-xs text-[var(--text-secondary)]">
-              <div class="flex justify-between items-center font-mono">
-                <span class="text-[var(--text-muted)]">آدرس آی‌پی:</span>
-                <span class="text-[var(--text-primary)] font-bold"><?= htmlspecialchars($svc['ip_address'] ?? '185.x.x.x') ?></span>
+          <?php
+          $serviceId = (int)$svc['id'];
+          [$statusLabel, $statusClass] = $serviceStatuses[$svc['status']] ?? ['نامشخص', 'bg-[var(--bg-card)] text-[var(--text-secondary)]'];
+          $connection = trim($svc['ip_address'] ?? '') ?: trim($svc['hostname'] ?? '');
+          $isRecurring = !empty($svc['is_recurring']);
+          $cycleLabel = \VnServer\Core\PricingEngine::BILLING_CYCLES[$svc['billing_cycle'] ?? '']['label'] ?? 'دورهٔ نامشخص';
+          $dueDate = $isRecurring ? ($svc['next_due_date'] ?? '') : '';
+          $due = DateTimeImmutable::createFromFormat('!Y-m-d', $dueDate);
+          $hasDueDate = $due && $due->format('Y-m-d') === $dueDate;
+          $days = $hasDueDate ? (int)$today->diff($due)->format('%r%a') : null;
+          $rate = $svc['current_monthly_rate_irr'] ?? null;
+          ?>
+          <article class="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-vivid)] transition-colors shadow-sm">
+            <header class="p-4 border-b border-[var(--border-subtle)]">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs text-[var(--text-secondary)]">سرویس <bdi dir="ltr">#<?= $serviceId ?></bdi></span>
+                <span class="rounded-full px-2.5 py-1 text-xs font-bold <?= $statusClass ?>"><?= $statusLabel ?></span>
               </div>
-              <div class="flex justify-between items-center font-mono text-[11px]">
-                <span class="text-[var(--text-muted)]">سررسید تمدید:</span>
-                <span><?= htmlspecialchars($svc['expires_at'] ? substr($svc['expires_at'], 0, 10) : 'نامحدود') ?></span>
-              </div>
-            </div>
+              <h3 class="font-bold text-sm leading-relaxed text-[var(--text-primary)]" style="overflow-wrap: anywhere">
+                <?= htmlspecialchars(trim($svc['product_name'] ?? '') ?: 'سرویس') ?>
+              </h3>
+            </header>
 
-            <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between">
-              <span class="text-[10px] text-[var(--text-muted)] font-mono">ID: #<?= (int)$svc['id'] ?></span>
-              <a href="/client/services/<?= (int)$svc['id'] ?>" class="px-3 py-1 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] hover:bg-[var(--accent-vivid)] hover:text-white transition-colors text-[11px] font-bold flex items-center gap-1">
-                <span>مدیریت سرور و VNC</span>
+            <dl class="flex-1 p-4 space-y-3 text-xs">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <dt class="text-[var(--text-secondary)]">آی‌پی / میزبان</dt>
+                <dd class="min-w-0 font-bold text-[var(--text-primary)]" style="overflow-wrap: anywhere">
+                  <?= $connection !== '' ? '<bdi dir="ltr">' . htmlspecialchars($connection) . '</bdi>' : 'تخصیص نیافته' ?>
+                </dd>
+              </div>
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <dt class="text-[var(--text-secondary)]">سررسید تمدید</dt>
+                <dd class="text-left">
+                  <?php if ($hasDueDate): ?>
+                    <time dir="ltr" datetime="<?= htmlspecialchars($dueDate) ?>" class="font-bold text-[var(--text-primary)]"><?= htmlspecialchars($dueDate) ?></time>
+                    <?php if ($svc['status'] !== 'pending'): ?>
+                      <span class="block mt-1 <?= $days <= 7 ? 'dashboard-service-warning' : 'text-[var(--text-secondary)]' ?>">
+                        <?= $days > 0 ? $days . ' روز مانده' : ($days === 0 ? 'سررسید امروز' : abs($days) . ' روز از سررسید گذشته') ?>
+                      </span>
+                    <?php endif; ?>
+                  <?php else: ?>
+                    <?= $isRecurring ? 'ثبت نشده' : 'بدون تمدید دوره‌ای' ?>
+                  <?php endif; ?>
+                </dd>
+              </div>
+              <?php if ($isRecurring): ?>
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                  <dt class="text-[var(--text-secondary)]">آخرین نرخ ماهانه</dt>
+                  <dd class="font-bold text-[var(--text-primary)]"><?= $rate > 0 ? number_format($rate / 10, $rate % 10 ? 1 : 0) . ' تومان' : 'ثبت نشده' ?></dd>
+                </div>
+              <?php endif; ?>
+            </dl>
+
+            <footer class="px-4 py-3 bg-[var(--bg-card)] border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-[var(--text-secondary)]"><?= $isRecurring ? htmlspecialchars($cycleLabel) : 'خرید یک‌باره' ?></span>
+              <a href="/client/services/<?= $serviceId ?>" class="px-3 py-2 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] hover:bg-[var(--accent-vivid)] hover:text-white transition-colors text-xs font-bold flex items-center gap-1">
+                <span><?= $svc['status'] === 'active' ? 'مدیریت سرویس' : 'جزئیات سرویس' ?><span class="sr-only"> شمارهٔ <?= $serviceId ?></span></span>
                 <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"></path></svg>
               </a>
-            </div>
-          </div>
+            </footer>
+          </article>
         <?php endforeach; ?>
       </div>
     <?php else: ?>
@@ -196,18 +245,18 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
         </div>
         <div>
           <h3 class="text-sm font-black text-[var(--text-primary)]">موردی برای نمایش نیست!</h3>
-          <p class="text-xs text-[var(--text-muted)] mt-1">در حال حاضر هیچ سرور فعالی در حساب شما ثبت نشده است.</p>
+          <p class="text-xs text-[var(--text-secondary)] mt-1">هنوز سرویسی برای نمایش در پیشخوان ندارید.</p>
         </div>
         <div class="pt-2">
           <a href="/client/store" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 transition-opacity shadow-sm">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
-            <span>سفارش و تحویل آنی اولین سرور</span>
+            <span>مشاهدهٔ سرویس‌های قابل خرید</span>
           </a>
         </div>
       </div>
     <?php endif; ?>
 
-  </div>
+  </section>
 
   <!-- ========================================================================= -->
   <!-- 3. بخش آخرین تیکت‌ها (مطابق دقیق دیزاین مرجع اکسینو با هدر و دکمه صورتی/ویوید) -->
