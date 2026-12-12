@@ -396,6 +396,10 @@ class OrderController
         if (str_starts_with($number, 'INV-REN-')) {
             (new ClientController())->confirmRenewal($number, $invoice);
         }
+        if (preg_match('/^WALLET-[a-f0-9]{32}$/D', $number) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)) {
+            header('Location: /client/wallet/topup?' . http_build_query(['order' => $number, 'invoice' => $invoice]), true, 303);
+            return;
+        }
         $order = $this->db->fetchOne(
             "SELECT * FROM vn_orders WHERE order_number = ? AND core_invoice_num = ? AND payment_method = 'gateway'",
             [$number, $invoice]

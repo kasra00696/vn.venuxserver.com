@@ -93,10 +93,14 @@ try {
     $router->get('/order/callback', [OrderController::class, 'callback']);
 
     // ==========================================
-    // ۳. احراز هویت متمرکز (Venux Core SSO)
+    // ۳. احراز هویت متمرکز (Venux Core)
     // ==========================================
     $router->get('/auth/login', [ClientController::class, 'startLogin']);
+    $router->post('/auth/login', [ClientController::class, 'startLogin']);
     $router->get('/auth/register', [ClientController::class, 'startRegister']);
+    $router->post('/auth/register', [ClientController::class, 'startRegister']);
+    $router->get('/auth/forgot-password', [ClientController::class, 'forgotPassword']);
+    $router->post('/auth/forgot-password', [ClientController::class, 'forgotPassword']);
     $router->get('/auth/callback', [ClientController::class, 'authCallback']);
     $router->get('/auth/logout', [ClientController::class, 'logout']);
 
@@ -123,6 +127,8 @@ try {
     // فاکتورهای مشتری
     $router->post('/client/orders/{id}/pay', [OrderController::class, 'resumePayment']);
     $router->get('/client/invoices', [ClientController::class, 'invoices']);
+    $router->get('/client/wallet/topup', [ClientController::class, 'walletTopup']);
+    $router->post('/client/wallet/topup', [ClientController::class, 'walletTopup']);
     $router->post('/client/invoices/{id}/pay', [ClientController::class, 'payRenewal']);
 
     // اخبار و اطلاعیه‌های مشتری

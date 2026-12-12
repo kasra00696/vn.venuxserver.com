@@ -123,6 +123,17 @@
 .login-card img { display: block; border-radius: 1rem; }
 .login-error { margin-bottom: 1rem; padding: .65rem .85rem; border: 1px solid #ef4444; border-radius: .875rem; }
 .login-back { display: inline-block; margin-top: 1.25rem; color: var(--text-secondary); font-size: .875rem; }
+.account-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.account-link-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-family: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.account-contacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; }
+.login-card small { color: var(--text-secondary); margin-top: -.5rem; }
 
 .panel-button { text-decoration: none; }
 .setup-card { width: min(100%, 36rem); }

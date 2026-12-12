@@ -29,7 +29,7 @@ require_once __DIR__ . '/layout/header.php';
         <span class="text-[10px] text-[var(--text-secondary)] block">موجودی کیف پول:</span>
         <span class="text-sm font-black font-mono text-white"><?= number_format($balanceToman) ?> تومان</span>
       </div>
-      <a href="<?= VENUX_CORE_URL ?>/user_wallet.php" target="_blank" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition-colors">
+      <a href="/client/wallet/topup" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition-colors">
         شارژ حساب
       </a>
     </div>

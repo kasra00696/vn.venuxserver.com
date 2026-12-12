@@ -43,6 +43,29 @@ class VenuxCoreBridge
         return $response ?? ['success' => false];
     }
 
+    public function login(string $identifier, string $password): array
+    {
+        return $this->accountRequest('/api/auth.php?action=login', compact('identifier', 'password'));
+    }
+
+    public function register(array $fields): array
+    {
+        return $this->accountRequest('/api/auth.php?action=register', $fields);
+    }
+
+    public function resetPassword(string $action, array $fields): array
+    {
+        return $this->accountRequest('/forgot_password.php?format=json', ['action' => $action] + $fields);
+    }
+
+    private function accountRequest(string $endpoint, array $fields): array
+    {
+        return $this->callApi('POST', $endpoint, $fields, sendClientIp: true) ?? [
+            'success' => false,
+            'message' => 'سرویس حساب ونوکس موقتاً در دسترس نیست. دوباره تلاش کنید.',
+        ];
+    }
+
     /**
      * استعلام و اعتبارسنجی توکن کاربر (verify_token)
      * مشخصات کاربر، وضعیت احراز هویت و مانده زنده کیف پول را بازمی‌گرداند
@@ -153,7 +176,7 @@ class VenuxCoreBridge
     /**
      * صدور فاکتور رسمی درگاه بانکی ۱۰ دقیقه‌ای شاپرک (create_invoice)
      */
-    public function createInvoice(int $amountIrr, string $description, string $callbackUrl, ?string $clientOrderId = null, ?string $userToken = null, ?int $userId = null, ?string $idempotencyKey = null): array
+    public function createInvoice(int $amountIrr, string $description, string $callbackUrl, ?string $clientOrderId = null, ?string $userToken = null, ?int $userId = null, ?string $idempotencyKey = null, string $paymentKind = 'order'): array
     {
         if ($amountIrr < 10000 || $amountIrr % 10 !== 0) {
             return ['success' => false, 'message' => 'مبلغ درگاه باید حداقل ۱٬۰۰۰ تومان و به تومان کامل باشد.'];
@@ -165,7 +188,7 @@ class VenuxCoreBridge
             'callback_url'    => $callbackUrl,
             'client_id'       => $this->clientId,
             'client_order_id' => $clientOrderId,
-            'payment_kind'    => 'order',
+            'payment_kind'    => $paymentKind,
             'user_token'      => $userToken
         ];
         if ($idempotencyKey !== null) {
@@ -189,10 +212,10 @@ class VenuxCoreBridge
     /**
      * استعلام وضعیت پرداخت فاکتور درگاه بانکی (Invoice Status Inquiry)
      */
-    public function getInvoiceStatus(string $invoiceNum): array
+    public function getInvoiceStatus(string $invoiceNum, ?string $userToken = null): array
     {
         $endpoint = '/api/invoices.php?action=status&invoice_num=' . urlencode($invoiceNum);
-        $res = $this->callApi('GET', $endpoint);
+        $res = $this->callApi('GET', $endpoint, bearerToken: $userToken);
 
         if (!$res) {
             return ['success' => false, 'message' => 'امکان استعلام وضعیت فاکتور وجود ندارد.'];
@@ -241,7 +264,7 @@ class VenuxCoreBridge
     /**
      * متد مشترک ارسال درخواست HTTP cURL با استانداردهای امنیتی
      */
-    private function callApi(string $method, string $endpoint, array $data = [], ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true): ?array
+    private function callApi(string $method, string $endpoint, array $data = [], ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false): ?array
     {
         $url = rtrim($this->coreUrl, '/') . '/' . ltrim($endpoint, '/');
 
@@ -255,6 +278,10 @@ class VenuxCoreBridge
             $headers[] = 'Authorization: Bearer ' . $bearerToken;
         } elseif ($sendServiceAuth && $this->apiSecret !== '') {
             $headers[] = 'Authorization: Service ' . $this->clientId . ':' . $this->apiSecret;
+            $clientIp = $_SERVER['REMOTE_ADDR'] ?? '';
+            if ($sendClientIp && filter_var($clientIp, FILTER_VALIDATE_IP)) {
+                $headers[] = 'X-Venux-Client-IP: ' . $clientIp;
+            }
         }
 
         $ch = curl_init();
@@ -282,7 +309,7 @@ class VenuxCoreBridge
 
         $decoded = json_decode($response, true);
         if ($decoded === null && !empty($response)) {
-            error_log("VenuxCoreBridge Non-JSON response from {$url} (HTTP {$httpCode}): " . substr($response, 0, 200));
+            error_log("VenuxCoreBridge Non-JSON response from {$url} (HTTP {$httpCode})");
         }
 
         $validStatus = ($httpCode >= 200 && $httpCode < 300)
