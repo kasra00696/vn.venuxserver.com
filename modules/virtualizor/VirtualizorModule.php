@@ -303,9 +303,14 @@ class VirtualizorModule extends BaseServiceModule
         ];
     }
 
+    public static function supportsResourceResize(): bool
+    {
+        return true;
+    }
+
     public function canResizeResources(array $service): bool
     {
-        return $service['status'] === 'active'
+        return parent::canResizeResources($service)
             && filter_var($service['server_identifier'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
     }
 

@@ -528,6 +528,16 @@ class ClientController
         }
 
         $specs = json_decode($service['specs'] ?? '{}', true) ?: [];
+        if ($service['module'] !== 'manual' && !\VnServer\Core\ModuleRegistry::supportsResourceResize($service['module'])) {
+            $displaySpecs = json_decode($service['display_specs'] ?? '', true);
+            if (is_array($displaySpecs)) {
+                foreach (['cpu', 'ram_gb', 'disk_gb'] as $key) {
+                    if (isset($displaySpecs[$key]) && is_int($displaySpecs[$key]) && $displaySpecs[$key] > 0) {
+                        $specs[$key] = $displaySpecs[$key];
+                    }
+                }
+            }
+        }
         $moduleData = \VnServer\Core\ServiceCredentials::reveal(json_decode($service['module_data'] ?? '{}', true) ?: []);
 
         // بارگذاری ماژول درایور جهت استخراج دکمه‌های کنترلی فرانت‌اند

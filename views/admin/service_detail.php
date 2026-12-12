@@ -14,6 +14,7 @@ $settingsFields = static fn(string $section): string => Csrf::field()
     . '<input type="hidden" name="section" value="' . $section . '">'
     . '<input type="hidden" name="version" value="' . AdminServiceSettings::version($service, $section) . '">';
 $specs = json_decode($service['specs'] ?? '', true) ?: [];
+$displaySpecs = $canEditDisplayResources ? (json_decode($service['display_specs'] ?? '', true) ?: []) : [];
 $access = $isManual && $editable ? (json_decode($service['module_data'] ?? '', true) ?: []) : [];
 $owner = $service['display_name'] ?: $service['username'] ?: '#' . (int)$service['user_id'];
 $module = match ($service['module']) {
@@ -40,6 +41,7 @@ if ($service['target_host']) {
 $actionLabels = [
     'edit_profile' => 'ویرایش مشخصات', 'edit_connection' => 'ویرایش دسترسی', 'edit_resources' => 'ویرایش منابع',
     'edit_billing' => 'ویرایش تمدید', 'edit_note' => 'ویرایش یادداشت داخلی', 'edit_automation' => 'ویرایش عملیات خودکار',
+    'edit_display_resources' => 'ویرایش مشخصات نمایشی',
     'bind' => 'ثبت پنل مقصد', 'suspend' => 'تعلیق', 'unsuspend' => 'رفع تعلیق',
     'terminate' => 'حذف', 'admin_start' => 'روشن کردن مدیر', 'admin_restart' => 'راه‌اندازی مجدد مدیر',
     'admin_reboot' => 'راه‌اندازی مجدد مدیر', 'admin_stop' => 'خاموش کردن مدیر', 'admin_poweroff' => 'خاموش کردن مدیر',
@@ -184,6 +186,21 @@ require __DIR__ . '/layout/header.php';
               <?php endif; ?>
             </label>
             <div class="service-wide"><button class="panel-button" type="submit">اعمال در پنل مقصد</button></div>
+          </form>
+        </details>
+      <?php elseif ($canEditDisplayResources): ?>
+        <details class="service-disclosure"<?= $displaySpecs ? ' open' : '' ?>>
+          <summary>ویرایش مشخصات نمایشی مشتری</summary>
+          <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+            <?= $settingsFields('display_resources') ?>
+            <p class="service-meta service-wide">این مقادیر فقط در صفحهٔ سرویس مشتری نمایش داده می‌شوند. تغییر سخت‌افزار را در پنل مقصد انجام دهید. برای نمایش مشخصات ثبت‌شده، فیلد مربوط را خالی بگذارید.</p>
+            <?php foreach (AdminServiceSettings::MANAGED_RESOURCE_KEYS as $key): ?>
+              <?php [$title, $min, $max] = $resourceFields[$key]; ?>
+              <label><?= $title ?><input class="panel-field" name="<?= $key ?>" type="number" dir="ltr"
+                min="<?= $min ?>" max="<?= $max ?>" step="1" value="<?= $escape($displaySpecs[$key] ?? '') ?>"
+                placeholder="<?= $escape($specs[$key] ?? '') ?>"></label>
+            <?php endforeach; ?>
+            <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ مشخصات نمایشی</button></div>
           </form>
         </details>
       <?php elseif (!$isManual): ?>

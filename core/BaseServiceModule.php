@@ -61,9 +61,15 @@ abstract class BaseServiceModule
         return ['ready' => false];
     }
 
-    public function canResizeResources(array $service): bool
+    /** Module capability, independent of a particular service or API connection. */
+    public static function supportsResourceResize(): bool
     {
         return false;
+    }
+
+    public function canResizeResources(array $service): bool
+    {
+        return static::supportsResourceResize() && $service['status'] === 'active' && !empty($service['server_identifier']);
     }
 
     /** Apply and verify the requested subset of cpu, ram_gb and disk_gb. */

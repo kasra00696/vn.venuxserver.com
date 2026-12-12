@@ -31,6 +31,12 @@ final class ModuleRegistry
         return class_exists($class) ? new $class($this->db) : null;
     }
 
+    public static function supportsResourceResize(string $module): bool
+    {
+        $driver = self::classes()[$module] ?? null;
+        return $driver !== null && $driver::supportsResourceResize();
+    }
+
     public function target(array $product): ?array
     {
         $id = (int)($product['server_id'] ?? 0);

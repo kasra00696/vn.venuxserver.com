@@ -184,6 +184,7 @@ CREATE TABLE IF NOT EXISTS `vn_services` (
   `server_identifier` VARCHAR(100) NULL COMMENT 'شناسه یا UUID سرور در کنترل‌پنل ماژول',
   `status` ENUM('pending', 'active', 'suspended', 'terminated') NOT NULL DEFAULT 'pending',
   `specs` JSON NOT NULL COMMENT 'منابع سخت‌افزاری اختصاص‌یافته',
+  `display_specs` JSON NULL COMMENT 'مشخصات نمایشی در پنل مشتری',
   `billing_cycle` VARCHAR(30) NOT NULL DEFAULT 'monthly',
   `current_monthly_rate_irr` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'آخرین نرخ شارژ شده برای این سرویس',
   `next_due_date` DATE NOT NULL COMMENT 'تاریخ سررسید بعدی',

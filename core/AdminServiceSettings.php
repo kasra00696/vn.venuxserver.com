@@ -20,6 +20,7 @@ final class AdminServiceSettings
         'profile' => ['server_name'],
         'connection' => ['hostname', 'ip_address', 'module_data'],
         'resources' => ['specs', 'module', 'module_server_id', 'server_identifier'],
+        'display_resources' => ['display_specs', 'module'],
         'billing' => ['next_due_date', 'billing_cycle', 'is_recurring', 'renewal_override_irr'],
         'note' => ['staff_note'],
         'automation' => ['skip_auto_suspend', 'skip_auto_terminate'],
@@ -61,6 +62,7 @@ final class AdminServiceSettings
                 'profile' => ['server_name' => self::field($input, 'server_name', 150, true)],
                 'connection' => $this->connection($service, $input),
                 'resources' => $this->resources($service, $input),
+                'display_resources' => $this->displayResources($service, $input),
                 'billing' => $this->billing($service, $input),
                 'note' => ['staff_note' => self::note($input)],
                 'automation' => self::automation($service, $input),
@@ -79,6 +81,9 @@ final class AdminServiceSettings
             $this->db->commit();
             if ($section === 'resources' && $service['module'] !== 'manual') {
                 return 'منابع در پنل مقصد تأیید و در سایت ثبت شد.';
+            }
+            if ($section === 'display_resources' && $patch) {
+                return 'مشخصات نمایشی پنل مشتری ذخیره شد.';
             }
             return $patch ? 'تنظیمات سرویس ذخیره شد.' : 'مقادیر از قبل ثبت شده‌اند.';
         } catch (\Throwable $error) {
@@ -131,10 +136,7 @@ final class AdminServiceSettings
             if (!$manual && $raw === '') {
                 continue;
             }
-            $value = filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
-            if ($value === false) {
-                throw new DomainException($label . ' باید عددی بین ' . $min . ' و ' . $max . ' باشد.');
-            }
+            $value = self::resourceValue($raw, $label, $min, $max);
             if (!$manual || !isset($specs[$key]) || (int)$specs[$key] !== $value) {
                 $requested[$key] = $value;
             }
@@ -161,6 +163,36 @@ final class AdminServiceSettings
             $driver->resizeResources($service, $requested);
         }
         return $patch;
+    }
+
+    private function displayResources(array $service, array $input): array
+    {
+        if ($service['module'] === 'manual' || ModuleRegistry::supportsResourceResize($service['module'])) {
+            throw new DomainException('ویرایش نمایشی برای ماژول‌هایی است که تغییر منابع از طریق API ندارند.');
+        }
+        $display = [];
+        foreach (self::MANAGED_RESOURCE_KEYS as $key) {
+            if (!array_key_exists($key, $input)) {
+                throw new DomainException('فرم مشخصات نمایشی ناقص است.');
+            }
+            if ($input[$key] !== '') {
+                [$label, $min, $max] = self::RESOURCE_FIELDS[$key];
+                $display[$key] = self::resourceValue($input[$key], $label, $min, $max);
+            }
+        }
+        if ($display === self::decode($service['display_specs'])) {
+            return [];
+        }
+        return ['display_specs' => $display ? json_encode($display, JSON_THROW_ON_ERROR) : null];
+    }
+
+    private static function resourceValue(mixed $raw, string $label, int $min, int $max): int
+    {
+        $value = filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
+        if ($value === false) {
+            throw new DomainException($label . ' باید عددی بین ' . $min . ' و ' . $max . ' باشد.');
+        }
+        return $value;
     }
 
     private function billing(array $service, array $input): array

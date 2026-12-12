@@ -414,9 +414,9 @@ class PterodactylModule extends BaseServiceModule
         ];
     }
 
-    public function canResizeResources(array $service): bool
+    public static function supportsResourceResize(): bool
     {
-        return $service['status'] === 'active' && !empty($service['server_identifier']);
+        return true;
     }
 
     public function resizeResources(array $service, array $resources): void

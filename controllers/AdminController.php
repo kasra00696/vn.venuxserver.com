@@ -1007,6 +1007,7 @@ class AdminController
         $driver = $service['status'] === 'active' && !$isManual && $service['server_identifier']
             ? (new ModuleRegistry($this->db))->forService($service) : null;
         $canResize = $driver?->canResizeResources($service) ?? false;
+        $canEditDisplayResources = $editable && !$isManual && !ModuleRegistry::supportsResourceResize($service['module']);
         if ($driver) {
             $power = array_intersect_key(
                 self::SERVICE_POWER,

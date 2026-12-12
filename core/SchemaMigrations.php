@@ -22,7 +22,11 @@ final class SchemaMigrations
                 applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB');
             $versions = $this->pdo->query('SELECT version FROM vn_schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-            $migrations = [1 => $this->upgradeLegacySchema(...), 2 => $this->addServicePreferences(...)];
+            $migrations = [
+                1 => $this->upgradeLegacySchema(...),
+                2 => $this->addServicePreferences(...),
+                3 => fn() => $this->ensureColumns('vn_services', ['display_specs' => 'JSON NULL']),
+            ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
                     continue;
