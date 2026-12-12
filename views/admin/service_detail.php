@@ -39,7 +39,8 @@ if ($service['target_host']) {
 }
 $actionLabels = [
     'edit_profile' => 'ویرایش مشخصات', 'edit_connection' => 'ویرایش دسترسی', 'edit_resources' => 'ویرایش منابع',
-    'edit_billing' => 'ویرایش تمدید', 'bind' => 'ثبت پنل مقصد', 'suspend' => 'تعلیق', 'unsuspend' => 'رفع تعلیق',
+    'edit_billing' => 'ویرایش تمدید', 'edit_note' => 'ویرایش یادداشت داخلی', 'edit_automation' => 'ویرایش عملیات خودکار',
+    'bind' => 'ثبت پنل مقصد', 'suspend' => 'تعلیق', 'unsuspend' => 'رفع تعلیق',
     'terminate' => 'حذف', 'admin_start' => 'روشن کردن مدیر', 'admin_restart' => 'راه‌اندازی مجدد مدیر',
     'admin_reboot' => 'راه‌اندازی مجدد مدیر', 'admin_stop' => 'خاموش کردن مدیر', 'admin_poweroff' => 'خاموش کردن مدیر',
 ];
@@ -68,6 +69,7 @@ require __DIR__ . '/layout/header.php';
     <a href="#service-resources">منابع</a>
     <a href="#service-billing">تمدید</a>
     <a href="#service-operations">عملیات</a>
+    <a href="#service-note">یادداشت</a>
     <a href="#service-history">سابقه</a>
   </nav>
 
@@ -175,11 +177,19 @@ require __DIR__ . '/layout/header.php';
                 <option value="<?= $key ?>"<?= $key === $service['billing_cycle'] ? ' selected' : '' ?>><?= $escape($cycle['label']) ?></option>
               <?php endforeach; ?>
             </select></label>
-            <p class="service-meta service-wide">تغییرات برای تمدید بعدی اعمال می‌شوند. فاکتور باز یا پرداخت‌شده می‌تواند مانع تغییر سررسید یا دوره شود.</p>
+            <label class="service-wide">مبلغ ثابت هر دوره (تومان)
+              <input class="panel-field" name="renewal_override_toman" type="number" dir="ltr" min="0" max="<?= AdminServiceSettings::MAX_RENEWAL_TOMAN ?>" step="1"
+                placeholder="نرخ عادی پلن" value="<?= $service['renewal_override_irr'] === null ? '' : intdiv((int)$service['renewal_override_irr'], 10) ?>"
+                aria-describedby="service-renewal-help">
+            </label>
+            <p class="service-meta service-wide" id="service-renewal-help">فیلد خالی یعنی نرخ عادی پلن. صفر یعنی تمدید رایگان. مبلغ ثابت برای کل دوره است و روی فاکتورهای صادرشده اعمال نمی‌شود.</p>
             <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ تمدید</button></div>
           </form>
         <?php else: ?>
           <p class="service-meta">دورهٔ تمدید <?= $escape($cycles[$service['billing_cycle']]['label'] ?? $service['billing_cycle']) ?></p>
+          <?php if ($service['renewal_override_irr'] !== null): ?>
+            <p class="service-meta">مبلغ ثابت هر دوره <?= number_format(intdiv((int)$service['renewal_override_irr'], 10)) ?> تومان</p>
+          <?php endif; ?>
         <?php endif; ?>
       <?php endif; ?>
     </section>
@@ -198,6 +208,18 @@ require __DIR__ . '/layout/header.php';
         </div>
       <?php endif; ?>
       <?php if ($editable): ?>
+        <?php if (!$isManual && $service['is_recurring']): ?>
+          <details class="service-disclosure"<?= $service['skip_auto_suspend'] || $service['skip_auto_terminate'] ? ' open' : '' ?>>
+            <summary>قواعد عدم پرداخت</summary>
+            <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+              <?= $settingsFields('automation') ?>
+              <label class="service-check service-wide"><input type="checkbox" name="skip_auto_suspend" value="1"<?= $service['skip_auto_suspend'] ? ' checked' : '' ?>> تعلیق خودکار به علت عدم پرداخت متوقف شود</label>
+              <label class="service-check service-wide"><input type="checkbox" name="skip_auto_terminate" value="1"<?= $service['skip_auto_terminate'] ? ' checked' : '' ?>> حذف خودکار به علت عدم پرداخت متوقف شود</label>
+              <p class="service-meta service-wide">صدور فاکتور تمدید و عملیات دستی همچنان در دسترس‌اند. با فعال کردن دوبارهٔ حذف خودکار، سرویس معلق از زمان ارسال مجدد پیامک مهلت می‌گیرد.</p>
+              <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ قواعد</button></div>
+            </form>
+          </details>
+        <?php endif; ?>
         <details class="service-disclosure">
           <summary><?= $lifecycleLabel ?></summary>
           <form method="post" action="<?= $actionPath . $lifecycleAction ?>" class="service-form-grid">
@@ -224,6 +246,18 @@ require __DIR__ . '/layout/header.php';
       <?php endif; ?>
     </section>
   </div>
+
+  <section class="service-surface service-section" id="service-note">
+    <h2>یادداشت داخلی</h2>
+    <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+      <?= $settingsFields('note') ?>
+      <label class="service-wide">یادداشت مدیران
+        <textarea class="panel-field" name="staff_note" rows="3" maxlength="2000" dir="auto" aria-describedby="service-note-help"><?= $escape($service['staff_note']) ?></textarea>
+      </label>
+      <p class="service-meta service-wide" id="service-note-help">فقط مدیران کل این یادداشت را می‌بینند. رمز یا کلید دسترسی را اینجا وارد نکنید.</p>
+      <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ یادداشت</button></div>
+    </form>
+  </section>
 
   <section class="service-surface service-section" id="service-history">
     <h2>آخرین عملیات</h2>

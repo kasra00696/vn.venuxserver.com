@@ -300,13 +300,12 @@ class PricingEngine
     }
 
     /**
-     * محاسبه مبلغ فاکتور تمدید یک سرور فعال بر اساس «آخرین نرخ روز منابع»
-     * سرورهای فعال با آخرین نرخ روز جدول vn_resource_rates مجدداً قیمت‌گذاری و تمدید می‌شوند
+     * محاسبه مبلغ فاکتور تمدید با نرخ اختصاصی سرویس یا نرخ روز
      */
     public function calculateRenewalPrice(int $serviceId): array
     {
         $service = $this->db->fetchOne("
-            SELECT s.*, p.name as product_name, p.pricing_mode, p.base_price_irr, p.disk_type
+            SELECT s.*, p.name AS product_name
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
             WHERE s.id = ?
@@ -316,11 +315,46 @@ class PricingEngine
             throw new \RuntimeException("سرویس جهت محاسبه تمدید یافت نشد.");
         }
 
-        $specs = json_decode($service['specs'] ?? '[]', true) ?: [];
-        $billingCycle = $service['billing_cycle'] ?: 'monthly';
+        return $this->renewalQuote($service);
+    }
 
-        // فراخوانی موتور قیمت‌گذاری با آخرین نرخ‌های روز
-        return $this->calculatePrice($service['product_id'], $specs, $billingCycle, null, (int)$service['user_id']);
+    public function renewalQuote(array $service): array
+    {
+        $specs = json_decode($service['specs'] ?? '[]', true) ?: [];
+        $cycle = $service['billing_cycle'] ?: 'monthly';
+        if ($service['renewal_override_irr'] === null) {
+            return $this->calculatePrice($service['product_id'], $specs, $cycle, null, (int)$service['user_id']);
+        }
+
+        $total = (int)$service['renewal_override_irr'];
+        $toman = intdiv($total, 10);
+        $cycleInfo = self::BILLING_CYCLES[$cycle] ?? self::BILLING_CYCLES['monthly'];
+        $cycleInfo['discount_percent'] = 0;
+        $monthly = intdiv($total, $cycleInfo['months']);
+        return [
+            'success' => true,
+            'product_id' => (int)$service['product_id'],
+            'product_name' => $service['product_name'],
+            'pricing_mode' => 'service_override',
+            'specs' => $specs,
+            'monthly_rate_irr' => $monthly,
+            'monthly_rate_toman' => intdiv($monthly, 10),
+            'billing_cycle' => $cycle,
+            'billing_cycle_info' => $cycleInfo,
+            'months' => $cycleInfo['months'],
+            'subtotal_before_discount_irr' => $total,
+            'cycle_discount_amount_irr' => 0,
+            'subtotal_irr' => $total,
+            'coupon_code' => null,
+            'coupon_valid' => false,
+            'coupon_message' => null,
+            'coupon_discount_irr' => 0,
+            'is_free' => $total === 0,
+            'total_irr' => $total,
+            'total_toman' => $toman,
+            'total_toman_formatted' => $total === 0 ? 'رایگان' : number_format($toman) . ' تومان',
+            'breakdown' => ['mode' => 'service_override'],
+        ];
     }
 
     /**

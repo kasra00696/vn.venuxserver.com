@@ -127,17 +127,13 @@ foreach ($dueServices as $service) {
             continue;
         }
         $userId = (int)$service['user_id'];
-        $specs = json_decode($service['specs'] ?? '{}', true) ?: [];
-        $billingCycle = $service['billing_cycle'] ?: 'monthly';
-
-        // محاسبه زنده مبلغ تمدید بر اساس «آخرین نرخ روز منابع» از جدول vn_resource_rates
-        $renewalPricing = $pricingEngine->calculatePrice($service['product_id'], $specs, $billingCycle, null, $userId);
+        $renewalPricing = $pricingEngine->renewalQuote($service);
         $renewalTotalIrr = $renewalPricing['total_irr'];
         if ($renewalTotalIrr === 0 && empty($renewalPricing['is_free'])) {
             throw new \RuntimeException("Renewal pricing is incomplete for service $serviceId");
         }
 
-        echo "سرویس #{$serviceId} ({$service['server_name']}): مبلغ تمدید با نرخ روز: " . number_format($renewalTotalIrr / 10) . " تومان\n";
+        echo "سرویس #{$serviceId} ({$service['server_name']}): مبلغ تمدید: " . number_format($renewalTotalIrr / 10) . " تومان\n";
 
         $free = $renewalTotalIrr === 0;
         if (!$free && ($renewalTotalIrr < 10000 || $renewalTotalIrr % 10 !== 0)) {
@@ -173,7 +169,8 @@ $expiredServices = $db->fetchAll("
     SELECT s.*, p.name as product_name
     FROM `vn_services` s
     JOIN `vn_products` p ON s.product_id = p.id
-    WHERE s.status = 'active' AND s.module <> 'manual' AND s.is_recurring = 1 AND (s.module_server_id IS NOT NULL OR p.is_onetime = 0) AND s.next_due_date < ?
+    WHERE s.status = 'active' AND s.module <> 'manual' AND s.is_recurring = 1 AND s.skip_auto_suspend = 0
+      AND (s.module_server_id IS NOT NULL OR p.is_onetime = 0) AND s.next_due_date < ?
 ", [$suspendCutoffDate]);
 
 echo "تعداد سرویس‌های واجد شرایط تعلیق (Suspend): " . count($expiredServices) . "\n";
@@ -182,7 +179,11 @@ foreach ($expiredServices as $expService) {
     $db->beginTransaction();
     try {
         $serviceId = (int)$expService['id'];
-        $expService = $db->fetchOne("SELECT * FROM vn_services WHERE id = ? AND status = ? AND next_due_date < ? FOR UPDATE", [$serviceId, 'active', $suspendCutoffDate]);
+        $expService = $db->fetchOne(
+            "SELECT * FROM vn_services WHERE id = ? AND status = 'active' AND module <> 'manual'
+             AND is_recurring = 1 AND skip_auto_suspend = 0 AND next_due_date < ? FOR UPDATE",
+            [$serviceId, $suspendCutoffDate]
+        );
         if (!$expService) {
             $db->commit();
             continue;
@@ -249,7 +250,8 @@ $terminateCutoffDate = date('Y-m-d H:i:s', strtotime("-{$terminateDays} days"));
 
 $servicesToTerminate = $db->fetchAll("
     SELECT * FROM `vn_services` 
-    WHERE `status` = 'suspended' AND suspend_reason = 'billing_overdue' AND billing_notice_sent_at <= ? AND `suspended_at` <= ?
+    WHERE `status` = 'suspended' AND suspend_reason = 'billing_overdue' AND skip_auto_terminate = 0
+      AND billing_notice_sent_at <= ? AND `suspended_at` <= ?
 ", [$terminateCutoffDate, $terminateCutoffDate]);
 
 echo "تعداد سرورهای واجد شرایط پاکسازی دائمی (Terminate): " . count($servicesToTerminate) . "\n";
@@ -258,7 +260,11 @@ foreach ($servicesToTerminate as $termService) {
     $db->beginTransaction();
     try {
         $serviceId = (int)$termService['id'];
-        $termService = $db->fetchOne("SELECT * FROM vn_services WHERE id = ? AND status = ? AND suspend_reason = 'billing_overdue' AND billing_notice_sent_at <= ? AND suspended_at <= ? FOR UPDATE", [$serviceId, 'suspended', $terminateCutoffDate, $terminateCutoffDate]);
+        $termService = $db->fetchOne(
+            "SELECT * FROM vn_services WHERE id = ? AND status = 'suspended' AND suspend_reason = 'billing_overdue'
+             AND skip_auto_terminate = 0 AND billing_notice_sent_at <= ? AND suspended_at <= ? FOR UPDATE",
+            [$serviceId, $terminateCutoffDate, $terminateCutoffDate]
+        );
         if (!$termService) {
             $db->commit();
             continue;

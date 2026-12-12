@@ -6,6 +6,8 @@ use DomainException;
 
 final class AdminServiceSettings
 {
+    public const MAX_RENEWAL_TOMAN = 1000000000;
+
     public const RESOURCE_FIELDS = [
         'cpu' => ['هستهٔ پردازنده', 1, 1024],
         'ram_gb' => ['رم (گیگابایت)', 1, 65535],
@@ -17,7 +19,9 @@ final class AdminServiceSettings
         'profile' => ['server_name'],
         'connection' => ['hostname', 'ip_address', 'module_data'],
         'resources' => ['specs'],
-        'billing' => ['next_due_date', 'billing_cycle', 'is_recurring'],
+        'billing' => ['next_due_date', 'billing_cycle', 'is_recurring', 'renewal_override_irr'],
+        'note' => ['staff_note'],
+        'automation' => ['skip_auto_suspend', 'skip_auto_terminate'],
     ];
 
     public function __construct(private Database $db) {}
@@ -39,7 +43,10 @@ final class AdminServiceSettings
         $this->db->beginTransaction();
         try {
             $service = $this->db->fetchOne('SELECT * FROM vn_services WHERE id = ? FOR UPDATE', [$id]);
-            if (!$service || !in_array($service['status'], ['active', 'suspended'], true)) {
+            if (!$service) {
+                throw new DomainException('سرویس یافت نشد.');
+            }
+            if ($section !== 'note' && !in_array($service['status'], ['active', 'suspended'], true)) {
                 throw new DomainException('تنظیمات فقط برای سرویس فعال یا معلق قابل ویرایش است.');
             }
             if (!is_string($input['version'] ?? null) || !hash_equals(self::version($service, $section), $input['version'])) {
@@ -54,6 +61,8 @@ final class AdminServiceSettings
                 'connection' => $this->connection($service, $input),
                 'resources' => $this->resources($service, $input),
                 'billing' => $this->billing($service, $input),
+                'note' => ['staff_note' => self::note($input)],
+                'automation' => self::automation($service, $input),
             };
             $patch = array_filter($patch, static fn($value, $key) => $value !== $service[$key], ARRAY_FILTER_USE_BOTH);
             if ($patch) {
@@ -146,11 +155,52 @@ final class AdminServiceSettings
             || ($due !== $service['next_due_date'] && $due < date('Y-m-d'))) {
             throw new DomainException('دورهٔ تمدید و تاریخ سررسید معتبر وارد کنید. تاریخ جدید باید امروز یا پس از آن باشد.');
         }
-        if ($due === $service['next_due_date'] && $cycle === $service['billing_cycle']) {
+        $override = self::field($input, 'renewal_override_toman', 10);
+        $amount = $override === '' ? null : filter_var($override, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 0, 'max_range' => self::MAX_RENEWAL_TOMAN],
+        ]);
+        if ($amount === false || ($amount !== null && $amount !== 0 && $amount < 1000)) {
+            throw new DomainException('مبلغ ثابت باید صفر یا عدد صحیح بین ۱٬۰۰۰ و ۱٬۰۰۰٬۰۰۰٬۰۰۰ تومان باشد.');
+        }
+        $overrideIrr = $amount === null ? null : $amount * 10;
+        $stored = $service['renewal_override_irr'] === null ? null : (int)$service['renewal_override_irr'];
+        if ($due === $service['next_due_date'] && $cycle === $service['billing_cycle'] && $overrideIrr === $stored) {
             return [];
         }
         $this->checkRenewal($service, $due);
-        return ['next_due_date' => $due, 'billing_cycle' => $cycle];
+        return ['next_due_date' => $due, 'billing_cycle' => $cycle, 'renewal_override_irr' => $overrideIrr];
+    }
+
+    private static function note(array $input): ?string
+    {
+        $note = $input['staff_note'] ?? null;
+        if (!is_string($note) || !mb_check_encoding($note, 'UTF-8')
+            || preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', $note) || mb_strlen($note) > 2000) {
+            throw new DomainException('یادداشت باید متن معتبر و حداکثر ۲۰۰۰ نویسه باشد.');
+        }
+        $note = trim(str_replace(["\r\n", "\r"], "\n", $note));
+        return $note === '' ? null : $note;
+    }
+
+    private static function automation(array $service, array $input): array
+    {
+        if (!$service['is_recurring'] || $service['module'] === 'manual') {
+            throw new DomainException('تعلیق و حذف خودکار فقط برای سرویس مدیریت‌شدهٔ دوره‌ای قابل تنظیم است.');
+        }
+        $patch = [];
+        foreach (['skip_auto_suspend', 'skip_auto_terminate'] as $key) {
+            $value = $input[$key] ?? '0';
+            if (!in_array($value, ['0', '1'], true)) {
+                throw new DomainException('گزینهٔ عملیات خودکار نامعتبر است.');
+            }
+            if ((int)$service[$key] !== (int)$value) {
+                $patch[$key] = (int)$value;
+            }
+        }
+        if (($patch['skip_auto_terminate'] ?? null) === 0 && $service['suspend_reason'] === 'billing_overdue') {
+            $patch['billing_notice_sent_at'] = null;
+        }
+        return $patch;
     }
 
     private function checkRenewal(array $service, string $newDueDate): void

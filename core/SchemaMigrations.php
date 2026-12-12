@@ -22,7 +22,8 @@ final class SchemaMigrations
                 applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB');
             $versions = $this->pdo->query('SELECT version FROM vn_schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-            foreach ([1 => $this->upgradeLegacySchema(...)] as $version => $migration) {
+            $migrations = [1 => $this->upgradeLegacySchema(...), 2 => $this->addServicePreferences(...)];
+            foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
                     continue;
                 }
@@ -356,6 +357,16 @@ final class SchemaMigrations
             ");
         }
 
+    }
+
+    private function addServicePreferences(): void
+    {
+        $this->ensureColumns('vn_services', [
+            'staff_note' => 'TEXT NULL',
+            'renewal_override_irr' => 'BIGINT UNSIGNED NULL',
+            'skip_auto_suspend' => 'TINYINT(1) NOT NULL DEFAULT 0',
+            'skip_auto_terminate' => 'TINYINT(1) NOT NULL DEFAULT 0',
+        ]);
     }
 
     private function ensureLifecycleSchema(): void
