@@ -4,22 +4,7 @@ require_once __DIR__ . '/layout/header.php';
 
 $displayName = $currentUser['display_name'] ?? $currentUser['username'] ?? 'مشتری گرامی';
 $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
-$today = new DateTimeImmutable('today');
-$serviceStatuses = [
-  'active' => ['فعال', 'bg-emerald-500/10 dashboard-service-active'],
-  'pending' => ['در انتظار راه‌اندازی', 'bg-amber-500/10 dashboard-service-warning'],
-  'suspended' => ['معلق', 'bg-rose-500/10 dashboard-service-suspended'],
-];
 ?>
-
-<style>
-  .dashboard-service-active { color: #047857; }
-  .dashboard-service-warning { color: #92400e; }
-  .dashboard-service-suspended { color: #be123c; }
-  [data-theme="navy"] .dashboard-service-active { color: #6ee7b7; }
-  [data-theme="navy"] .dashboard-service-warning { color: #fcd34d; }
-  [data-theme="navy"] .dashboard-service-suspended { color: #fda4af; }
-</style>
 
 <div class="max-w-7xl mx-auto w-full space-y-8">
   
@@ -167,71 +152,7 @@ $serviceStatuses = [
 
     <!-- Services Content -->
     <?php if (!empty($recentServices)): ?>
-      <div class="grid gap-4" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr))">
-        <?php foreach ($recentServices as $svc): ?>
-          <?php
-          $serviceId = (int)$svc['id'];
-          [$statusLabel, $statusClass] = $serviceStatuses[$svc['status']] ?? ['نامشخص', 'bg-[var(--bg-card)] text-[var(--text-secondary)]'];
-          $connection = trim($svc['ip_address'] ?? '') ?: trim($svc['hostname'] ?? '');
-          $isRecurring = !empty($svc['is_recurring']);
-          $cycleLabel = \VnServer\Core\PricingEngine::BILLING_CYCLES[$svc['billing_cycle'] ?? '']['label'] ?? 'دورهٔ نامشخص';
-          $dueDate = $isRecurring ? ($svc['next_due_date'] ?? '') : '';
-          $due = DateTimeImmutable::createFromFormat('!Y-m-d', $dueDate);
-          $hasDueDate = $due && $due->format('Y-m-d') === $dueDate;
-          $days = $hasDueDate ? (int)$today->diff($due)->format('%r%a') : null;
-          $rate = $svc['current_monthly_rate_irr'] ?? null;
-          ?>
-          <article class="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-vivid)] transition-colors shadow-sm">
-            <header class="p-4 border-b border-[var(--border-subtle)]">
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span class="text-xs text-[var(--text-secondary)]">سرویس <bdi dir="ltr">#<?= $serviceId ?></bdi></span>
-                <span class="rounded-full px-2.5 py-1 text-xs font-bold <?= $statusClass ?>"><?= $statusLabel ?></span>
-              </div>
-              <h3 class="font-bold text-sm leading-relaxed text-[var(--text-primary)]" style="overflow-wrap: anywhere">
-                <?= htmlspecialchars(trim($svc['product_name'] ?? '') ?: 'سرویس') ?>
-              </h3>
-            </header>
-
-            <dl class="flex-1 p-4 space-y-3 text-xs">
-              <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <dt class="text-[var(--text-secondary)]">آی‌پی / میزبان</dt>
-                <dd class="min-w-0 font-bold text-[var(--text-primary)]" style="overflow-wrap: anywhere">
-                  <?= $connection !== '' ? '<bdi dir="ltr">' . htmlspecialchars($connection) . '</bdi>' : 'تخصیص نیافته' ?>
-                </dd>
-              </div>
-              <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <dt class="text-[var(--text-secondary)]">سررسید تمدید</dt>
-                <dd class="text-left">
-                  <?php if ($hasDueDate): ?>
-                    <time dir="ltr" datetime="<?= htmlspecialchars($dueDate) ?>" class="font-bold text-[var(--text-primary)]"><?= htmlspecialchars($dueDate) ?></time>
-                    <?php if ($svc['status'] !== 'pending'): ?>
-                      <span class="block mt-1 <?= $days <= 7 ? 'dashboard-service-warning' : 'text-[var(--text-secondary)]' ?>">
-                        <?= $days > 0 ? $days . ' روز مانده' : ($days === 0 ? 'سررسید امروز' : abs($days) . ' روز از سررسید گذشته') ?>
-                      </span>
-                    <?php endif; ?>
-                  <?php else: ?>
-                    <?= $isRecurring ? 'ثبت نشده' : 'بدون تمدید دوره‌ای' ?>
-                  <?php endif; ?>
-                </dd>
-              </div>
-              <?php if ($isRecurring): ?>
-                <div class="flex flex-wrap items-baseline justify-between gap-2">
-                  <dt class="text-[var(--text-secondary)]">آخرین نرخ ماهانه</dt>
-                  <dd class="font-bold text-[var(--text-primary)]"><?= $rate > 0 ? number_format($rate / 10, $rate % 10 ? 1 : 0) . ' تومان' : 'ثبت نشده' ?></dd>
-                </div>
-              <?php endif; ?>
-            </dl>
-
-            <footer class="px-4 py-3 bg-[var(--bg-card)] border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs text-[var(--text-secondary)]"><?= $isRecurring ? htmlspecialchars($cycleLabel) : 'خرید یک‌باره' ?></span>
-              <a href="/client/services/<?= $serviceId ?>" class="px-3 py-2 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] hover:bg-[var(--accent-vivid)] hover:text-white transition-colors text-xs font-bold flex items-center gap-1">
-                <span><?= $svc['status'] === 'active' ? 'مدیریت سرویس' : 'جزئیات سرویس' ?><span class="sr-only"> شمارهٔ <?= $serviceId ?></span></span>
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"></path></svg>
-              </a>
-            </footer>
-          </article>
-        <?php endforeach; ?>
-      </div>
+      <?php $serviceCards = $recentServices; require __DIR__ . '/partials/service_cards.php'; ?>
     <?php else: ?>
       <!-- Empty State مطابق ساختار اکسینو -->
       <div class="py-10 text-center space-y-3">
