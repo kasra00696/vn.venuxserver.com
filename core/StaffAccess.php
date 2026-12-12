@@ -117,13 +117,7 @@ final class StaffAccess
 
         $this->db->beginTransaction();
         try {
-            // Serialize account changes so two full admins cannot disable each other.
-            $accounts = array_column($this->db->fetchAll('SELECT id, username, `role`, department_ids, is_active, session_version FROM vn_admin_users ORDER BY id FOR UPDATE'), null, 'id');
-            $current = $accounts[$actor['id']] ?? null;
-            if (!$current || !$current['is_active'] || $current['role'] !== 'full'
-                || (int)$current['session_version'] !== (int)$actor['session_version']) {
-                throw new \DomainException('دسترسی حساب تغییر کرده است. دوباره وارد شوید.');
-            }
+            $accounts = $this->lockAccountsFor($actor);
             if (!$id) {
                 $this->db->insert('vn_admin_users', $values);
                 $this->db->commit();
@@ -152,5 +146,40 @@ final class StaffAccess
         if ($isSelf) {
             $this->startSession($id, $version);
         }
+    }
+
+    public function delete(int $id, array $actor): void
+    {
+        if ($id === (int)$actor['id']) {
+            throw new \DomainException('حسابی را که با آن وارد شده‌اید نمی‌توانید حذف کنید.');
+        }
+        if ($actor['must_change_password']) {
+            throw new \DomainException('ابتدا رمز حساب اولیه را تغییر دهید.');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $accounts = $this->lockAccountsFor($actor);
+            if (!isset($accounts[$id])) {
+                throw new \DomainException('مدیر مورد نظر پیدا نشد.');
+            }
+            $this->db->delete('vn_admin_users', 'id = ?', [$id]);
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    private function lockAccountsFor(array $actor): array
+    {
+        // Serialize edits and deletions so two full admins cannot revoke each other's access.
+        $accounts = array_column($this->db->fetchAll('SELECT id, username, `role`, department_ids, is_active, session_version FROM vn_admin_users ORDER BY id FOR UPDATE'), null, 'id');
+        $current = $accounts[$actor['id']] ?? null;
+        if (!$current || !$current['is_active'] || $current['role'] !== 'full'
+            || (int)$current['session_version'] !== (int)$actor['session_version']) {
+            throw new \DomainException('دسترسی حساب تغییر کرده است. دوباره وارد شوید.');
+        }
+        return $accounts;
     }
 }
