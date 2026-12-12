@@ -73,7 +73,6 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
             </div>
           </details>
         <?php endforeach; ?>
-        <a href="/minecraft"><?= $icon('game') ?>ماینکرفت</a>
         <a href="/client/tickets/new"><?= $icon('support') ?>پشتیبانی</a>
         <a href="<?= $accountUrl ?>"><?= $accountLabel ?></a>
       </nav>
@@ -91,7 +90,6 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
           </div>
         </details>
       <?php endforeach; ?>
-      <a href="/minecraft"><?= $icon('game') ?>ماینکرفت</a>
       <a href="/client/tickets/new"><?= $icon('support') ?>پشتیبانی</a>
     </nav>
 </header>
