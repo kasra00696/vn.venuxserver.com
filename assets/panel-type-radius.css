@@ -34,3 +34,63 @@
 .vn-panel :is(button, input, select, textarea, .btn, .form-control):is(.rounded-xl, .rounded-2xl, .rounded-3xl, .btn, .form-control):not(.rounded-full) {
     border-radius: var(--panel-radius-control);
 }
+@media (max-width: 640px) {
+    .panel-card-table {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .panel-card-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .panel-card-table tbody {
+        display: grid;
+        gap: .75rem;
+    }
+
+    .panel-card-table tbody tr {
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+        border: 1px solid var(--border-subtle);
+        border-radius: 1rem;
+        background: var(--bg-surface);
+        padding: .75rem;
+    }
+
+    .panel-card-table td {
+        min-width: 0;
+        padding: 0;
+        text-align: start;
+        overflow-wrap: anywhere;
+    }
+
+    .panel-card-table td[data-label]:not([data-label=""])::before {
+        content: attr(data-label) " · ";
+        color: var(--text-secondary);
+    }
+
+    .panel-card-table.services-table td:nth-child(3),
+    .panel-card-table.products-table td:nth-child(2) { order: -4; }
+
+    .panel-card-table.services-table td:nth-child(7),
+    .panel-card-table.products-table td:nth-child(8) { order: -3; }
+
+    .panel-card-table.services-table td:nth-child(6) { order: -2; }
+
+    .panel-card-table td:last-child { order: -1; }
+
+    .panel-card-table td > .flex {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .panel-card-table .panel-card-actions form { min-width: 0; max-width: 100%; }
+}

@@ -42,8 +42,9 @@ try {
 
   <link rel="stylesheet" href="/assets/fonts/vazirmatn.css">
   <link rel="stylesheet" href="/assets/tailwind.css">
-  <!-- Chart.js for Admin Analytics -->
+  <?php if (!empty($needsChart)): ?>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <?php endif; ?>
   <style>
     
     * {
@@ -124,16 +125,16 @@ try {
     }
   </style>
   <link rel="stylesheet" href="/assets/panel-forms.css">
-  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=1">
+  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=2">
 </head>
 <body class="vn-panel min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex w-full relative overflow-x-hidden">
 
   <!-- ========================================================================= -->
   <!-- 1. MOBILE BACKDROP & OFFCANVAS ADMIN DRAWER                                -->
   <!-- ========================================================================= -->
-  <div id="drawerBackdrop" onclick="toggleAdminDrawer()" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden transition-opacity opacity-0"></div>
+  <div id="drawerBackdrop" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden transition-opacity opacity-0"></div>
 
-  <aside id="sideDrawer" class="fixed top-0 right-0 h-full w-72 max-w-[85vw] bg-[var(--bg-card)] border-l border-[var(--border-subtle)] z-50 transform translate-x-full transition-transform duration-300 ease-out p-5 flex flex-col justify-between shadow-2xl overflow-y-auto">
+  <aside id="sideDrawer" inert class="fixed top-0 right-0 h-full w-72 max-w-[85vw] bg-[var(--bg-card)] border-l border-[var(--border-subtle)] z-50 transform translate-x-full transition-transform duration-300 ease-out p-5 flex flex-col justify-between shadow-2xl overflow-y-auto">
     <div class="space-y-5">
       
       <!-- Brand & Close -->
@@ -145,7 +146,7 @@ try {
             <span class="text-[10px] text-[var(--text-muted)] font-mono">Venux Core v2.6</span>
           </div>
         </div>
-        <button onclick="toggleAdminDrawer()" class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer">
+        <button data-drawer-close aria-label="بستن منو" class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
@@ -231,7 +232,7 @@ try {
       
       <!-- Right: Mobile Drawer Toggle -->
       <div class="flex items-center gap-3">
-        <button onclick="toggleAdminDrawer()" class="lg:hidden w-10 h-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shrink-0 shadow-sm cursor-pointer" aria-label="منوی ادمین">
+        <button data-drawer-toggle aria-expanded="false" aria-controls="sideDrawer" class="lg:hidden w-10 h-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shrink-0 shadow-sm cursor-pointer" aria-label="منوی ادمین">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
         </button>
       </div>

@@ -170,36 +170,36 @@ $pricingTemplates = $pricingTemplates ?? [];
     </div>
 
     <div class="overflow-x-auto">
-      <table class="w-full text-right text-xs">
-        <thead>
-          <tr class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-semibold">
-            <th class="pb-3 pr-2">ID</th>
-            <th class="pb-3">نام پلن و آدرس</th>
-            <th class="pb-3">گروه محصول</th>
-            <th class="pb-3">ماژول و سرور</th>
-            <th class="pb-3">مدل قیمت</th>
-            <th class="pb-3">مبلغ ماهانه</th>
-            <th class="pb-3">مشخصات سخت‌افزار</th>
-            <th class="pb-3">وضعیت</th>
-            <th class="pb-3 pl-2 text-left">عملیات</th>
+      <table role="table" class="panel-card-table products-table w-full text-right text-xs">
+        <thead role="rowgroup">
+          <tr role="row" class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-semibold">
+            <th role="columnheader" scope="col" class="pb-3 pr-2">ID</th>
+            <th role="columnheader" scope="col" class="pb-3">نام پلن و آدرس</th>
+            <th role="columnheader" scope="col" class="pb-3">گروه محصول</th>
+            <th role="columnheader" scope="col" class="pb-3">ماژول و سرور</th>
+            <th role="columnheader" scope="col" class="pb-3">مدل قیمت</th>
+            <th role="columnheader" scope="col" class="pb-3">مبلغ ماهانه</th>
+            <th role="columnheader" scope="col" class="pb-3">مشخصات سخت‌افزار</th>
+            <th role="columnheader" scope="col" class="pb-3">وضعیت</th>
+            <th role="columnheader" scope="col" class="pb-3 pl-2 text-left">عملیات</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-[var(--border-subtle)]">
+        <tbody role="rowgroup" class="divide-y divide-[var(--border-subtle)]">
           <?php if (empty($products)): ?>
-            <tr>
-              <td colspan="9" class="py-8 text-center text-xs text-[var(--text-muted)]">هیچ محصولی ثبت نشده است. با زدن دکمه «تعریف محصول جدید» اولین پلن را بسازید.</td>
+            <tr role="row">
+              <td role="cell" colspan="9" class="py-8 text-center text-xs text-[var(--text-muted)]">هیچ محصولی ثبت نشده است. با زدن دکمه «تعریف محصول جدید» اولین پلن را بسازید.</td>
             </tr>
           <?php else: ?>
             <?php foreach ($products as $p): ?>
-              <tr class="hover:bg-[var(--bg-surface)]/60 transition-colors">
-                <td class="py-3.5 pr-2 font-mono text-[var(--text-muted)] text-[11px]">#<?= $p['id'] ?></td>
+              <tr role="row" class="hover:bg-[var(--bg-surface)]/60 transition-colors">
+                <td role="cell" data-label="شناسه" class="py-3.5 pr-2 font-mono text-[var(--text-muted)] text-[11px]">#<?= $p['id'] ?></td>
                 
-                <td class="py-3.5 font-bold text-[var(--text-primary)]">
+                <td role="cell" data-label="" class="py-3.5 font-bold text-[var(--text-primary)]">
                   <div><?= htmlspecialchars($p['name']) ?></div>
                   <div class="text-[10px] text-sky-400 font-mono">/order/<?= htmlspecialchars($p['slug']) ?></div>
                 </td>
 
-                <td class="py-3.5">
+                <td role="cell" data-label="گروه محصول" class="py-3.5">
                   <?php if (!empty($p['group_name'])): ?>
                     <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">
                       <?= htmlspecialchars($p['group_name']) ?>
@@ -209,7 +209,7 @@ $pricingTemplates = $pricingTemplates ?? [];
                   <?php endif; ?>
                 </td>
 
-                <td class="py-3.5">
+                <td role="cell" data-label="ماژول و سرور" class="py-3.5">
                   <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 uppercase font-mono">
                     <?= htmlspecialchars($p['module']) ?>
                   </span>
@@ -218,7 +218,7 @@ $pricingTemplates = $pricingTemplates ?? [];
                   <?php endif; ?>
                 </td>
 
-                <td class="py-3.5">
+                <td role="cell" data-label="مدل قیمت" class="py-3.5">
                   <?php if (!empty($p['is_free'])): ?>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                       کاملاً رایگان
@@ -234,7 +234,7 @@ $pricingTemplates = $pricingTemplates ?? [];
                   <?php endif; ?>
                 </td>
 
-                <td class="py-3.5 font-mono">
+                <td role="cell" data-label="مبلغ ماهانه" class="py-3.5 font-mono">
                   <?php if (!empty($p['is_free'])): ?>
                     <span class="font-extrabold text-emerald-400">رایگان (Free)</span>
                   <?php elseif (!empty($p['is_onetime'])): ?>
@@ -249,17 +249,17 @@ $pricingTemplates = $pricingTemplates ?? [];
                   <?php endif; ?>
                 </td>
 
-                <td class="py-3.5 font-mono text-[var(--text-secondary)]">
+                <td role="cell" data-label="مشخصات سخت‌افزار" class="py-3.5 font-mono text-[var(--text-secondary)]">
                   <span><?= (int)$p['default_cpu'] ?> Core</span> / 
                   <span><?= (int)$p['default_ram_gb'] ?>G RAM</span> / 
                   <span><?= (int)$p['default_disk_gb'] ?>G <?= strtoupper($p['disk_type'] ?? 'NVME') ?></span>
                 </td>
 
-                <td class="py-3.5">
+                <td role="cell" data-label="وضعیت" class="py-3.5">
                   <?= $p['is_active'] ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">فعال</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">غیرفعال</span>' ?>
                 </td>
 
-                <td class="py-3.5 pl-2 text-left">
+                <td role="cell" data-label="" class="py-3.5 pl-2 text-left">
                   <div class="flex items-center justify-end gap-1.5">
                     <button type="button" onclick='editProduct(<?= json_encode($p, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-bold hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
                       ویرایش

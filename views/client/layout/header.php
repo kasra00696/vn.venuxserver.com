@@ -216,16 +216,16 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
     @media (prefers-reduced-motion: reduce) { [data-scroll-nav], #sideDrawer, #drawerBackdrop { transition:none; } }
   </style>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
-  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=1">
+  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=2">
 </head>
 <body id="client-top" class="vn-panel min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex w-full relative">
 
   <!-- ========================================================================= -->
   <!-- 1. MOBILE BACKDROP & OFFCANVAS CLIENT DRAWER (منوی کشویی موبایل)             -->
   <!-- ========================================================================= -->
-  <div id="drawerBackdrop" onclick="toggleUserDrawer()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden transition-opacity opacity-0"></div>
+  <div id="drawerBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden transition-opacity opacity-0"></div>
 
-  <aside id="sideDrawer" class="fixed top-0 right-0 h-full w-80 max-w-[88vw] bg-[var(--bg-card)] border-l border-[var(--border-subtle)] z-50 transform translate-x-full transition-transform duration-300 ease-out p-5 flex flex-col justify-between shadow-2xl overflow-y-auto">
+  <aside id="sideDrawer" inert class="fixed top-0 right-0 h-full w-80 max-w-[88vw] bg-[var(--bg-card)] border-l border-[var(--border-subtle)] z-50 transform translate-x-full transition-transform duration-300 ease-out p-5 flex flex-col justify-between shadow-2xl overflow-y-auto">
     <div class="space-y-6">
       
       <!-- Brand & Close with 3D Logo -->
@@ -240,7 +240,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
             <span class="text-[10px] text-[var(--text-muted)] font-mono">پنل کاربری ابری</span>
           </div>
         </div>
-        <button onclick="toggleUserDrawer()" class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent-vivid)] transition-colors cursor-pointer" aria-label="بستن منو">
+        <button data-drawer-close aria-label="بستن منو" class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent-vivid)] transition-colors cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
@@ -258,7 +258,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
 
           <!-- منوی آکاردئونی «سرویس‌ها» با زیرمجموعه‌های درخواستی -->
           <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/50 overflow-hidden">
-            <button onclick="toggleServicesDropdown('mobile-services-menu', 'mobile-services-chevron')" type="button" class="w-full flex items-center justify-between p-3 <?= $isServicesSectionActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> transition-colors cursor-pointer text-right">
+            <button aria-controls="mobile-services-menu" aria-expanded="<?= $isServicesSectionActive ? 'true' : 'false' ?>" data-accordion-chevron="mobile-services-chevron" type="button" class="w-full flex items-center justify-between p-3 <?= $isServicesSectionActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> transition-colors cursor-pointer text-right">
               <div class="flex items-center gap-3">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
                 <span class="text-xs font-bold">سرویس‌ها</span>
@@ -284,7 +284,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
               </a>
 
               <!-- زیرمجموعه ۲: خرید سرورهای جدید -->
-              <button onclick="toggleServicesDropdown('mobile-categories-menu', 'mobile-categories-chevron')" type="button" class="w-full flex items-center justify-between p-2.5 rounded-xl <?= $isStoreActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors cursor-pointer">
+              <button aria-controls="mobile-categories-menu" aria-expanded="<?= $isStoreActive ? 'true' : 'false' ?>" data-accordion-chevron="mobile-categories-chevron" type="button" class="w-full flex items-center justify-between p-2.5 rounded-xl <?= $isStoreActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors cursor-pointer">
                 <div class="flex items-center gap-2">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
                   <span>خرید سرورهای جدید</span>
@@ -421,7 +421,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
 
           <!-- منوی آکاردئونی «سرویس‌ها» شامل: سرویس‌های من + خرید سرویس‌های جدید (با دسته‌بندی‌ها) -->
           <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/40 overflow-hidden">
-            <button onclick="toggleServicesDropdown('desktop-services-menu', 'desktop-services-chevron')" type="button" class="w-full flex items-center justify-between px-3.5 py-3 <?= $isServicesSectionActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> transition-colors cursor-pointer text-right">
+            <button aria-controls="desktop-services-menu" aria-expanded="<?= $isServicesSectionActive ? 'true' : 'false' ?>" data-accordion-chevron="desktop-services-chevron" type="button" class="w-full flex items-center justify-between px-3.5 py-3 <?= $isServicesSectionActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> transition-colors cursor-pointer text-right">
               <div class="flex items-center gap-3">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
                 <span class="text-xs font-bold">سرویس‌ها</span>
@@ -447,7 +447,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
               </a>
 
               <!-- زیرمجموعه ۲: خرید سرورهای جدید -->
-              <button onclick="toggleServicesDropdown('desktop-categories-menu', 'desktop-categories-chevron')" type="button" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl <?= $isStoreActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors text-xs cursor-pointer">
+              <button aria-controls="desktop-categories-menu" aria-expanded="<?= $isStoreActive ? 'true' : 'false' ?>" data-accordion-chevron="desktop-categories-chevron" type="button" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl <?= $isStoreActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors text-xs cursor-pointer">
                 <div class="flex items-center gap-2">
                   <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
                   <span>خرید سرورهای جدید</span>
@@ -552,7 +552,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
       
       <!-- Right: Mobile Drawer Toggle & Breadcrumb Title -->
       <div class="flex items-center gap-3">
-        <button onclick="toggleUserDrawer()" class="lg:hidden w-10 h-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shrink-0 shadow-sm hover:scale-105 active:scale-95 transition-transform cursor-pointer" aria-label="منوی پرتال">
+        <button data-drawer-toggle aria-expanded="false" aria-controls="sideDrawer" class="lg:hidden w-10 h-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shrink-0 shadow-sm hover:scale-105 active:scale-95 transition-transform cursor-pointer" aria-label="منوی پرتال">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
         </button>
 

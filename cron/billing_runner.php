@@ -13,23 +13,7 @@ if (PHP_SAPI !== 'cli') {
 
 define('VNSERVER_EXEC', true);
 
-// بارگذاری فایل‌های اصلی
-require_once dirname(__DIR__) . '/config/database.php';
-require_once dirname(__DIR__) . '/config/core_config.php';
-require_once dirname(__DIR__) . '/core/Database.php';
-require_once dirname(__DIR__) . '/core/BaseServiceModule.php';
-require_once dirname(__DIR__) . '/core/PricingEngine.php';
-require_once dirname(__DIR__) . '/core/ModuleCheckout.php';
-require_once dirname(__DIR__) . '/core/ModuleRegistry.php';
-require_once dirname(__DIR__) . '/core/OrderDelivery.php';
-require_once dirname(__DIR__) . '/core/ServiceCredentials.php';
-require_once dirname(__DIR__) . '/core/RenewalPayment.php';
-require_once dirname(__DIR__) . '/core/BillingDates.php';
-require_once dirname(__DIR__) . '/core/VenuxCoreBridge.php';
-require_once dirname(__DIR__) . '/modules/pterodactyl/PterodactylModule.php';
-require_once dirname(__DIR__) . '/modules/pterodactyl/Checkout.php';
-require_once dirname(__DIR__) . '/modules/virtualizor/VirtualizorModule.php';
-require_once dirname(__DIR__) . '/modules/virtualizor/Checkout.php';
+require_once dirname(__DIR__) . '/core/bootstrap.php';
 
 use VnServer\Core\Database;
 use VnServer\Core\PricingEngine;
@@ -38,6 +22,9 @@ use VnServer\Modules\Pterodactyl\PterodactylModule;
 use VnServer\Modules\Virtualizor\VirtualizorModule;
 
 $db = Database::getInstance();
+if ((int)$db->fetchColumn("SELECT GET_LOCK(CONCAT('vnserver-billing:', SHA1(DATABASE())), 0)") !== 1) {
+    exit(0);
+}
 $pricingEngine = new PricingEngine();
 $coreBridge = new VenuxCoreBridge();
 
@@ -321,5 +308,9 @@ foreach ($servicesToTerminate as $termService) {
 }
 
 echo "[{$nowTime}] === پایان عملیات کران‌جاب billing_runner.php. تعداد خطاها: {$errors} ===\n";
+
+if ($errors === 0) {
+    \VnServer\Core\SystemHealth::recordBillingSuccess($db);
+}
 
 exit($errors > 0 ? 1 : 0);

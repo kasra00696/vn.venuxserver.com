@@ -1,6 +1,6 @@
               <div>
-                <label class="block font-bold text-[var(--text-secondary)] mb-1.5">سیستم‌عامل اولیه سرور:</label>
-                <select name="os_template" onchange="const url = new URL(location.href); url.searchParams.set('os_template', this.value); location.href = url" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-vivid)]">
+                <label for="checkout-os" class="block font-bold text-[var(--text-secondary)] mb-1.5">سیستم‌عامل اولیه سرور:</label>
+                <select id="checkout-os" name="os_template" onchange="const url = new URL(location.href); url.searchParams.set('os_template', this.value); location.href = url" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-vivid)]">
                   <?php if (!empty($osTemplates)): ?>
                     <?php foreach ($osTemplates as $os): ?>
                       <option value="<?= htmlspecialchars($os['slug']) ?>" <?= $selectedOs === $os['slug'] ? 'selected' : '' ?>>

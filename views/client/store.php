@@ -54,7 +54,7 @@ $customTemplate = $customTemplate ?? null;
             <?php endif; ?>
           </div>
 
-          <?php if (!empty($activeGroup['allow_custom_specs'])): ?>
+          <?php if ($customTemplate): ?>
             <a href="/client/store/custom?group=<?= urlencode($activeGroup['slug'] ?: $activeGroup['id']) ?>" 
                class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs transition-colors flex items-center gap-2 shadow-sm shrink-0 self-start sm:self-auto">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
@@ -67,7 +67,7 @@ $customTemplate = $customTemplate ?? null;
       <!-- ======================================================================= -->
       <!-- 3. CUSTOM HARDWARE SERVER BUILDER CARD (کارت ساخت سرور اختصاصی)          -->
       <!-- ======================================================================= -->
-      <?php if ($activeGroup && !empty($activeGroup['allow_custom_specs'])): ?>
+      <?php if ($customTemplate): ?>
         <div class="p-6 sm:p-7 rounded-3xl border-2 border-amber-500/40 bg-gradient-to-br from-[var(--bg-card)] via-[var(--bg-card)] to-amber-500/5 shadow-lg relative overflow-hidden space-y-5">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
             
@@ -93,7 +93,7 @@ $customTemplate = $customTemplate ?? null;
               </h3>
 
               <p class="text-xs text-[var(--text-secondary)] leading-relaxed max-w-2xl">
-                اگر هیچ‌کدام از پلن‌های آماده بالا متناسب با پروژه شما نیست، می‌توانید هسته‌های CPU، حافظه رم DDR4/DDR5، فضای دیسک NVMe و تعداد آی‌پی را خودتان با اسلایدرهای اختصاصی تعیین کنید و فوراً سفارش دهید.
+                پردازنده، حافظه، فضای دیسک و تعداد آی‌پی را انتخاب کنید و پیش‌فاکتور بگیرید.
               </p>
             </div>
 
@@ -237,7 +237,7 @@ $customTemplate = $customTemplate ?? null;
 
               <!-- Card Bottom Action -->
               <div class="pt-2">
-                <a href="/order/checkout?product_id=<?= (int)$p['id'] ?>&billing_cycle=monthly" 
+                <a href="<?= htmlspecialchars(\VnServer\Core\SalesCatalog::checkoutUrl($p)) ?>"
                    class="w-full py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] group-hover:bg-[var(--accent-vivid)] group-hover:text-white group-hover:border-[var(--accent-vivid)] text-xs font-bold text-[var(--text-primary)] flex items-center justify-center gap-2 transition-all duration-200">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
                   <span>ثبت سفارش و راه‌اندازی</span>

@@ -314,13 +314,6 @@ class ClientController
                 error_log('Local profile contact synchronization failed');
             }
             
-            // اگر قبلاً پارامترهای سفارشی ذخیره شده بود
-            if (!empty($_SESSION['pending_order_params'])) {
-                header('Location: /order/checkout?' . http_build_query($_SESSION['pending_order_params']), true, 303);
-                unset($_SESSION['pending_order_params']);
-                return true;
-            }
-
             header('Location: ' . $next, true, 303);
             return true;
         }
@@ -366,7 +359,7 @@ class ClientController
         ");
 
         // تعیین گروه فعال (از روی slug یا id)
-        $requestedGroup = trim($_GET['group'] ?? '');
+        $requestedGroup = is_string($_GET['group'] ?? null) ? trim($_GET['group']) : '';
         $activeGroup = null;
 
         if (!empty($requestedGroup)) {
@@ -403,10 +396,14 @@ class ClientController
             ", [$activeGroup['id']]);
         }
 
+        $catalog = new \VnServer\Core\SalesCatalog($this->db);
+        $products = array_values(array_filter($products, $catalog->isReady(...)));
+
         // تمپلیت سرور اختصاصی گروه در صورت فعال بودن
         $customTemplate = null;
-        if (!empty($activeGroup['allow_custom_specs']) && !empty($activeGroup['custom_pricing_template_id'])) {
-            $customTemplate = $this->db->fetchOne("SELECT * FROM `vn_pricing_templates` WHERE `id` = ?", [$activeGroup['custom_pricing_template_id']]);
+        if (array_filter($products, static fn(array $p) => empty($p['is_free']) && empty($p['is_onetime']))
+            && !empty($activeGroup['allow_custom_specs']) && !empty($activeGroup['custom_pricing_template_id'])) {
+            $customTemplate = $this->db->fetchOne("SELECT * FROM `vn_pricing_templates` WHERE `id` = ? AND is_active = 1", [$activeGroup['custom_pricing_template_id']]);
         }
 
         $pageTitle = 'خرید سرویس جدید' . ($activeGroup ? ' | ' . $activeGroup['name'] : '') . ' | پرتال ونوکس';
@@ -421,54 +418,21 @@ class ClientController
         $userId = $this->requireAuth();
         $currentUser = $_SESSION['venux_user'] ?? [];
 
-        $requestedGroup = trim($_GET['group'] ?? '');
-        
-        // پیدا کردن گروه بر اساس slug یا id
+        $requestedGroup = is_string($_GET['group'] ?? null) ? trim($_GET['group']) : '';
+        $products = (new \VnServer\Core\SalesCatalog($this->db))->products();
+        $customProducts = array_filter($products, static fn(array $p) => !empty($p['custom_template_id']));
         $group = null;
-        if (!empty($requestedGroup)) {
-            $group = $this->db->fetchOne("
-                SELECT g.*, pt.name as template_name, pt.is_free as template_is_free,
-                       pt.rate_cpu_core_irr, pt.rate_ram_gb_irr, pt.rate_disk_nvme_irr, pt.rate_disk_ssd_irr,
-                       pt.rate_extra_ip_irr, pt.base_fee_irr,
-                       pt.price_monthly_irr, pt.price_quarterly_irr, pt.price_semiannual_irr, pt.price_annual_irr
-                FROM `vn_product_groups` g
-                LEFT JOIN `vn_pricing_templates` pt ON g.custom_pricing_template_id = pt.id
-                WHERE (g.slug = ? OR g.id = ?) AND g.is_active = 1
-            ", [$requestedGroup, $requestedGroup]);
+        $baseProduct = null;
+        foreach ($customProducts as $product) {
+            if ($requestedGroup === '' || in_array($requestedGroup, [$product['group_slug'], (string)$product['group_id']], true)) {
+                $baseProduct = $product;
+                $group = ['slug' => $product['group_slug'], 'name' => $product['group_name']];
+                break;
+            }
         }
 
-        // اگر گروه مشخص نشده یا امکان ساخت سرور اختصاصی ندارد، اولین گروه واجد شرایط را پیدا کن
-        if (!$group || empty($group['allow_custom_specs'])) {
-            $group = $this->db->fetchOne("
-                SELECT g.*, pt.name as template_name, pt.is_free as template_is_free,
-                       pt.rate_cpu_core_irr, pt.rate_ram_gb_irr, pt.rate_disk_nvme_irr, pt.rate_disk_ssd_irr,
-                       pt.rate_extra_ip_irr, pt.base_fee_irr,
-                       pt.price_monthly_irr, pt.price_quarterly_irr, pt.price_semiannual_irr, pt.price_annual_irr
-                FROM `vn_product_groups` g
-                LEFT JOIN `vn_pricing_templates` pt ON g.custom_pricing_template_id = pt.id
-                WHERE g.allow_custom_specs = 1 AND g.is_active = 1
-                ORDER BY g.sort_order ASC, g.id ASC
-                LIMIT 1
-            ");
-        }
-
-        if (!$group) {
-            $_SESSION['flash_error'] = 'در حال حاضر هیچ گروه فعالی با امکان ساخت سرور اختصاصی یافت نشد.';
-            header('Location: /client/store');
-            exit;
-        }
-
-        // پیدا کردن یک محصول پایه از این گروه برای اتصال به ماژول و دیتابیس
-        $baseProduct = $this->db->fetchOne("SELECT * FROM `vn_products` WHERE `group_id` = ? AND `is_active` = 1 ORDER BY `id` ASC LIMIT 1", [$group['id']]);
-        if (!$baseProduct) {
-            // در صورت نبود محصول در گروه، یک محصول مرجع را برمی‌گزینیم
-            $baseProduct = $this->db->fetchOne("SELECT * FROM `vn_products` WHERE `is_active` = 1 ORDER BY `id` ASC LIMIT 1");
-        }
-
-        // استخراج سیستم‌عامل‌های فعال تعریف‌شده توسط ادمین در دیتابیس
-        $osTemplates = $this->db->fetchAll("SELECT * FROM `vn_os_templates` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC");
-
-        $pageTitle = 'ساخت سرور اختصاصی و سفارشی‌سازی منابع (' . $group['name'] . ') | پرتال ونوکس';
+        $rates = (new \VnServer\Core\PricingEngine())->getActiveRates();
+        $pageTitle = 'سفارش سرور سفارشی | پرتال ونوکس';
         require_once dirname(__DIR__) . '/views/client/store_custom.php';
     }
 
@@ -849,19 +813,27 @@ class ClientController
     {
         $userId = $this->requireAuth();
 
-        $invoices = $this->db->fetchAll("
-            SELECT i.*, s.server_name, s.status AS service_status, s.next_due_date, o.delivery_state
-            FROM `vn_invoices` i
-            LEFT JOIN `vn_services` s ON i.service_id = s.id
-            LEFT JOIN vn_orders o ON o.id = i.order_id
-            WHERE i.user_id = ?
-            ORDER BY i.id DESC
-        ", [$userId]);
+        $page = new \VnServer\Core\PageWindow($_GET['page'] ?? null);
+        $orderPage = new \VnServer\Core\PageWindow($_GET['orders_page'] ?? null);
+        $status = is_string($_GET['status'] ?? null) && in_array($_GET['status'], ['paid', 'unpaid', 'cancelled', 'refunded'], true)
+            ? $_GET['status'] : '';
+        $invoices = $page->rows($this->db->fetchAll("
+            SELECT i.*, s.server_name, s.status AS service_status, s.next_due_date
+            FROM vn_invoices i
+            LEFT JOIN vn_services s ON i.service_id = s.id
+            WHERE i.user_id = ? AND (? = '' OR i.status = ?)
+            ORDER BY i.id DESC " . $page->limitSql(), [$userId, $status, $status]));
 
-        $pendingOrders = $this->db->fetchAll(
-            "SELECT id, order_number, total_amount_irr, delivery_state FROM vn_orders WHERE user_id = ? AND status = 'pending_payment' AND checkout_key IS NOT NULL",
-            [$userId]
-        );
+        $orders = $orderPage->rows($this->db->fetchAll(
+            "SELECT o.id, o.order_number, o.total_amount_irr, o.status, o.delivery_state,
+                    o.payment_method, o.core_invoice_num, o.checkout_key IS NOT NULL AS can_resume,
+                    s.id AS service_id, i.status AS invoice_status
+             FROM vn_orders o
+             LEFT JOIN vn_services s ON s.id = (SELECT MAX(s2.id) FROM vn_services s2 WHERE s2.order_id = o.id AND s2.user_id = o.user_id)
+             LEFT JOIN vn_invoices i ON i.id = (SELECT MAX(i2.id) FROM vn_invoices i2
+                 WHERE i2.order_id = o.id AND i2.type = 'new_service' AND i2.user_id = o.user_id)
+             WHERE o.user_id = ? ORDER BY o.id DESC " . $orderPage->limitSql(), [$userId]
+        ));
         $_SESSION['renewal_csrf'] ??= bin2hex(random_bytes(32));
         require_once dirname(__DIR__) . '/views/client/invoices.php';
     }

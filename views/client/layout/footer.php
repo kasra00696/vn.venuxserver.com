@@ -40,37 +40,8 @@
 
     applyTheme(document.documentElement.dataset.theme || 'cream');
 
-    // 2. Off-canvas User Drawer
-    function toggleUserDrawer() {
-      const drawer = document.getElementById('sideDrawer');
-      const backdrop = document.getElementById('drawerBackdrop');
-      if (!drawer || !backdrop) return;
-
-      const isClosed = drawer.classList.contains('translate-x-full');
-      if (isClosed) {
-        backdrop.classList.remove('hidden');
-        setTimeout(() => {
-          backdrop.classList.remove('opacity-0');
-          drawer.classList.remove('translate-x-full');
-        }, 10);
-      } else {
-        backdrop.classList.add('opacity-0');
-        drawer.classList.add('translate-x-full');
-        setTimeout(() => backdrop.classList.add('hidden'), 300);
-      }
-    }
-
-    // 3. Services Dropdown / Accordion Toggle
-    function toggleServicesDropdown(menuId, chevronId) {
-      const menu = document.getElementById(menuId);
-      const chevron = document.getElementById(chevronId);
-      if (!menu) return;
-      menu.classList.toggle('hidden');
-      if (chevron) {
-        chevron.classList.toggle('rotate-180');
-      }
-    }
   </script>
 <a class="vn-client-top" data-back-top href="#client-top" aria-label="بازگشت به ابتدای صفحه" hidden>↑</a>
+<script src="/assets/panel-navigation.js" defer></script>
 </body>
 </html>

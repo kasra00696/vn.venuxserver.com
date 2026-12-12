@@ -9,7 +9,7 @@ if (!defined('VNSERVER_EXEC')) {
 }
 
 // ۱. بارگذاری فایل اطلاعات اعتباری اختصاصی (در صورت وجود)
-$credentialsFile = __DIR__ . '/database_credentials.php';
+$credentialsFile = (getenv('VNSERVER_CONFIG_DIR') ?: __DIR__) . '/database_credentials.php';
 if (file_exists($credentialsFile)) {
     require_once $credentialsFile;
 }

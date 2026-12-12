@@ -42,25 +42,7 @@
 
     applyTheme(document.documentElement.dataset.theme || 'cream');
 
-    // 2. Off-canvas Admin Drawer
-    function toggleAdminDrawer() {
-      const drawer = document.getElementById('sideDrawer');
-      const backdrop = document.getElementById('drawerBackdrop');
-      if (!drawer || !backdrop) return;
-
-      const isClosed = drawer.classList.contains('translate-x-full');
-      if (isClosed) {
-        backdrop.classList.remove('hidden');
-        setTimeout(() => {
-          backdrop.classList.remove('opacity-0');
-          drawer.classList.remove('translate-x-full');
-        }, 10);
-      } else {
-        backdrop.classList.add('opacity-0');
-        drawer.classList.add('translate-x-full');
-        setTimeout(() => backdrop.classList.add('hidden'), 300);
-      }
-    }
   </script>
+<script src="/assets/panel-navigation.js" defer></script>
 </body>
 </html>

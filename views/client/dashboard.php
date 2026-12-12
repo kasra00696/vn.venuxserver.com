@@ -7,6 +7,7 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
 ?>
 
 <div class="max-w-7xl mx-auto w-full space-y-8">
+  <h1 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">پیشخوان مشتری</h1>
   
   <!-- ========================================================================= -->
   <!-- 1. TOP STAT CARDS (سه کارت افقی با الهام دقیق از ساختار اکسینو)              -->

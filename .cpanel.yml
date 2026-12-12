@@ -1,4 +1,4 @@
 ---
 deployment:
   tasks:
-    - /bin/bash -o pipefail -c 'dest=/home/venuxserver/public_html/new.venuxserver.com; test -d "$dest" || exit 1; git ls-files -z -- .htaccess index.php index.html robots.txt sitemap.xml setup.php assets/ controllers/ core/ cron/ modules/ views/ config/database.php config/core_config.php | /usr/bin/rsync -r --from0 --files-from=- -- ./ "$dest/"'
+    - /bin/bash deploy/release.sh /home/venuxserver/public_html/new.venuxserver.com

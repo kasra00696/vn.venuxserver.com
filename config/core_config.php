@@ -25,7 +25,7 @@ if (!defined('VENUX_CLIENT_ID')) {
 
 if (!defined('VENUX_API_SECRET')) {
     $secret = getenv('VENUX_API_SECRET') ?: '';
-    $localSecret = __DIR__ . '/core_secrets.local.php';
+    $localSecret = (getenv('VNSERVER_CONFIG_DIR') ?: __DIR__) . '/core_secrets.local.php';
     if ($secret === '' && is_file($localSecret)) {
         $secret = require $localSecret;
     }

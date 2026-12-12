@@ -1,4 +1,5 @@
 <?php
+$needsChart = true;
 $pageTitle = 'پیشخوان مدیریت مرکزی vnserver | ونوکس سرور';
 require_once __DIR__ . '/layout/header.php';
 $adminSlug = $adminSlug ?? 'vx-manage-x79';
@@ -15,7 +16,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
   <!-- Section Header -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
     <div>
-      <h1 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">Performance Overview</h1>
+      <h1 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">پیشخوان مدیریت</h1>
       <p class="text-xs text-[var(--text-secondary)] mt-0.5">تراز مالی، ترافیک سرورها و نظارت زنده بر اکوسیستم ونوکس سرور</p>
     </div>
     <div class="flex items-center gap-2 text-xs self-start sm:self-auto">

@@ -15,7 +15,7 @@ final class ServiceCredentials
     {
         $encoded = getenv('VNSERVER_CREDENTIAL_KEY');
         if ($encoded === false || $encoded === '') {
-            $file = dirname(__DIR__) . '/config/service_credentials.local.php';
+            $file = (getenv('VNSERVER_CONFIG_DIR') ?: dirname(__DIR__) . '/config') . '/service_credentials.local.php';
             $encoded = is_readable($file) ? require $file : '';
         }
         return is_string($encoded) ? (base64_decode($encoded, true) ?: '') : '';

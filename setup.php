@@ -12,11 +12,12 @@ if (!defined('VNSERVER_EXEC')) {
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
-$credentialsFile = __DIR__ . '/config/database_credentials.php';
-$lockFile        = __DIR__ . '/config/installed.lock';
+$configDir       = getenv('VNSERVER_CONFIG_DIR') ?: __DIR__ . '/config';
+$credentialsFile = $configDir . '/database_credentials.php';
+$lockFile        = $configDir . '/installed.lock';
 $isLocked        = file_exists($lockFile);
 
-if ($isLocked || file_exists($credentialsFile)) {
+if ($isLocked || file_exists($credentialsFile) || (getenv('DB_NAME') && getenv('DB_USER'))) {
     $standaloneTitle = 'پایگاه داده قبلاً تنظیم شده است';
     $statusMessage = 'تنظیمات اتصال پایگاه داده ثبت شده است.';
     $statusLinks = ['/' => 'صفحهٔ اصلی'];
@@ -48,13 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $dbName);
             $pdo = new PDO($dsn, $dbUser, $dbPass, $options);
 
-            // اجرای اسکریپت ساخت جداول و نرخ‌های اولیه
-            $schemaFile = __DIR__ . '/database_vnserver.sql';
-            $sqlContent = is_readable($schemaFile) ? file_get_contents($schemaFile) : false;
-            if (!$sqlContent) {
-                throw new RuntimeException('Schema file missing');
-            }
-            runSqlStatements($pdo, $sqlContent);
+            require_once __DIR__ . '/core/SchemaMigrations.php';
+            (new \VnServer\Core\SchemaMigrations($pdo))->run();
 
             // ذخیره فایل اطلاعات اعتباری
             $credContent = "<?php\n"
@@ -67,15 +63,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 . "define('DB_CHARSET', 'utf8mb4');\n"
                 . "define('DB_PREFIX', 'vn_');\n";
 
-            if (!is_dir(__DIR__ . '/config')) {
-                @mkdir(__DIR__ . '/config', 0755, true);
+            if (!is_dir($configDir)) {
+                mkdir($configDir, 0700, true);
             }
             if (file_put_contents($credentialsFile, $credContent, LOCK_EX) === false
                 || file_put_contents($lockFile, date('Y-m-d H:i:s'), LOCK_EX) === false) {
                 throw new RuntimeException('ذخیره تنظیمات نصب ممکن نبود.');
             }
 
-            $successMessage = 'ارتباط با موفقیت برقرار شد، کلیه جداول و داده‌های نرخ‌های سخت‌افزار ایجاد گردیدند!';
+            $successMessage = 'ارتباط با موفقیت برقرار شد و ساختار پایگاه داده آماده است.';
         } catch (RuntimeException $e) {
             error_log('vnserver setup failed: ' . $e->getMessage());
             $errorMessage = 'راه‌اندازی پایگاه داده انجام نشد. تنظیمات اتصال و گزارش خطای سرور را بررسی کنید.';
@@ -83,34 +79,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-/**
- * اجرای قطعه‌قطعه کدهای SQL به صورت ایمن
- */
-function runSqlStatements(PDO $pdo, string $sql): void
-{
-    // حذف کامنت‌های چندخطی
-    $sql = preg_replace('!/\*.*?\*/!s', '', $sql);
-    $lines = explode("\n", $sql);
-    $query = '';
-
-    foreach ($lines as $line) {
-        $trimmed = trim($line);
-        // نادیده گرفتن کامنت‌های تک‌خطی
-        if ($trimmed === '' || strpos($trimmed, '--') === 0 || strpos($trimmed, '#') === 0) {
-            continue;
-        }
-
-        $query .= $line . "\n";
-        if (substr(rtrim($trimmed), -1) === ';') {
-            $pdo->exec($query);
-            $query = '';
-        }
-    }
-
-    if (trim($query) !== '') {
-        $pdo->exec($query);
-    }
-}
 $standaloneTitle = 'راه‌اندازی پایگاه داده';
 require __DIR__ . '/views/layout/standalone.php';
 ?>

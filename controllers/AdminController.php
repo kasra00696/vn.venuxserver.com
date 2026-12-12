@@ -910,11 +910,17 @@ class AdminController
     {
         $this->requireAdminAuth();
         $customerId = max(0, (int)($_GET['customer'] ?? 0));
-        $services = $this->db->fetchAll(
-            'SELECT s.*, p.name AS product_name FROM vn_services s JOIN vn_products p ON s.product_id = p.id
-             WHERE (? = 0 OR s.user_id = ?) ORDER BY s.id DESC', [$customerId, $customerId]
-        );
-        $deliveryOrders = $this->db->fetchAll(
+        $page = new \VnServer\Core\PageWindow($_GET['page'] ?? null);
+        $orderPage = new \VnServer\Core\PageWindow($_GET['orders_page'] ?? null);
+        $query = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+        $like = '%' . mb_substr($query, 0, 100) . '%';
+        $services = $page->rows($this->db->fetchAll(
+            "SELECT s.*, p.name AS product_name FROM vn_services s JOIN vn_products p ON s.product_id = p.id
+             WHERE (? = 0 OR s.user_id = ?)
+               AND (? = '' OR CAST(s.id AS CHAR) = ? OR s.server_name LIKE ? OR s.hostname LIKE ?)
+             ORDER BY s.id DESC " . $page->limitSql(), [$customerId, $customerId, $query, $query, $like, $like]
+        ));
+        $deliveryOrders = $orderPage->rows($this->db->fetchAll(
             "SELECT o.id, o.user_id, o.order_number, o.delivery_state, o.delivery_attempts, o.total_amount_irr, o.notes,
                     o.delivery_error, o.payment_method, o.core_invoice_num, p.name AS product_name,
                     JSON_UNQUOTE(JSON_EXTRACT(o.product_snapshot, '$.module')) AS delivery_module,
@@ -925,8 +931,8 @@ class AdminController
              LEFT JOIN vn_invoices i ON i.order_id = o.id AND i.type = 'new_service'
              WHERE (o.status IN ('processing', 'failed') OR
                     (o.status = 'pending_payment' AND o.core_invoice_num IS NOT NULL))
-               AND (? = 0 OR o.user_id = ?) ORDER BY o.id DESC", [$customerId, $customerId]
-        );
+               AND (? = 0 OR o.user_id = ?) ORDER BY o.id DESC " . $orderPage->limitSql(), [$customerId, $customerId]
+        ));
         $moduleServers = $this->db->fetchAll('SELECT id, name, module FROM vn_module_servers ORDER BY name');
         $adminSlug = $this->adminSlug;
         require_once dirname(__DIR__) . '/views/admin/services.php';
@@ -1805,11 +1811,8 @@ class AdminController
         $this->requireAdminAuth();
         $adminSlug = $this->adminSlug;
 
-        try {
-            $tablesCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()");
-        } catch (\Throwable $t) {
-            $tablesCount = 12;
-        }
+        $checks = (new \VnServer\Core\SystemHealth($this->db))->checks();
+        $checkedAt = gmdate('Y-m-d H:i:s');
 
         require_once dirname(__DIR__) . '/views/admin/health.php';
     }

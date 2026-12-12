@@ -23,7 +23,7 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
     <?php endif; ?>
   </div>
 
-  <?php if ($deliveryOrders): ?>
+  <?php if ($deliveryOrders || $orderPage->number > 1): ?>
     <section class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm p-4 sm:p-6 space-y-3">
       <h2 class="text-sm font-bold text-[var(--text-primary)]">سفارش‌های باز و نیازمند بررسی</h2>
       <?php foreach ($deliveryOrders as $order): ?>
@@ -106,39 +106,53 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
           <?php endif; ?>
         </div>
       <?php endforeach; ?>
+      <?php
+      $pagination = $orderPage;
+      $paginationKey = 'orders_page';
+      $paginationLabel = 'صفحه‌بندی سفارش‌های باز';
+      $paginationParams = ['page' => $page->number, 'q' => $query, 'customer' => $customerId];
+      require dirname(__DIR__) . '/layout/pagination.php';
+      ?>
     </section>
   <?php endif; ?>
 
   <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
+    <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
+      <?php if ($customerId): ?><input type="hidden" name="customer" value="<?= $customerId ?>"><?php endif; ?>
+      <label class="block text-sm">نام، هاست یا شناسهٔ سرویس
+        <input type="search" name="q" maxlength="100" value="<?= htmlspecialchars($query) ?>" class="panel-field block w-full">
+      </label>
+      <button type="submit" class="panel-button">جستجو</button>
+    </form>
     <?php if (empty($services)): ?>
       <p class="py-12 text-center text-xs text-[var(--text-muted)]">هیچ سروری در سیستم ثبت نشده است.</p>
     <?php else: ?>
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[46rem] text-right text-xs">
-          <thead>
-            <tr class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-semibold">
-              <th class="pb-3 pr-2">ID</th>
-              <th class="pb-3">کاربر (User ID)</th>
-              <th class="pb-3">نام سرور و هاست</th>
-              <th class="pb-3">پلن / ماژول</th>
-              <th class="pb-3">آدرس IP</th>
-              <th class="pb-3">سررسید بعدی</th>
-              <th class="pb-3">وضعیت</th>
-              <th class="pb-3 pl-2 text-left">عملیات</th>
+        <table role="table" class="panel-card-table services-table w-full min-w-[46rem] text-right text-xs">
+          <thead role="rowgroup">
+            <tr role="row" class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-semibold">
+              <th role="columnheader" scope="col" class="pb-3 pr-2">ID</th>
+              <th role="columnheader" scope="col" class="pb-3">کاربر (User ID)</th>
+              <th role="columnheader" scope="col" class="pb-3">نام سرور و هاست</th>
+              <th role="columnheader" scope="col" class="pb-3">پلن / ماژول</th>
+              <th role="columnheader" scope="col" class="pb-3">آدرس IP</th>
+              <th role="columnheader" scope="col" class="pb-3">سررسید بعدی</th>
+              <th role="columnheader" scope="col" class="pb-3">وضعیت</th>
+              <th role="columnheader" scope="col" class="pb-3 pl-2 text-left">عملیات</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--border-subtle)]">
+          <tbody role="rowgroup" class="divide-y divide-[var(--border-subtle)]">
             <?php foreach ($services as $s): ?>
-              <tr class="hover:bg-[var(--bg-surface)]/60 transition-colors">
-                <td class="py-3.5 pr-2 font-mono font-bold text-[var(--text-muted)]">
+              <tr role="row" class="hover:bg-[var(--bg-surface)]/60 transition-colors">
+                <td role="cell" data-label="شناسه" class="py-3.5 pr-2 font-mono font-bold text-[var(--text-muted)]">
                   #<?= (int)$s['id'] ?>
                 </td>
 
-                <td class="py-3.5 font-mono font-bold text-[var(--accent-vivid)]">
+                <td role="cell" data-label="کاربر" class="py-3.5 font-mono font-bold text-[var(--accent-vivid)]">
                   #<?= (int)$s['user_id'] ?>
                 </td>
 
-                <td class="py-3.5">
+                <td role="cell" data-label="" class="py-3.5">
                   <span class="font-bold text-[var(--text-primary)] block">
                     <?= htmlspecialchars($s['server_name']) ?>
                   </span>
@@ -147,22 +161,22 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
                   </span>
                 </td>
 
-                <td class="py-3.5 text-[var(--text-secondary)]">
+                <td role="cell" data-label="پلن / ماژول" class="py-3.5 text-[var(--text-secondary)]">
                   <span class="font-medium text-[var(--text-primary)] block"><?= htmlspecialchars($s['product_name']) ?></span>
                   <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-500/10 text-blue-600 font-mono inline-block mt-0.5">
                     <?= htmlspecialchars($s['module'] === 'manual' ? 'تحویل دستی' : $s['module']) ?>
                   </span>
                 </td>
 
-                <td class="py-3.5 font-mono text-[var(--accent-vivid)] font-bold">
+                <td role="cell" data-label="آدرس IP" class="py-3.5 font-mono text-[var(--accent-vivid)] font-bold">
                   <?= htmlspecialchars($s['ip_address'] ?? 'بدون IP') ?>
                 </td>
 
-                <td class="py-3.5 font-mono text-[var(--text-secondary)]">
+                <td role="cell" data-label="سررسید بعدی" class="py-3.5 font-mono text-[var(--text-secondary)]">
                   <?= htmlspecialchars($s['next_due_date']) ?>
                 </td>
 
-                <td class="py-3.5">
+                <td role="cell" data-label="وضعیت" class="py-3.5">
                   <?php
                   [$label, $tone] = match ($s['status']) {
                       'active' => ['فعال', 'success'],
@@ -175,8 +189,8 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
                   <span class="panel-tag panel-tag--<?= $tone ?>"><?= $label ?></span>
                 </td>
 
-                <td class="py-3.5 pl-2 text-left">
-                  <div class="flex items-center justify-end gap-1.5">
+                <td role="cell" data-label="" class="py-3.5 pl-2 text-left">
+                  <div class="panel-card-actions flex items-center justify-end gap-1.5">
                     <?php if (!$s['module_server_id'] && $s['server_identifier']): ?>
                       <form method="post" class="grid min-w-48 gap-2 text-right" action="/<?= htmlspecialchars($adminSlug) ?>/services/<?= (int)$s['id'] ?>/action/bind">
                         <?= \VnServer\Core\Csrf::field() ?>
@@ -230,6 +244,13 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
         </table>
       </div>
     <?php endif; ?>
+    <?php
+    $pagination = $page;
+    $paginationKey = 'page';
+    $paginationLabel = 'صفحه‌بندی سرویس‌ها';
+    $paginationParams = ['orders_page' => $orderPage->number, 'q' => $query, 'customer' => $customerId];
+    require dirname(__DIR__) . '/layout/pagination.php';
+    ?>
   </div>
 
 </div>

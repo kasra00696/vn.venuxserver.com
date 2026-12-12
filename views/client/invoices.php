@@ -5,18 +5,6 @@ require_once __DIR__ . '/layout/header.php';
 
 <div class="max-w-7xl mx-auto w-full space-y-6">
   
-  <!-- Header & Actions -->
-  <?php foreach ($pendingOrders as $pending): ?>
-    <form method="post" action="/client/orders/<?= (int)$pending['id'] ?>/pay" class="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] flex flex-wrap items-center justify-between gap-3">
-      <?= \VnServer\Core\Csrf::field() ?>
-      <span><?= htmlspecialchars($pending['order_number']) ?> · <?= number_format((int)$pending['total_amount_irr'] / 10) ?> تومان</span>
-      <?php if ($pending['delivery_state'] === 'payment_expired'): ?>
-        <small>مهلت پرداخت پایان یافته است</small>
-      <?php else: ?>
-        <button type="submit" class="rounded-xl bg-[var(--accent-vivid)] px-4 py-2 text-sm font-bold text-white focus-visible:outline focus-visible:outline-offset-2">ادامه پرداخت</button>
-      <?php endif; ?>
-    </form>
-  <?php endforeach; ?>
   <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
       <h1 class="text-lg sm:text-xl font-black text-[var(--text-primary)]">صورتحساب‌ها و فاکتورها</h1>
@@ -35,8 +23,20 @@ require_once __DIR__ . '/layout/header.php';
     </div>
   </div>
 
+  <?php require __DIR__ . '/partials/order-tracking.php'; ?>
+
   <!-- Invoices Table Container -->
   <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
+    <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
+      <label class="block text-sm">وضعیت فاکتور
+        <select name="status" class="block rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+          <?php foreach (['' => 'همه', 'paid' => 'پرداخت شده', 'unpaid' => 'پرداخت نشده', 'cancelled' => 'لغو شده', 'refunded' => 'بازپرداخت شده'] as $value => $label): ?>
+            <option value="<?= $value ?>" <?= $status === $value ? 'selected' : '' ?>><?= $label ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+      <button type="submit" class="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-bold">اعمال فیلتر</button>
+    </form>
     <?php if (empty($invoices)): ?>
       <div class="py-12 text-center space-y-4">
         <div class="w-14 h-14 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] mx-auto flex items-center justify-center text-[var(--text-muted)]">
@@ -89,9 +89,6 @@ require_once __DIR__ . '/layout/header.php';
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                       پرداخت شده
                     </span>
-                    <?php if (!empty($inv['delivery_state']) && $inv['delivery_state'] !== 'delivered'): ?>
-                      <small><?= in_array($inv['delivery_state'], ['review', 'creating'], true) ? 'تحویل در حال بررسی' : 'در صف تحویل' ?></small>
-                    <?php endif; ?>
                   <?php elseif ($inv['status'] === 'unpaid'): ?>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                       پرداخت نشده
@@ -104,7 +101,11 @@ require_once __DIR__ . '/layout/header.php';
                     <?php endif; ?>
                   <?php else: ?>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
-                      <?= htmlspecialchars($inv['status']) ?>
+                      <?= match ($inv['status']) {
+                          'cancelled' => 'لغو شده',
+                          'refunded' => 'بازپرداخت شده',
+                          default => 'نامشخص',
+                      } ?>
                     </span>
                   <?php endif; ?>
                 </td>
@@ -114,6 +115,8 @@ require_once __DIR__ . '/layout/header.php';
                     <span class="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)]">کیف پول ونوکس</span>
                   <?php elseif ($inv['payment_method'] === 'gateway'): ?>
                     <span class="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)]">درگاه بانکی</span>
+                  <?php elseif ($inv['payment_method'] === 'free'): ?>
+                    <span>بدون پرداخت</span>
                   <?php else: ?>
                     <span>---</span>
                   <?php endif; ?>
@@ -124,6 +127,13 @@ require_once __DIR__ . '/layout/header.php';
         </table>
       </div>
     <?php endif; ?>
+    <?php
+    $pagination = $page;
+    $paginationKey = 'page';
+    $paginationLabel = 'صفحه‌بندی فاکتورها';
+    $paginationParams = ['orders_page' => $orderPage->number, 'status' => $status];
+    require dirname(__DIR__) . '/layout/pagination.php';
+    ?>
   </div>
 
 </div>

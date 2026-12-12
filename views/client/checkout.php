@@ -15,7 +15,6 @@ $userBalanceToman = (int)floor($userBalanceIrr / 10);
 $totalToman = $priceData['total_toman'] ?? 0;
 $totalIrr = $priceData['total_irr'] ?? 0;
 $isFreeOrder = !empty($priceData['is_free']);
-$hasEnoughBalance = $isFreeOrder || ($userBalanceIrr >= $totalIrr);
 
 $currentCycle = $priceData['billing_cycle'] ?? 'monthly';
 $appliedCoupon = $priceData['coupon_code'] ?? '';
@@ -27,13 +26,7 @@ unset($_SESSION['flash_error']);
 $flashSuccess = $_SESSION['flash_success'] ?? null;
 unset($_SESSION['flash_success']);
 
-// دوره‌های پرداخت تعریف‌شده در سیستم
-$billingCycles = [
-    'monthly'       => ['label' => '۱ ماهه', 'badge' => 'عادی'],
-    'quarterly'     => ['label' => '۳ ماهه', 'badge' => '۵٪ تخفیف'],
-    'semi_annually' => ['label' => '۶ ماهه', 'badge' => '۱۰٪ تخفیف'],
-    'annually'      => ['label' => '۱۲ ماهه (سالانه)', 'badge' => '۲۰٪ تخفیف']
-];
+$billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
 ?>
 
 <div class="space-y-6 max-w-5xl mx-auto w-full">
@@ -76,6 +69,7 @@ $billingCycles = [
   <?php endif; ?>
 
   <form action="/order/process" method="POST" id="checkout-form" class="space-y-6" onsubmit="handleCheckoutSubmit(event)">
+    <?= \VnServer\Core\Csrf::field() ?>
     <input type="hidden" name="checkout_key" value="<?= htmlspecialchars($checkoutKey) ?>">
     <input type="hidden" name="product_id" value="<?= (int)($product['id'] ?? 1) ?>">
     <input type="hidden" name="cpu" value="<?= (int)$specs['cpu'] ?>">
@@ -83,8 +77,7 @@ $billingCycles = [
     <input type="hidden" name="disk_gb" value="<?= (int)$specs['disk_gb'] ?>">
     <input type="hidden" name="disk_type" value="<?= htmlspecialchars($specs['disk_type']) ?>">
     <input type="hidden" name="ips" value="<?= (int)$specs['ips'] ?>">
-    <input type="hidden" name="is_custom" value="<?= !empty($specs['is_custom']) ? '1' : '0' ?>">
-    <input type="hidden" name="pricing_template_id" value="<?= !empty($specs['pricing_template_id']) ? (int)$specs['pricing_template_id'] : '' ?>">
+    <input type="hidden" name="is_custom" value="<?= $isCustom ? '1' : '0' ?>">
     <input type="hidden" name="billing_cycle" id="input-billing-cycle" value="<?= htmlspecialchars($currentCycle) ?>">
     <input type="hidden" name="coupon_code" id="input-coupon-code" value="<?= htmlspecialchars($appliedCoupon) ?>">
 
@@ -127,18 +120,16 @@ $billingCycles = [
         <!-- Billing Cycle Selector (In-place) -->
         <?php if (!$isFreeOrder && empty($product['is_onetime'])): ?>
           <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-3">
-            <label class="block text-xs font-bold text-[var(--text-primary)]">انتخاب دوره صورتحساب (Billing Cycle):</label>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <h3 id="checkout-cycle" class="block text-xs font-bold text-[var(--text-primary)]">دورهٔ پرداخت</h3>
+            <div role="group" aria-labelledby="checkout-cycle" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <?php foreach ($billingCycles as $cKey => $cInfo): 
                 $isSelected = ($currentCycle === $cKey);
               ?>
                 <button type="button" 
+                        aria-pressed="<?= $isSelected ? 'true' : 'false' ?>"
                         onclick="switchBillingCycle('<?= $cKey ?>')" 
                         class="p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 <?= $isSelected ? 'border-[var(--accent-vivid)] bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] shadow-sm' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-vivid)]' ?>">
                   <span class="text-xs font-bold"><?= $cInfo['label'] ?></span>
-                  <span class="text-[9px] px-1.5 py-0.5 rounded-full font-mono <?= $isSelected ? 'bg-[var(--accent-vivid)] text-white' : 'bg-slate-700/40 text-[var(--text-muted)]' ?>">
-                    <?= $cInfo['badge'] ?>
-                  </span>
                 </button>
               <?php endforeach; ?>
             </div>
@@ -154,13 +145,13 @@ $billingCycles = [
 
           <div class="space-y-3.5 text-xs">
             <div>
-              <label class="block font-bold text-[var(--text-secondary)] mb-1.5">نام دلخواه برای سرور در پنل کاربری:</label>
-              <input type="text" name="server_name" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-vivid)]" value="سرور ابری من" required>
+              <label for="checkout-server-name" class="block font-bold text-[var(--text-secondary)] mb-1.5">نام دلخواه برای سرور در پنل کاربری:</label>
+              <input type="text" name="server_name" id="checkout-server-name" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-vivid)]" value="سرور ابری من" required>
             </div>
 
             <div>
-              <label class="block font-bold text-[var(--text-secondary)] mb-1.5">نام هاست (Hostname):</label>
-              <input type="text" name="hostname" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono text-left focus:outline-none focus:border-[var(--accent-vivid)]" value="vm-<?= bin2hex(random_bytes(6)) ?>.venuxserver.com" required>
+              <label for="checkout-hostname" class="block font-bold text-[var(--text-secondary)] mb-1.5">نام هاست (Hostname):</label>
+              <input type="text" name="hostname" id="checkout-hostname" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono text-left focus:outline-none focus:border-[var(--accent-vivid)]" value="vm-<?= bin2hex(random_bytes(6)) ?>.venuxserver.com" required>
             </div>
 
             <?php if (isset($checkoutView)) require $checkoutView; ?>
@@ -185,7 +176,7 @@ $billingCycles = [
           <div class="space-y-2.5 text-xs">
             <div class="flex justify-between text-[var(--text-secondary)]">
               <span>هزینه پایه منابع:</span>
-              <span class="font-mono text-[var(--text-primary)] font-bold"><?= number_format($priceData['base_toman'] ?? $totalToman) ?> تومان</span>
+              <span class="font-mono text-[var(--text-primary)] font-bold"><?= number_format(intdiv($totalIrr + $priceData['cycle_discount_amount_irr'] + $priceData['coupon_discount_irr'], 10)) ?> تومان</span>
             </div>
 
             <?php if (!empty($priceData['cycle_discount_amount_irr'])): ?>
@@ -215,9 +206,9 @@ $billingCycles = [
           <!-- Coupon Code Input Box -->
           <?php if (!$isFreeOrder): ?>
             <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2">
-              <label class="block text-[11px] text-[var(--text-secondary)] font-semibold">کد تخفیف دارید؟</label>
+              <label for="coupon-field" class="block text-[11px] text-[var(--text-secondary)] font-semibold">کد تخفیف دارید؟</label>
               <div class="flex items-center gap-2">
-                <input type="text" id="coupon-field" aria-label="کد تخفیف" value="<?= htmlspecialchars($appliedCoupon) ?>" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-mono uppercase text-[var(--text-primary)] focus:outline-none focus:border-blue-400" placeholder="مثال: VENUX20">
+                <input type="text" id="coupon-field" value="<?= htmlspecialchars($appliedCoupon) ?>" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-mono uppercase text-[var(--text-primary)] focus:outline-none focus:border-blue-400" placeholder="مثال: VENUX20">
                 <button type="button" onclick="applyCoupon()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors cursor-pointer flex-shrink-0">
                   اعمال
                 </button>
@@ -260,7 +251,7 @@ $billingCycles = [
           </button>
 
           <p class="text-[10px] text-[var(--text-secondary)] text-center leading-normal">
-            پس از تأیید پرداخت، وضعیت تحویل در فاکتورها قابل پیگیری است.
+            <?= $isFreeOrder ? 'پس از ثبت سفارش، وضعیت تحویل در صفحهٔ فاکتورها نمایش داده می‌شود.' : 'پس از تأیید پرداخت، وضعیت تحویل در صفحهٔ فاکتورها نمایش داده می‌شود.' ?>
           </p>
         </div>
 
@@ -274,6 +265,7 @@ $billingCycles = [
 <script>
 function switchBillingCycle(cycle) {
   const url = new URL(window.location.href);
+  url.search = <?= json_encode(http_build_query($checkoutParams), JSON_HEX_TAG) ?>;
   url.searchParams.set('billing_cycle', cycle);
   window.location.href = url.toString();
 }

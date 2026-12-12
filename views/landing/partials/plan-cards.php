@@ -7,6 +7,9 @@
   foreach ($planCards as $plan):
       $upgrade = $upgrades[$plan['service_path'] ?? $slug] ?? null;
       $orderLabel = ($plan['monthly_toman'] ?? null) === 0 ? 'ثبت سفارش رایگان' : 'قیمت و سفارش';
+      if (parse_url($plan['url'], PHP_URL_HOST) === 'my.venuxserver.com') {
+          $orderLabel .= ' در پنل قبلی';
+      }
   ?>
     <article class="vn-plan">
       <?php if (isset($plan['service_path'])): ?>

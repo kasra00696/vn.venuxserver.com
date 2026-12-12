@@ -114,11 +114,11 @@ $userId      = (int)($currentUser['id'] ?? 0);
           
           <!-- New Password -->
           <div class="space-y-1.5">
-            <label class="block font-bold text-[var(--text-secondary)]">رمز عبور جدید:</label>
+            <label class="block font-bold text-[var(--text-secondary)]" for="inputNewPass">رمز عبور جدید:</label>
             <div class="relative">
               <input type="password" id="inputNewPass" disabled class="w-full py-2.5 pr-10 pl-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono text-left focus:outline-none focus:border-[var(--accent-vivid)]" placeholder="تغییر رمز در حساب مرکزی ونوکس" dir="ltr">
               <svg class="w-4 h-4 absolute right-3.5 top-3 text-[var(--text-muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0110 0v4"></path></svg>
-              <button type="button" onclick="togglePasswordVisibility('inputNewPass', this)" class="absolute left-3 top-3 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+              <button type="button" aria-label="نمایش رمز عبور جدید" aria-pressed="false" onclick="togglePasswordVisibility('inputNewPass', this)" class="absolute left-3 top-3 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
               </button>
             </div>
@@ -126,11 +126,11 @@ $userId      = (int)($currentUser['id'] ?? 0);
 
           <!-- Confirm New Password -->
           <div class="space-y-1.5">
-            <label class="block font-bold text-[var(--text-secondary)]">تکرار رمز عبور جدید:</label>
+            <label class="block font-bold text-[var(--text-secondary)]" for="inputConfirmPass">تکرار رمز عبور جدید:</label>
             <div class="relative">
               <input type="password" id="inputConfirmPass" disabled class="w-full py-2.5 pr-10 pl-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono text-left focus:outline-none focus:border-[var(--accent-vivid)]" placeholder="تکرار همان رمز" dir="ltr">
               <svg class="w-4 h-4 absolute right-3.5 top-3 text-[var(--text-muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              <button type="button" onclick="togglePasswordVisibility('inputConfirmPass', this)" class="absolute left-3 top-3 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+              <button type="button" aria-label="نمایش تکرار رمز عبور" aria-pressed="false" onclick="togglePasswordVisibility('inputConfirmPass', this)" class="absolute left-3 top-3 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
               </button>
             </div>
@@ -234,9 +234,11 @@ function togglePasswordVisibility(inputId, btn) {
   if (!input) return;
   if (input.type === 'password') {
     input.type = 'text';
+    btn.setAttribute('aria-pressed', String(input.type === 'text'));
     btn.innerHTML = `<svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"></path></svg>`;
   } else {
     input.type = 'password';
+    btn.setAttribute('aria-pressed', String(input.type === 'text'));
     btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>`;
   }
 }

@@ -9,6 +9,9 @@ namespace VnServer\Controllers;
 use VnServer\Core\Database;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\Router;
+use VnServer\Core\OrderQuote;
+use VnServer\Core\ModuleCheckout;
+use VnServer\Core\SalesCatalog;
 
 class LandingController
 {
@@ -31,120 +34,57 @@ class LandingController
 
     public function index(): void
     {
+        $catalogProducts = (new SalesCatalog($this->db))->products();
+        $customProducts = array_filter($catalogProducts, static fn(array $p) => !empty($p['custom_template_id']) && $p['module'] === 'virtualizor');
+        $baseProduct = reset($customProducts) ?: null;
         $rates = $this->pricingEngine->getActiveRates();
-        $products = $this->db->fetchAll("SELECT * FROM `vn_products` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC");
-
-        // استخراج پلن سرور مجازی و پلن گیم‌سرور برای مقایسه
-        $vpsProducts = array_filter($products, fn($p) => $p['category'] === 'cloudvps' || $p['module'] === 'virtualizor');
-        $gameProducts = array_filter($products, fn($p) => $p['category'] === 'gameserver' || $p['module'] === 'pterodactyl');
-
-        $sliderProduct = null;
-        foreach ($products as $p) {
-            if ($p['pricing_mode'] === 'resource_formula') {
-                $sliderProduct = $p;
-                break;
-            }
-        }
-        if (!$sliderProduct && !empty($products)) {
-            $sliderProduct = $products[0];
-        }
-
-        require_once dirname(__DIR__) . '/views/landing/index.php';
+        require dirname(__DIR__) . '/views/landing/index.php';
     }
 
-    /**
-     * ۲. صفحه اختصاصی فروش سرور مجازی ابری (Dedicated Cloud VPS Landing)
-     */
     public function vps(): void
     {
-        $rates = $this->pricingEngine->getActiveRates();
-        $vpsProducts = $this->db->fetchAll("
-            SELECT * FROM `vn_products` 
-            WHERE (`category` = 'cloudvps' OR `module` = 'virtualizor') AND `is_active` = 1 
-            ORDER BY `sort_order` ASC, `id` ASC
-        ");
-
-        // انتخاب پلن اسلایدر KVM
-        $vpsSlider = null;
-        foreach ($vpsProducts as $p) {
-            if ($p['pricing_mode'] === 'resource_formula') {
-                $vpsSlider = $p;
-                break;
-            }
-        }
-        if (!$vpsSlider && !empty($vpsProducts)) {
-            $vpsSlider = $vpsProducts[0];
-        }
-
-        require_once dirname(__DIR__) . '/views/landing/vps.php';
+        $catalogProducts = array_filter((new SalesCatalog($this->db))->products(), static fn(array $p) => $p['category'] === 'cloudvps' || $p['module'] === 'virtualizor');
+        require dirname(__DIR__) . '/views/landing/vps.php';
     }
 
-    /**
-     * ۳. صفحه اختصاصی فروش گیم‌سرور ماینکرفت (Dedicated Minecraft Landing)
-     */
     public function minecraft(): void
     {
-        $rates = $this->pricingEngine->getActiveRates();
-        $minecraftProducts = $this->db->fetchAll("
-            SELECT * FROM `vn_products` 
-            WHERE (`category` = 'gameserver' OR `module` = 'pterodactyl' OR `slug` LIKE '%minecraft%') AND `is_active` = 1 
-            ORDER BY `sort_order` ASC, `id` ASC
-        ");
-
-        $mcSlider = null;
-        foreach ($minecraftProducts as $p) {
-            if ($p['pricing_mode'] === 'resource_formula') {
-                $mcSlider = $p;
-                break;
-            }
-        }
-        if (!$mcSlider && !empty($minecraftProducts)) {
-            $mcSlider = $minecraftProducts[0];
-        }
-
-        require_once dirname(__DIR__) . '/views/landing/minecraft.php';
+        $catalogProducts = array_filter((new SalesCatalog($this->db))->products(), static fn(array $p) => str_contains($p['slug'], 'minecraft'));
+        require dirname(__DIR__) . '/views/landing/minecraft.php';
     }
 
-    /**
-     * اندپوینت AJAX محاسبه زنده قیمت بر اساس تغییر اسلایدرها (Live Price API)
-     */
     public function calculateLivePrice(): void
     {
-        $raw = file_get_contents('php://input');
-        $data = json_decode($raw, true) ?: $_POST;
-
-        $productId    = (int)($data['product_id'] ?? 0);
-        $cpu          = (int)($data['cpu'] ?? 2);
-        $ramGb        = (int)($data['ram_gb'] ?? 4);
-        $diskGb       = (int)($data['disk_gb'] ?? 40);
-        $ips          = (int)($data['ips'] ?? 1);
-        $diskType     = $data['disk_type'] ?? 'nvme';
-        $billingCycle = $data['billing_cycle'] ?? 'monthly';
-        $couponCode   = trim($data['coupon_code'] ?? '');
-        $userId       = $_SESSION['venux_user']['id'] ?? null;
+        header('Cache-Control: no-store');
+        $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+        if (!is_array($data)) {
+            Router::json(['success' => false, 'message' => 'ورودی استعلام معتبر نیست.'], 400);
+            return;
+        }
 
         try {
-            $result = $this->pricingEngine->calculatePrice(
-                $productId,
-                [
-                    'cpu'       => $cpu,
-                    'ram_gb'    => $ramGb,
-                    'disk_gb'   => $diskGb,
-                    'ips'       => $ips,
-                    'disk_type' => $diskType,
-                    'is_custom' => !empty($data['is_custom']),
-                ],
-                $billingCycle,
-                $couponCode ?: null,
-                $userId
-            );
-
-            Router::json($result);
-        } catch (\Throwable $e) {
-            Router::json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 400);
+            $catalog = new SalesCatalog($this->db);
+            $product = $catalog->find($data['product_id'] ?? null, $data['product'] ?? null);
+            if (!$product || !$catalog->isReady($product)) {
+                throw new \DomainException('پلن انتخابی در حال حاضر قابل سفارش نیست.');
+            }
+            $price = (new OrderQuote($this->pricingEngine))->calculate($product, $data, $_SESSION['venux_user']['id'] ?? null);
+            ModuleCheckout::for($product['module'], $this->db)->quote($product, $price);
+            $selection = [
+                'product_id' => (int)$product['id'],
+                'billing_cycle' => $price['billing_cycle'],
+                'coupon' => $price['coupon_code'] ?? '',
+            ];
+            if (in_array($data['is_custom'] ?? false, [true, 1, '1'], true)) {
+                $selection += ['is_custom' => '1'] + $price['specs'];
+            }
+            $key = OrderQuote::remember($selection, $price);
+            Router::json($price + ['checkout_url' => '/order/checkout?quote=' . $key]);
+        } catch (\DomainException $error) {
+            Router::json(['success' => false, 'message' => $error->getMessage()], 422);
+        } catch (\Throwable $error) {
+            error_log('Price quote failed: ' . get_class($error));
+            Router::json(['success' => false, 'message' => 'استعلام قیمت در دسترس نیست. دوباره تلاش کنید.'], 503);
         }
     }
 
