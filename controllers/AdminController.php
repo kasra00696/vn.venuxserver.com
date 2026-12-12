@@ -91,10 +91,20 @@ class AdminController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             \VnServer\Core\Csrf::check();
             try {
-                $username = is_string($_POST['username'] ?? null) ? strtolower(trim($_POST['username'])) : '';
-                $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
-                (new StaffAccess($this->db))->save((int)($_POST['id'] ?? 0), $username, $password, $account, $_POST);
-                $_SESSION['flash_success'] = 'حساب مدیر ذخیره شد.';
+                $staff = new StaffAccess($this->db);
+                $id = filter_var($_POST['id'] ?? '0', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+                if ($id === false) {
+                    throw new \DomainException('شناسهٔ مدیر معتبر نیست.');
+                }
+                if (($_POST['action'] ?? '') === 'delete') {
+                    $staff->delete($id, $account);
+                    $_SESSION['flash_success'] = 'حساب مدیر حذف شد.';
+                } else {
+                    $username = is_string($_POST['username'] ?? null) ? strtolower(trim($_POST['username'])) : '';
+                    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+                    $staff->save($id, $username, $password, $account, $_POST);
+                    $_SESSION['flash_success'] = 'حساب مدیر ذخیره شد.';
+                }
             } catch (\DomainException $error) {
                 $_SESSION['flash_error'] = $error->getMessage();
             }
