@@ -7,6 +7,7 @@
 namespace VnServer\Controllers;
 
 use VnServer\Core\Database;
+use VnServer\Core\Csrf;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\VenuxCoreBridge;
 use VnServer\Core\Router;
@@ -23,7 +24,7 @@ class ClientController
     }
 
     /**
-     * بررسی احراز هویت مشتری؛ در صورت لاگین نبودن به صفحه ورود هسته منتقل می‌شود
+     * بررسی احراز هویت مشتری
      */
     private function requireAuth(): int
     {
@@ -35,40 +36,223 @@ class ClientController
         return (int)$_SESSION['venux_user']['id'];
     }
 
-    /**
-     * هندلر بازگشت از لاگین یکپارچه هسته مرکزی (SSO Callback)
-     */
     public function startLogin(): void
     {
-        $this->startSso('/user_login.php');
+        $this->accountForm(false);
     }
 
     public function startRegister(): void
     {
-        $this->startSso('/register.php');
+        $this->accountForm(true);
     }
 
-    private function startSso(string $page): void
+    private function accountForm(bool $register): void
+    {
+        header('Cache-Control: no-store');
+        $next = $this->accountNext();
+        $fields = [];
+        $error = '';
+        $notice = $_SESSION['account_notice'] ?? '';
+        unset($_SESSION['account_notice']);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            Csrf::check();
+            $password = $this->formValue('password');
+            if ($register) {
+                foreach (['username', 'display_name', 'email', 'phone'] as $name) {
+                    $fields[$name] = trim($this->formValue($name));
+                }
+                $fields['phone'] = self::asciiDigits($fields['phone']);
+                $result = $password === $this->formValue('password_confirmation')
+                    ? $this->coreBridge->register($fields + ['password' => $password])
+                    : ['message' => 'رمز عبور و تکرار آن یکسان نیستند.'];
+            } else {
+                $fields['identifier'] = trim($this->formValue('identifier'));
+                $result = $this->coreBridge->login($fields['identifier'], $password);
+            }
+
+            if (($result['success'] ?? false) === true) {
+                $token = $result['token_data']['token'] ?? '';
+                if (is_string($token) && $token !== '' && $this->openAccountSession($token, $next)) {
+                    return;
+                }
+                if ($register) {
+                    $_SESSION['account_notice'] = 'حساب ساخته شد. برای ادامه وارد شوید.';
+                    header('Location: /auth/login?' . http_build_query(['next' => $next]), true, 303);
+                    return;
+                }
+            }
+            $error = !empty($result['success'])
+                ? 'نشست ورود ایجاد نشد. دوباره تلاش کنید.'
+                : ($result['message'] ?? 'درخواست حساب انجام نشد.');
+        }
+        require __DIR__ . '/../views/client/auth.php';
+    }
+
+    private function formValue(string $name): string
+    {
+        $value = $_POST[$name] ?? '';
+        return is_string($value) ? $value : '';
+    }
+
+    private static function asciiDigits(string $value): string
+    {
+        return strtr($value, array_combine(
+            preg_split('//u', '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', -1, PREG_SPLIT_NO_EMPTY),
+            str_split('01234567890123456789')
+        ));
+    }
+
+    private function accountNext(): string
     {
         $next = $_GET['next'] ?? '/client';
         if (!is_string($next) || !preg_match('~^/(?!/)[^\\\\\x00-\x20\x7f]*$~D', $next)) {
             $next = '/client';
         }
 
-        $state = bin2hex(random_bytes(32));
-        $verifier = bin2hex(random_bytes(32));
-        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
-        $now = time();
-        $flows = array_filter($_SESSION['venux_sso_flows'] ?? [], static fn(array $flow) => $flow['expires'] >= $now);
-        $flows[$state] = ['next' => $next, 'expires' => $now + 900, 'verifier' => $verifier];
-        $_SESSION['venux_sso_flows'] = array_slice($flows, -5, null, true);
+        return $next;
+    }
+
+    public function forgotPassword(): void
+    {
         header('Cache-Control: no-store');
-        header('Location: ' . VENUX_CORE_URL . $page . '?' . http_build_query([
-            'redirect_uri' => VNSERVER_BASE_URL . '/auth/callback',
-            'state' => $state,
-            'code_challenge' => $challenge,
-        ]));
-        exit;
+        $next = $this->accountNext();
+        $query = '?' . http_build_query(['next' => $next]);
+        $url = '/auth/forgot-password' . $query;
+        $flow = $_SESSION['account_reset'] ?? [];
+        if (($flow['expires'] ?? 0) <= time()) {
+            unset($_SESSION['account_reset']);
+            $flow = [];
+        }
+        $step = isset($flow['token']) ? 'complete_reset' : (isset($flow['id']) ? 'verify_otp' : 'request_otp');
+        $error = '';
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            Csrf::check();
+            $action = $this->formValue('action');
+            if ($action === 'restart') {
+                unset($_SESSION['account_reset']);
+                header('Location: ' . $url, true, 303);
+                return;
+            }
+            $password = $this->formValue('new_password');
+            $result = match (true) {
+                $action !== $step => ['message' => 'مرحلهٔ بازیابی تغییر کرده است. فرم را دوباره تکمیل کنید.'],
+                $step === 'request_otp' => $this->coreBridge->resetPassword($step, [
+                    'identifier' => trim($this->formValue('identifier')),
+                    'channel' => $this->formValue('channel'),
+                ]),
+                $step === 'verify_otp' => $this->coreBridge->resetPassword($step, [
+                    'request_id' => $flow['id'],
+                    'code' => self::asciiDigits(trim($this->formValue('code'))),
+                ]),
+                $password !== $this->formValue('password_confirmation') => [
+                    'message' => 'رمز عبور و تکرار آن یکسان نیستند.',
+                ],
+                default => $this->coreBridge->resetPassword($step, [
+                    'reset_token' => $flow['token'],
+                    'new_password' => $password,
+                ]),
+            };
+
+            if (($result['success'] ?? false) === true) {
+                if ($step === 'request_otp' && (int)($result['request_id'] ?? 0) > 0) {
+                    $_SESSION['account_reset'] = [
+                        'id' => (int)$result['request_id'],
+                        'destination' => (string)($result['masked_destination'] ?? ''),
+                        'expires' => time() + max(1, (int)($result['expires_in_seconds'] ?? 300)),
+                    ];
+                    header('Location: ' . $url, true, 303);
+                    return;
+                }
+                if ($step === 'verify_otp' && !empty($result['reset_token'])) {
+                    $_SESSION['account_reset'] = ['token' => $result['reset_token'], 'expires' => time() + 900];
+                    header('Location: ' . $url, true, 303);
+                    return;
+                }
+                if ($step === 'complete_reset') {
+                    unset($_SESSION['account_reset'], $_SESSION['venux_user'], $_SESSION['venux_token'],
+                        $_SESSION['venux_core_sso_confirmed_at'], $_SESSION['wallet_topups']);
+                    $_SESSION['account_notice'] = 'رمز عبور تغییر کرد. با رمز جدید وارد شوید.';
+                    header('Location: /auth/login' . $query, true, 303);
+                    return;
+                }
+            }
+            $error = $result['message'] ?? 'بازیابی انجام نشد. دوباره تلاش کنید.';
+        }
+        require __DIR__ . '/../views/client/forgot_password.php';
+    }
+
+    public function walletTopup(): void
+    {
+        $this->requireAuth();
+        header('Cache-Control: no-store');
+        $token = (string)($_SESSION['venux_token'] ?? '');
+        $error = '';
+        $amount = '';
+        $balance = null;
+        $invoiceStatus = '';
+        $invoice = $_GET['invoice'] ?? '';
+        $order = $_GET['order'] ?? '';
+        if (is_string($invoice) && is_string($order) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)
+            && preg_match('/^WALLET-[a-f0-9]{32}$/D', $order) && $token !== '') {
+            $status = $this->coreBridge->getInvoiceStatus($invoice, $token);
+            if (($status['success'] ?? false) === true && ($status['client_order_id'] ?? '') === $order) {
+                $invoiceStatus = match ($status['status'] ?? '') {
+                    'paid' => 'پرداخت تأیید شد و کیف پول شارژ شد.',
+                    'expired' => 'مهلت پرداخت فاکتور تمام شده است.',
+                    'failed', 'canceled', 'cancelled' => 'پرداخت انجام نشد.',
+                    default => 'پرداخت هنوز تأیید نشده است.',
+                };
+            } else {
+                $error = 'وضعیت این فاکتور قابل تأیید نیست. برای استعلام دوباره صفحه را تازه‌سازی کنید.';
+            }
+        }
+
+        $intents = array_filter($_SESSION['wallet_topups'] ?? [], static fn(array $intent): bool => $intent['expires'] > time());
+        $key = $this->formValue('request_key');
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            Csrf::check();
+            $amount = self::asciiDigits(trim($this->formValue('amount')));
+            $toman = filter_var($amount, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1000, 'max_range' => intdiv(PHP_INT_MAX, 10)],
+            ]);
+            if (!isset($intents[$key])) {
+                $error = 'مهلت این فرم تمام شده است. دوباره مبلغ را وارد کنید.';
+            } elseif ($toman === false) {
+                $error = 'مبلغ را به تومان کامل و حداقل ۱٬۰۰۰ تومان وارد کنید.';
+            } elseif (isset($intents[$key]['amount']) && $intents[$key]['amount'] !== $toman) {
+                unset($intents[$key]);
+                $error = 'مبلغ درخواست قبلی تغییر کرده است. برای مبلغ جدید دوباره ادامه دهید.';
+            } elseif ($token === '') {
+                $error = 'برای شارژ کیف پول دوباره وارد حساب شوید.';
+            } else {
+                $intents[$key]['amount'] = $toman;
+                $_SESSION['wallet_topups'] = $intents;
+                $result = $this->coreBridge->createInvoice(
+                    $toman * 10, 'شارژ کیف پول ونوکس سرور', VNSERVER_BASE_URL . '/order/callback',
+                    $key, $token, idempotencyKey: $key, paymentKind: 'wallet_topup'
+                );
+                $number = $result['invoice_num'] ?? '';
+                if (($result['success'] ?? false) === true && is_string($number) && preg_match('/^INV-[a-f0-9]{32}$/D', $number)) {
+                    header('Location: ' . VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $number]), true, 303);
+                    return;
+                }
+                $error = $result['message'] ?? 'فاکتور شارژ صادر نشد. دوباره تلاش کنید.';
+            }
+        }
+        if (!isset($intents[$key])) {
+            $key = 'WALLET-' . bin2hex(random_bytes(16));
+            $intents[$key] = ['expires' => time() + 1800];
+        }
+        $_SESSION['wallet_topups'] = array_slice($intents, -10, null, true);
+
+        if ($token !== '') {
+            $profile = $this->coreBridge->verifyToken($token);
+            if ((int)($profile['user']['id'] ?? 0) === (int)$_SESSION['venux_user']['id']) {
+                $_SESSION['venux_user'] = $profile['user'];
+                $balance = $profile['user']['balance_irr'] ?? null;
+            }
+        }
+        require __DIR__ . '/../views/client/wallet_topup.php';
     }
 
     public function authCallback(): void
@@ -103,10 +287,18 @@ class ClientController
             exit;
         }
 
-        $next = $flow['next'];
+        if (!$this->openAccountSession($token, $flow['next'])) {
+            $_SESSION['flash_error'] = 'اعتبارسنجی توکن با شکست مواجه شد. لطفاً مجدداً وارد شوید.';
+            header('Location: /');
+        }
+    }
+
+    private function openAccountSession(string $token, string $next): bool
+    {
         $res = $this->coreBridge->verifyToken($token);
-        if (!empty($res['success']) && !empty($res['user'])) {
+        if (!empty($res['success']) && !empty($res['user']['id'])) {
             session_regenerate_id(true);
+            unset($_SESSION['account_reset'], $_SESSION['wallet_topups'], $_SESSION['csrf']);
             $_SESSION['venux_core_sso_confirmed_at'] = time();
             $_SESSION['venux_token'] = $token;
             $_SESSION['venux_user']  = $res['user'];
@@ -124,18 +316,16 @@ class ClientController
             
             // اگر قبلاً پارامترهای سفارشی ذخیره شده بود
             if (!empty($_SESSION['pending_order_params'])) {
-                header('Location: /order/checkout?' . http_build_query($_SESSION['pending_order_params']));
+                header('Location: /order/checkout?' . http_build_query($_SESSION['pending_order_params']), true, 303);
                 unset($_SESSION['pending_order_params']);
-                exit;
+                return true;
             }
 
-            header('Location: ' . $next);
-            exit;
+            header('Location: ' . $next, true, 303);
+            return true;
         }
 
-        $_SESSION['flash_error'] = 'اعتبارسنجی توکن با شکست مواجه شد. لطفاً مجدداً وارد شوید.';
-        header('Location: /');
-        exit;
+        return false;
     }
 
     /**

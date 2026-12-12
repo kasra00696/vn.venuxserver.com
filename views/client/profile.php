@@ -216,7 +216,7 @@ $userId      = (int)($currentUser['id'] ?? 0);
           <span class="text-[11px] text-[var(--text-secondary)] mt-1 block">اعتبار جهت تمدید و ارتقای بدون قطعی سرور</span>
         </div>
 
-        <a href="<?= VENUX_CORE_URL ?>/user_wallet.php" target="_blank" class="w-full py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs text-center transition-colors shadow-md flex items-center justify-center gap-1.5">
+        <a href="/client/wallet/topup" class="w-full py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs text-center transition-colors shadow-md flex items-center justify-center gap-1.5">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           <span>شارژ کیف پول</span>
         </a>
