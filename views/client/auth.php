@@ -46,15 +46,13 @@ require __DIR__ . '/../layout/standalone.php';
         <input class="panel-field" name="password_confirmation" type="password" required minlength="6" maxlength="72" autocomplete="new-password" dir="ltr">
       </label>
     <?php endif; ?>
-    <?php if ($captcha->siteKey() !== ''): ?>
-      <div class="cf-turnstile"
-           data-sitekey="<?= htmlspecialchars($captcha->siteKey()) ?>"
-           data-action="<?= $captchaAction ?>" data-size="flexible" data-language="fa"
-           data-refresh-expired="auto" dir="ltr"></div>
-      <noscript><p class="login-error">برای انجام بررسی امنیتی جاوااسکریپت را فعال کنید.</p></noscript>
-      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-    <?php endif; ?>
+    <input type="hidden" name="captcha_id" value="<?= htmlspecialchars($captcha['id']) ?>">
+    <label for="captcha-answer">کد امنیتی شش رقمی</label>
+    <img src="<?= htmlspecialchars($captcha['image']) ?>" width="184" height="54" alt="تصویر کد امنیتی شش رقمی">
+    <input class="panel-field" id="captcha-answer" name="captcha_answer" type="text"
+           required maxlength="6" inputmode="numeric" autocomplete="off" dir="ltr">
     <button class="panel-button" type="submit"><?= $register ? 'ساخت حساب' : 'ورود' ?></button>
+    <button class="login-back" type="submit" name="refresh_captcha" value="1" formnovalidate>تصویر جدید</button>
   </form>
   <nav class="account-links" aria-label="گزینه‌های حساب">
     <?php if ($register): ?>

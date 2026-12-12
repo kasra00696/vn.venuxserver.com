@@ -8,7 +8,7 @@ namespace VnServer\Controllers;
 
 use VnServer\Core\Database;
 use VnServer\Core\Csrf;
-use VnServer\Core\Turnstile;
+use VnServer\Core\AccountCaptcha;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\VenuxCoreBridge;
 use VnServer\Core\Router;
@@ -51,7 +51,6 @@ class ClientController
     {
         header('Cache-Control: no-store');
         $next = $this->accountNext();
-        $captcha = new Turnstile();
         $captchaAction = $register ? 'register' : 'login';
         $fields = [];
         $error = '';
@@ -69,9 +68,18 @@ class ClientController
                 $fields['identifier'] = trim($this->formValue('identifier'));
             }
 
-            $captchaError = $captcha->error($_POST['cf-turnstile-response'] ?? null, $captchaAction);
-            if ($captchaError !== null) {
-                $result = ['message' => $captchaError];
+            $captchaValid = AccountCaptcha::consume(
+                $captchaAction,
+                $this->formValue('captcha_id'),
+                self::asciiDigits(trim($this->formValue('captcha_answer')))
+            );
+            if ($this->formValue('refresh_captcha') === '1') {
+                $captcha = AccountCaptcha::issue($captchaAction);
+                require __DIR__ . '/../views/client/auth.php';
+                return;
+            }
+            if (!$captchaValid) {
+                $result = ['message' => 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.'];
             } elseif ($register) {
                 $result = $password === $this->formValue('password_confirmation')
                     ? $this->coreBridge->register($fields + ['password' => $password])
@@ -95,6 +103,7 @@ class ClientController
                 ? 'نشست ورود ایجاد نشد. دوباره تلاش کنید.'
                 : ($result['message'] ?? 'درخواست حساب انجام نشد.');
         }
+        $captcha = AccountCaptcha::issue($captchaAction);
         require __DIR__ . '/../views/client/auth.php';
     }
 
