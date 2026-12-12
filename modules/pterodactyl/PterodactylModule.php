@@ -414,6 +414,63 @@ class PterodactylModule extends BaseServiceModule
         ];
     }
 
+    public function canResizeResources(array $service): bool
+    {
+        return $service['status'] === 'active' && !empty($service['server_identifier']);
+    }
+
+    public function resizeResources(array $service, array $resources): void
+    {
+        $data = json_decode($service['module_data'] ?? '', true) ?: [];
+        $id = (int)($data['pterodactyl_server_id'] ?? 0);
+        $external = 'venux-service-' . (int)$service['id'];
+        $api = $this->panelUrl . '/api/application/servers/';
+        $headers = ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json', 'Content-Type: application/json'];
+        $lookup = $api . ($id ?: 'external/' . $external);
+        $server = $this->callPanelApi('GET', $lookup, $headers, null, 8)['attributes'] ?? [];
+        $matches = static fn(array $record): bool => (int)($record['id'] ?? 0) > 0
+            && (!$id || (int)$record['id'] === $id)
+            && ($record['identifier'] ?? '') === $service['server_identifier']
+            && (($record['external_id'] ?? $external) === $external)
+            && ($id || ($record['external_id'] ?? '') === $external);
+        if (!$matches($server) || !empty($server['suspended'])) {
+            throw new \DomainException('هویت یا وضعیت فعال سرور در Pterodactyl تأیید نشد.');
+        }
+
+        $fields = ['cpu' => ['cpu', 100], 'ram_gb' => ['memory', 1024], 'disk_gb' => ['disk', 1024]];
+        $desired = [];
+        foreach ($resources as $key => $value) {
+            [$field, $factor] = $fields[$key];
+            $desired[$field] = $value * $factor;
+        }
+        $confirmed = static function (array $record) use ($matches, $desired): bool {
+            $limits = $record['limits'] ?? [];
+            foreach ($desired as $field => $value) {
+                if (!is_numeric($limits[$field] ?? null) || (int)$limits[$field] !== $value) {
+                    return false;
+                }
+            }
+            return $matches($record);
+        };
+        if ($confirmed($server)) {
+            return;
+        }
+
+        $limits = array_intersect_key($server['limits'] ?? [], array_flip(['cpu', 'memory', 'disk', 'swap', 'io', 'threads', 'oom_disabled']));
+        $features = array_intersect_key($server['feature_limits'] ?? [], array_flip(['databases', 'allocations', 'backups']));
+        $allocation = (int)($server['allocation'] ?? 0);
+        if (!$allocation || !isset($limits['memory'], $limits['swap'], $limits['disk'], $limits['io'], $limits['cpu'])
+            || count($features) !== 3) {
+            throw new \DomainException('Pterodactyl اطلاعات کامل ساخت سرور را برنگرداند.');
+        }
+        $endpoint = $api . (int)$server['id'];
+        $payload = array_replace($limits, $desired) + ['allocation' => $allocation, 'feature_limits' => $features];
+        $updated = $this->callPanelApi('PATCH', $endpoint . '/build', $headers, $payload, 15)['attributes'] ?? [];
+        if (!$confirmed($updated) && !$confirmed($this->callPanelApi('GET', $endpoint, $headers, null, 8)['attributes'] ?? [])) {
+            throw new \DomainException('Pterodactyl مقادیر جدید را تأیید نکرد. وضعیت را در پنل مقصد بررسی کنید.');
+        }
+    }
+
     public function onSuspend(array $serviceData): array
     {
         $moduleData = is_array($serviceData['module_data']) ? $serviceData['module_data'] : (json_decode($serviceData['module_data'] ?? '{}', true) ?: []);

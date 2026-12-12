@@ -1004,11 +1004,13 @@ class AdminController
             'SELECT action, status, created_at FROM vn_service_logs WHERE service_id = ? ORDER BY id DESC LIMIT 10', [$id]
         );
         $power = [];
-        if ($service['status'] === 'active' && !$isManual && $service['server_identifier']) {
-            $driver = (new ModuleRegistry($this->db))->forService($service);
+        $driver = $service['status'] === 'active' && !$isManual && $service['server_identifier']
+            ? (new ModuleRegistry($this->db))->forService($service) : null;
+        $canResize = $driver?->canResizeResources($service) ?? false;
+        if ($driver) {
             $power = array_intersect_key(
                 self::SERVICE_POWER,
-                array_flip(array_column($driver?->getClientActions($service) ?? [], 'action'))
+                array_flip(array_column($driver->getClientActions($service), 'action'))
             );
         }
         $adminSlug = $this->adminSlug;

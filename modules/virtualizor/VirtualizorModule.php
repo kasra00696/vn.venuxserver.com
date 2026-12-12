@@ -288,6 +288,7 @@ class VirtualizorModule extends BaseServiceModule
             'server_identifier' => (string)$vpsId,
             'module_data'       => [
                 'virtualizor_vps_id' => $vpsId,
+                'virtualizor_uuid'   => (string)($vpsInfo['uuid'] ?? ''),
                 'virtualizor_created_at' => time(),
                 'hostname'           => $hostname,
                 'ip'                 => $ip,
@@ -300,6 +301,107 @@ class VirtualizorModule extends BaseServiceModule
             ],
             'message' => 'سرور مجازی با موفقیت نصب و تحویل گردید.'
         ];
+    }
+
+    public function canResizeResources(array $service): bool
+    {
+        return $service['status'] === 'active'
+            && filter_var($service['server_identifier'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
+    }
+
+    public function resizeResources(array $service, array $resources): void
+    {
+        $id = (int)$service['server_identifier'];
+        $data = json_decode($service['module_data'] ?? '', true) ?: [];
+        $uuid = $data['virtualizor_uuid'] ?? '';
+        $url = $this->panelUrl . '/index.php?' . http_build_query(['act' => 'editvs', 'vpsid' => $id, 'api' => 'json']);
+        $current = $this->callVirtualizorApi($url, [], $diagnostic, 'GET')['vps'] ?? [];
+        $hostname = (string)($service['hostname'] ?: ($data['hostname'] ?? ''));
+        $address = (string)($service['ip_address'] ?: ($data['ip'] ?? ''));
+        $matches = function (array $record) use ($id, $uuid, $hostname, $address): bool {
+            return (int)($record['vpsid'] ?? 0) === $id
+                && ($uuid === '' || ($record['uuid'] ?? '') === $uuid)
+                && ($uuid !== '' || ($hostname !== '' && strcasecmp((string)($record['hostname'] ?? ''), $hostname) === 0)
+                    || ($address !== '' && $this->primaryIp($record) === $address));
+        };
+        if (!$matches($current) || !empty($current['suspended']) || empty($current['uid']) || empty($current['hostname'])
+            || (int)($data['virtualizor_vps_id'] ?? $id) !== $id || ($current['virt'] ?? '') !== 'kvm') {
+            throw new \DomainException('هویت یا وضعیت VPS در Virtualizor تأیید نشد. تغییر منابع در این بخش برای VPS فعال KVM است.');
+        }
+
+        $disk = $this->resizeDiskSize($current);
+        $desired = [];
+        if (isset($resources['cpu'])) {
+            $desired['cores'] = $resources['cpu'];
+        }
+        if (isset($resources['ram_gb'])) {
+            $desired['ram'] = $resources['ram_gb'] * 1024;
+        }
+        if (isset($resources['disk_gb']) && ($disk === null || $resources['disk_gb'] < $disk)) {
+            throw new \DomainException('افزایش دیسک فقط وقتی مجاز است که اندازهٔ فعلی دیسک اصلی در Virtualizor قابل‌تأیید باشد.');
+        }
+        $confirmed = function (array $record) use ($matches, $desired, $resources): bool {
+            foreach ($desired as $field => $value) {
+                if (!is_numeric($record[$field] ?? null) || (int)$record[$field] !== $value) {
+                    return false;
+                }
+            }
+            return $matches($record) && (!isset($resources['disk_gb']) || $this->resizeDiskSize($record) === (float)$resources['disk_gb']);
+        };
+        if ($confirmed($current)) {
+            return;
+        }
+
+        if (!isset($current['space'], $current['cores'], $current['ram'], $current['bandwidth'])
+            || (!is_array($current['space']) && count((array)($current['disks'] ?? [])) > 1)) {
+            throw new \DomainException('Virtualizor اطلاعات کامل دیسک یا فرم ویرایش VPS را برنگرداند.');
+        }
+
+        // The edit endpoint uses a full VPS form. Preserve the settings read from that form.
+        $post = array_diff_key($current, array_flip(['rootpass', 'root_password', 'password', 'vncpass', 'vnc_passwd', 'vnc_password']));
+        if (isset($current['ips6']) && !isset($post['ipv6'])) {
+            $post['ipv6'] = $current['ips6'];
+        }
+        if (isset($current['ips6_subnet']) && !isset($post['ipv6_subnet'])) {
+            $post['ipv6_subnet'] = $current['ips6_subnet'];
+        }
+        if (isset($current['swap']) && !isset($post['swapram'])) {
+            $post['swapram'] = $current['swap'];
+        }
+        $post = array_replace($post, $desired, ['editvps' => 1]);
+        if (isset($resources['disk_gb']) && (float)$resources['disk_gb'] !== $disk) {
+            if (is_array($current['space']) && count($current['space']) === 1) {
+                $index = array_key_first($current['space']);
+                $post['space'][$index]['size'] = $resources['disk_gb'];
+            } elseif (is_numeric($current['space'] ?? null) && count((array)($current['disks'] ?? [])) <= 1) {
+                $post['space'] = $resources['disk_gb'];
+            } else {
+                throw new \DomainException('افزایش فضای VPS چنددیسکی را از پنل Virtualizor انجام دهید.');
+            }
+        }
+        if (!empty($current['uuid'])) {
+            $url .= '&vps_uuid=' . rawurlencode($current['uuid']);
+        }
+        $this->callVirtualizorApi($url, $post);
+        if (!$confirmed($this->callVirtualizorApi($url, [], $diagnostic, 'GET')['vps'] ?? [])) {
+            throw new \DomainException('Virtualizor مقادیر جدید را تأیید نکرد. وضعیت را در پنل مقصد بررسی کنید.');
+        }
+    }
+
+    private function resizeDiskSize(array $record): ?float
+    {
+        $space = $record['space'] ?? null;
+        if (is_array($space) && count($space) === 1) {
+            $space = reset($space)['size'] ?? null;
+        }
+        $disks = $record['disks'] ?? [];
+        if (is_array($disks) && count($disks) === 1) {
+            $disk = reset($disks);
+            if (is_numeric($disk['size'] ?? null) && in_array(strtolower((string)($disk['size_unit'] ?? '')), ['', 'g', 'gb', 'gib'], true)) {
+                $space = $disk['size'];
+            }
+        }
+        return is_numeric($space) && (float)$space > 0 ? (float)$space : null;
     }
 
     public function onSuspend(array $serviceData): array
@@ -472,6 +574,7 @@ class VirtualizorModule extends BaseServiceModule
         $id = (int)$server['vpsid'];
         unset($data['virtualizor_owner_email'], $data['virtualizor_attempt']);
         $data['virtualizor_vps_id'] = $id;
+        $data['virtualizor_uuid'] = (string)($server['uuid'] ?? '');
         $data['ip'] = $this->primaryIp($server);
         return ['identifier' => (string)$id, 'data' => $data];
     }

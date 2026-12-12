@@ -73,6 +73,14 @@ require __DIR__ . '/layout/header.php';
     <a href="#service-history">سابقه</a>
   </nav>
 
+  <?php
+  $resourceFields = AdminServiceSettings::RESOURCE_FIELDS;
+  if ($service['module'] === 'pterodactyl') {
+      $resourceFields['cpu'][0] = 'سهم CPU (معادل هسته)';
+      $resourceFields['disk_gb'][0] = 'سقف فضای دیسک (گیگابایت)';
+  }
+  ?>
+
   <div class="service-detail-grid">
     <section class="service-surface service-section" id="service-profile">
       <h2>مشخصات و اتصال</h2>
@@ -133,7 +141,7 @@ require __DIR__ . '/layout/header.php';
     <section class="service-surface service-section" id="service-resources">
       <h2>منابع ثبت‌شده</h2>
       <dl class="service-facts">
-        <?php foreach (AdminServiceSettings::RESOURCE_FIELDS as $key => [$title]): ?>
+        <?php foreach ($resourceFields as $key => [$title]): ?>
           <div><dt><?= $title ?></dt><dd><bdi><?= $escape($specs[$key] ?? '—') ?></bdi></dd></div>
         <?php endforeach; ?>
         <div><dt>نوع دیسک</dt><dd><bdi><?= $escape(strtoupper($specs['disk_type'] ?? '—')) ?></bdi></dd></div>
@@ -156,8 +164,30 @@ require __DIR__ . '/layout/header.php';
             <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ منابع</button></div>
           </form>
         </details>
+      <?php elseif ($canResize): ?>
+        <details class="service-disclosure">
+          <summary>تغییر منابع در <?= $escape($module) ?></summary>
+          <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+            <?= $settingsFields('resources') ?>
+            <p class="service-meta service-wide">فقط مقدارهایی را وارد کنید که می‌خواهید تغییر کنند. مقدار فعلی را پنل مقصد بررسی می‌کند. منابع تأییدشده ممکن است روی مبلغ تمدید اثر بگذارند.</p>
+            <?php foreach (AdminServiceSettings::MANAGED_RESOURCE_KEYS as $key): ?>
+              <?php [$title, $min, $max] = $resourceFields[$key]; ?>
+              <label><?= $title ?><input class="panel-field" name="<?= $key ?>" type="number" dir="ltr"
+                min="<?= $min ?>" max="<?= $max ?>" step="1" placeholder="<?= $escape($specs[$key] ?? '') ?>"></label>
+            <?php endforeach; ?>
+            <label class="service-check service-wide">
+              <input type="checkbox" name="confirm_resize" value="1" required>
+              <?php if ($service['module'] === 'virtualizor'): ?>
+                تأیید می‌کنم که تغییر ممکن است نیاز به راه‌اندازی مجدد VPS داشته باشد. دیسک فقط قابل افزایش است.
+              <?php else: ?>
+                تأیید می‌کنم که کاهش سهم منابع، به‌ویژه سقف فضای دیسک، ممکن است اجرای سرور بازی را متوقف کند.
+              <?php endif; ?>
+            </label>
+            <div class="service-wide"><button class="panel-button" type="submit">اعمال در پنل مقصد</button></div>
+          </form>
+        </details>
       <?php elseif (!$isManual): ?>
-        <p class="service-meta">برای تغییر منابع سرور مدیریت‌شده، از پنل مقصد استفاده کنید.</p>
+        <p class="service-meta">ویرایش منابع زمانی در دسترس است که سرویس فعال و به یک پنل پشتیبانی‌شده متصل باشد.</p>
       <?php endif; ?>
     </section>
 

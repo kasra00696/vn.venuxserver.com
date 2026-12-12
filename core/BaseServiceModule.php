@@ -61,6 +61,17 @@ abstract class BaseServiceModule
         return ['ready' => false];
     }
 
+    public function canResizeResources(array $service): bool
+    {
+        return false;
+    }
+
+    /** Apply and verify the requested subset of cpu, ram_gb and disk_gb. */
+    public function resizeResources(array $service, array $resources): void
+    {
+        throw new \DomainException('این ماژول تغییر منابع را پشتیبانی نمی‌کند.');
+    }
+
     /**
      * تعلیق خودکار سرور به علت عدم پرداخت یا پایان مهلت سررسید
      *

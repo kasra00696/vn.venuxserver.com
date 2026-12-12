@@ -7,6 +7,7 @@ use DomainException;
 final class AdminServiceSettings
 {
     public const MAX_RENEWAL_TOMAN = 1000000000;
+    public const MANAGED_RESOURCE_KEYS = ['cpu', 'ram_gb', 'disk_gb'];
 
     public const RESOURCE_FIELDS = [
         'cpu' => ['هستهٔ پردازنده', 1, 1024],
@@ -18,7 +19,7 @@ final class AdminServiceSettings
     private const SECTIONS = [
         'profile' => ['server_name'],
         'connection' => ['hostname', 'ip_address', 'module_data'],
-        'resources' => ['specs'],
+        'resources' => ['specs', 'module', 'module_server_id', 'server_identifier'],
         'billing' => ['next_due_date', 'billing_cycle', 'is_recurring', 'renewal_override_irr'],
         'note' => ['staff_note'],
         'automation' => ['skip_auto_suspend', 'skip_auto_terminate'],
@@ -52,8 +53,8 @@ final class AdminServiceSettings
             if (!is_string($input['version'] ?? null) || !hash_equals(self::version($service, $section), $input['version'])) {
                 throw new DomainException('تنظیمات تغییر کرده است. مقادیر تازه را بررسی و دوباره ذخیره کنید.');
             }
-            if (in_array($section, ['connection', 'resources'], true) && $service['module'] !== 'manual') {
-                throw new DomainException('شبکه و منابع این سرویس در کنترل‌پنل مقصد مدیریت می‌شود.');
+            if ($section === 'connection' && $service['module'] !== 'manual') {
+                throw new DomainException('شبکهٔ این سرویس در کنترل‌پنل مقصد مدیریت می‌شود.');
             }
 
             $patch = match ($section) {
@@ -76,6 +77,9 @@ final class AdminServiceSettings
                 ]);
             }
             $this->db->commit();
+            if ($section === 'resources' && $service['module'] !== 'manual') {
+                return 'منابع در پنل مقصد تأیید و در سایت ثبت شد.';
+            }
             return $patch ? 'تنظیمات سرویس ذخیره شد.' : 'مقادیر از قبل ثبت شده‌اند.';
         } catch (\Throwable $error) {
             $this->db->rollBack();
@@ -119,28 +123,44 @@ final class AdminServiceSettings
     private function resources(array $service, array $input): array
     {
         $specs = self::decode($service['specs']);
-        $updated = $specs;
-        foreach (self::RESOURCE_FIELDS as $key => [$label, $min, $max]) {
-            $value = filter_var($input[$key] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
+        $manual = $service['module'] === 'manual';
+        $fields = $manual ? self::RESOURCE_FIELDS : array_intersect_key(self::RESOURCE_FIELDS, array_flip(self::MANAGED_RESOURCE_KEYS));
+        $requested = [];
+        foreach ($fields as $key => [$label, $min, $max]) {
+            $raw = $input[$key] ?? '';
+            if (!$manual && $raw === '') {
+                continue;
+            }
+            $value = filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
             if ($value === false) {
                 throw new DomainException($label . ' باید عددی بین ' . $min . ' و ' . $max . ' باشد.');
             }
-            if (!isset($specs[$key]) || (int)$specs[$key] !== $value) {
-                $updated[$key] = $value;
+            if (!$manual || !isset($specs[$key]) || (int)$specs[$key] !== $value) {
+                $requested[$key] = $value;
             }
         }
-        $disk = $input['disk_type'] ?? '';
-        if (!in_array($disk, ['ssd', 'nvme'], true)) {
-            throw new DomainException('نوع دیسک را انتخاب کنید.');
+        if ($manual) {
+            $disk = $input['disk_type'] ?? '';
+            if (!in_array($disk, ['ssd', 'nvme'], true)) {
+                throw new DomainException('نوع دیسک را انتخاب کنید.');
+            }
+            $requested['disk_type'] = $disk;
+        } elseif (!$requested || ($input['confirm_resize'] ?? '') !== '1') {
+            throw new DomainException('حداقل یک مقدار جدید وارد کنید و تغییر منابع را تأیید کنید.');
         }
-        $updated['disk_type'] = $disk;
-        if ($updated === $specs) {
-            return [];
-        }
-        if ($service['is_recurring']) {
+        $updated = array_replace($specs, $requested);
+        if ($updated !== $specs && $service['is_recurring']) {
             $this->checkRenewal($service, $service['next_due_date']);
         }
-        return ['specs' => json_encode($updated, JSON_THROW_ON_ERROR)];
+        $patch = $updated === $specs ? [] : ['specs' => json_encode($updated, JSON_THROW_ON_ERROR)];
+        if (!$manual) {
+            $driver = (new ModuleRegistry($this->db))->forService($service);
+            if (!$driver || !$driver->canResizeResources($service)) {
+                throw new DomainException('تغییر منابع به سرویس فعال و اتصال معتبر به پنل مقصد نیاز دارد.');
+            }
+            $driver->resizeResources($service, $requested);
+        }
+        return $patch;
     }
 
     private function billing(array $service, array $input): array
