@@ -168,7 +168,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
 
           <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
             <span class="text-xs font-bold text-[var(--text-secondary)]">صورتحساب نهایی سفارش</span>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-[var(--accent-vivid)] border border-blue-400/30 font-mono">
+            <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/20 text-[var(--accent-vivid)] border border-blue-400/30">
               <?= htmlspecialchars($priceData['billing_cycle_info']['label'] ?? 'ماهانه') ?>
             </span>
           </div>

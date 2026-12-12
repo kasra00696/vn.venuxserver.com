@@ -204,7 +204,7 @@ $userId      = (int)($currentUser['id'] ?? 0);
             <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
             <span class="text-xs font-bold text-[var(--text-secondary)]">موجودی کیف پول</span>
           </div>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-[var(--accent-vivid)] border border-blue-400/30 font-mono">
+          <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/20 text-[var(--accent-vivid)] border border-blue-400/30">
             تومان
           </span>
         </div>

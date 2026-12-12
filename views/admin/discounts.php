@@ -161,7 +161,7 @@ $products  = $products ?? [];
 
                 <td class="py-3.5">
                   <?php if (!empty($d['product_id'])): ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
                       <?= htmlspecialchars($d['product_name'] ?? ('سرویس #' . $d['product_id'])) ?>
                     </span>
                   <?php else: ?>
@@ -174,7 +174,7 @@ $products  = $products ?? [];
                 </td>
 
                 <td class="py-3.5">
-                  <?= $d['first_order_only'] ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">سفارش ۱</span>' : '<span class="text-[var(--text-muted)]">خیر</span>' ?>
+                  <?= $d['first_order_only'] ? '<span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">سفارش ۱</span>' : '<span class="text-[var(--text-muted)]">خیر</span>' ?>
                 </td>
 
                 <td class="py-3.5 font-mono text-[var(--text-primary)]">
@@ -187,9 +187,9 @@ $products  = $products ?? [];
 
                 <td class="py-3.5">
                   <?php if ($d['is_active']): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">فعال</span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">فعال</span>
                   <?php else: ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">غیرفعال</span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">غیرفعال</span>
                   <?php endif; ?>
                 </td>
 

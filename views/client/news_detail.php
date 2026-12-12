@@ -28,7 +28,7 @@ $recentNews = $recentNews ?? [];
       <header class="space-y-3 pb-5 border-b border-[var(--border-subtle)]">
         <div class="flex items-center gap-2 flex-wrap">
           <?php if (!empty($article['is_pinned'])): ?>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950 flex items-center gap-1">
+            <span class="px-2.5 py-0.5 vn-badge text-[10px] font-black bg-amber-500 text-slate-950 flex items-center gap-1">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
               <span>اطلاعیه ویژه</span>
             </span>

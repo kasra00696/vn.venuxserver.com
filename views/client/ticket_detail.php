@@ -15,7 +15,7 @@ require_once __DIR__ . '/layout/header.php';
     <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <div class="flex items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-mono">
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)]">
             <?= htmlspecialchars($ticket['ticket_number']) ?>
           </span>
           <span class="text-xs text-[var(--text-muted)] font-mono">دپارتمان: <?= htmlspecialchars($ticket['department']) ?></span>
@@ -32,19 +32,19 @@ require_once __DIR__ . '/layout/header.php';
 
       <div>
         <?php if ($ticket['status'] === 'answered'): ?>
-          <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+          <span class="px-3 py-1 vn-badge text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
             پاسخ کارشناس
           </span>
         <?php elseif ($ticket['status'] === 'open'): ?>
-          <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+          <span class="px-3 py-1 vn-badge text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
             در انتظار پاسخ
           </span>
         <?php elseif ($ticket['status'] === 'customer_reply'): ?>
-          <span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">
+          <span class="px-3 py-1 vn-badge text-xs font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">
             پاسخ مشتری
           </span>
         <?php else: ?>
-          <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-500/10 text-slate-500 border border-slate-500/20">
+          <span class="px-3 py-1 vn-badge text-xs font-bold bg-slate-500/10 text-slate-500 border border-slate-500/20">
             بسته شده
           </span>
         <?php endif; ?>
@@ -74,7 +74,7 @@ require_once __DIR__ . '/layout/header.php';
                   <?= $isAdmin ? 'پشتیبانی فنی ونوکس سرور' : 'شما (کاربر)' ?>
                 </span>
                 <?php if ($isAdmin): ?>
-                  <span class="px-2 py-0.2 rounded-full text-[9px] font-bold bg-blue-600 text-white font-mono">STAFF</span>
+                  <span class="px-2 py-0.2 vn-badge text-[9px] font-bold bg-blue-600 text-white">STAFF</span>
                 <?php endif; ?>
               </div>
               <span class="text-[10px] text-[var(--text-muted)] font-mono block">

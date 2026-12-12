@@ -19,15 +19,15 @@ require_once __DIR__ . '/layout/header.php';
             <?= htmlspecialchars($service['server_name']) ?>
           </h1>
           <?php if ($service['status'] === 'active'): ?>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+            <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
               سرویس فعال
             </span>
           <?php elseif ($service['status'] === 'suspended'): ?>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+            <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
               معلق (عدم پرداخت)
             </span>
           <?php else: ?>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
+            <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
               در حال راه‌اندازی
             </span>
           <?php endif; ?>

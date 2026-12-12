@@ -20,7 +20,7 @@ require __DIR__ . '/config-hero.php';
     <!-- VPS Showcase Card -->
     <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] flex flex-col justify-between hover:border-[var(--border-hover)] transition-all shadow-sm relative overflow-hidden group">
       <div class="space-y-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+        <div class="inline-flex items-center gap-2 px-3 py-1 vn-badge text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
           <span>Virtualizor KVM Automation</span>
         </div>
@@ -68,7 +68,7 @@ require __DIR__ . '/config-hero.php';
     <!-- Minecraft Showcase Card -->
     <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] flex flex-col justify-between hover:border-emerald-500/50 transition-all shadow-sm relative overflow-hidden group">
       <div class="space-y-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+        <div class="inline-flex items-center gap-2 px-3 py-1 vn-badge text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
           <span>Pterodactyl High-Clock Nodes</span>
         </div>

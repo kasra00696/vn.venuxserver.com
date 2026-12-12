@@ -24,7 +24,7 @@
           </div>
           <?php if (isset($plan['quarterly_toman'])): ?>
             <div class="vn-quarterly"><span><?= $fa(number_format($plan['quarterly_toman'], 0, '', '٬')) ?> تومان / ۳ ماه</span>
-              <?php if (!empty($plan['quarterly_discount_percent'])): ?><span class="vn-price-badge">٪<?= $fa($plan['quarterly_discount_percent']) ?> تخفیف</span><?php endif; ?>
+              <?php if (!empty($plan['quarterly_discount_percent'])): ?><span class="vn-badge vn-price-badge">٪<?= $fa($plan['quarterly_discount_percent']) ?> تخفیف</span><?php endif; ?>
             </div>
           <?php endif; ?>
         </div>

@@ -68,7 +68,7 @@ $filter = $_GET['filter'] ?? 'all';
                 </td>
 
                 <td class="py-3.5">
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 font-mono">
+                  <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/10 text-blue-600">
                     <?= htmlspecialchars($log['channel']) ?>
                   </span>
                 </td>
@@ -86,9 +86,9 @@ $filter = $_GET['filter'] ?? 'all';
 
                 <td class="py-3.5">
                   <?php if (($log['status'] ?? 'success') === 'success'): ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">موفق</span>
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">موفق</span>
                   <?php else: ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">ناموفق</span>
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">ناموفق</span>
                   <?php endif; ?>
                 </td>
 

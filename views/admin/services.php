@@ -163,7 +163,7 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
 
                 <td role="cell" data-label="پلن / ماژول" class="py-3.5 text-[var(--text-secondary)]">
                   <span class="font-medium text-[var(--text-primary)] block"><?= htmlspecialchars($s['product_name']) ?></span>
-                  <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-500/10 text-blue-600 font-mono inline-block mt-0.5">
+                  <span class="px-2 py-0.5 vn-badge text-[9px] font-bold bg-blue-500/10 text-blue-600 inline-block mt-0.5">
                     <?= htmlspecialchars($s['module'] === 'manual' ? 'تحویل دستی' : $s['module']) ?>
                   </span>
                 </td>

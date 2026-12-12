@@ -149,7 +149,7 @@
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  border-radius: var(--ui-radius-badge, 6px);
   padding: .18rem .6rem;
   font-size: .6875rem;
   font-weight: 700;

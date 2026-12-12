@@ -38,7 +38,7 @@ $serviceStatuses = [
       <header class="p-4 border-b border-[var(--border-subtle)]">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span class="text-xs text-[var(--text-secondary)]">سرویس <bdi dir="ltr">#<?= $serviceId ?></bdi></span>
-          <span class="rounded-full px-2.5 py-1 text-xs font-bold <?= $statusClass ?>"><?= $statusLabel ?></span>
+          <span class="vn-badge px-2.5 py-1 text-xs font-bold <?= $statusClass ?>"><?= $statusLabel ?></span>
         </div>
         <h3 class="font-bold text-sm leading-relaxed text-[var(--text-primary)]" style="overflow-wrap: anywhere">
           <?= htmlspecialchars($name !== '' ? $name : $product) ?>

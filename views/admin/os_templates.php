@@ -119,9 +119,9 @@ $linuxCount = count(array_filter($osTemplates, fn($o) => ($o['family'] ?? '') ==
 
                 <td class="py-3.5">
                   <?php if ($isWindows): ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">ویندوز</span>
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">ویندوز</span>
                   <?php else: ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/10 text-orange-600 border border-orange-500/20">لینوکس</span>
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-orange-500/10 text-orange-600 border border-orange-500/20">لینوکس</span>
                   <?php endif; ?>
                 </td>
 
@@ -145,9 +145,9 @@ $linuxCount = count(array_filter($osTemplates, fn($o) => ($o['family'] ?? '') ==
 
                 <td class="py-3.5">
                   <?php if ($isActive): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">فعال در خرید</span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">فعال در خرید</span>
                   <?php else: ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">غیرفعال (مخفی)</span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">غیرفعال (مخفی)</span>
                   <?php endif; ?>
                 </td>
 

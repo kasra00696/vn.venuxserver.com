@@ -30,7 +30,7 @@
             <span>تیکت‌های پشتیبانی</span>
           </div>
           <?php if ($openTicketsBadge > 0): ?>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white font-mono"><?= $openTicketsBadge ?></span>
+            <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-rose-500 text-white"><?= $openTicketsBadge ?></span>
           <?php endif; ?>
         </a>
 

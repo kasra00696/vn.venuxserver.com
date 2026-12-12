@@ -99,7 +99,7 @@ $pricingTemplates = $pricingTemplates ?? [];
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
             <div class="flex items-center justify-between">
               <label class="font-bold text-[var(--text-primary)] text-xs">نرخ هر هسته CPU (ریال):</label>
-              <span id="badge-cpu" class="text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۲۰,۰۰۰ تومان</span>
+              <span id="badge-cpu" class="text-[11px] vn-amount font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۲۰,۰۰۰ تومان</span>
             </div>
             <input type="number" name="rate_cpu_core_irr" id="tmpl-rate-cpu" value="200000" class="rate-tmpl-input w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-xs focus:border-[var(--accent-vivid)] focus:outline-none" data-target="badge-cpu" placeholder="مثال: 200000 (۲۰ هزار تومان)">
             <span class="text-[10px] text-[var(--text-muted)] block">مثلاً ۲۰ هزار تومن در سرور مجازی اقتصادی</span>
@@ -109,7 +109,7 @@ $pricingTemplates = $pricingTemplates ?? [];
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
             <div class="flex items-center justify-between">
               <label class="font-bold text-[var(--text-primary)] text-xs">نرخ هر گیگابایت RAM (ریال):</label>
-              <span id="badge-ram" class="text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۱۵,۰۰۰ تومان</span>
+              <span id="badge-ram" class="text-[11px] vn-amount font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۱۵,۰۰۰ تومان</span>
             </div>
             <input type="number" name="rate_ram_gb_irr" id="tmpl-rate-ram" value="150000" class="rate-tmpl-input w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-xs focus:border-[var(--accent-vivid)] focus:outline-none" data-target="badge-ram" placeholder="مثال: 150000">
             <span class="text-[10px] text-[var(--text-muted)] block">قیمت ۱ گیگابایت رم DDR4/DDR5</span>
@@ -119,7 +119,7 @@ $pricingTemplates = $pricingTemplates ?? [];
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
             <div class="flex items-center justify-between">
               <label class="font-bold text-[var(--text-primary)] text-xs">نرخ هر گیگ دیسک NVMe (ریال):</label>
-              <span id="badge-nvme" class="text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۲,۰۰۰ تومان</span>
+              <span id="badge-nvme" class="text-[11px] vn-amount font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۲,۰۰۰ تومان</span>
             </div>
             <input type="number" name="rate_disk_nvme_irr" id="tmpl-rate-nvme" value="20000" class="rate-tmpl-input w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-xs focus:border-[var(--accent-vivid)] focus:outline-none" data-target="badge-nvme" placeholder="مثال: 20000">
             <span class="text-[10px] text-[var(--text-muted)] block">هارد فوق‌سریع NVMe Gen4</span>
@@ -129,7 +129,7 @@ $pricingTemplates = $pricingTemplates ?? [];
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
             <div class="flex items-center justify-between">
               <label class="font-bold text-[var(--text-primary)] text-xs">نرخ هر گیگ دیسک SSD (ریال):</label>
-              <span id="badge-ssd" class="text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۱,۰۰۰ تومان</span>
+              <span id="badge-ssd" class="text-[11px] vn-amount font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۱,۰۰۰ تومان</span>
             </div>
             <input type="number" name="rate_disk_ssd_irr" id="tmpl-rate-ssd" value="10000" class="rate-tmpl-input w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-xs focus:border-[var(--accent-vivid)] focus:outline-none" data-target="badge-ssd" placeholder="مثال: 10000">
             <span class="text-[10px] text-[var(--text-muted)] block">حافظه استاندارد SSD SATA</span>
@@ -139,7 +139,7 @@ $pricingTemplates = $pricingTemplates ?? [];
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
             <div class="flex items-center justify-between">
               <label class="font-bold text-[var(--text-primary)] text-xs">نرخ هر آی‌پی اضافی (ریال):</label>
-              <span id="badge-ip" class="text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۴۰,۰۰۰ تومان</span>
+              <span id="badge-ip" class="text-[11px] vn-amount font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">۴۰,۰۰۰ تومان</span>
             </div>
             <input type="number" name="rate_extra_ip_irr" id="tmpl-rate-ip" value="400000" class="rate-tmpl-input w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-xs focus:border-[var(--accent-vivid)] focus:outline-none" data-target="badge-ip" placeholder="مثال: 400000">
             <span class="text-[10px] text-[var(--text-muted)] block">آدرس IPv4 اختصاصی</span>
@@ -149,7 +149,7 @@ $pricingTemplates = $pricingTemplates ?? [];
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
             <div class="flex items-center justify-between">
               <label class="font-bold text-[var(--text-primary)] text-xs">هزینه پایه ماهانه / Base (ریال):</label>
-              <span id="badge-base" class="text-[11px] font-mono font-bold text-slate-400 bg-slate-500/10 px-2 py-0.5 rounded-lg border border-slate-500/20">۰ تومان</span>
+              <span id="badge-base" class="text-[11px] vn-amount font-bold text-slate-400 bg-slate-500/10 px-2 py-0.5 rounded-lg border border-slate-500/20">۰ تومان</span>
             </div>
             <input type="number" name="base_fee_irr" id="tmpl-base-fee" value="0" class="rate-tmpl-input w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-xs focus:border-[var(--accent-vivid)] focus:outline-none" data-target="badge-base" placeholder="۰">
             <span class="text-[10px] text-[var(--text-muted)] block">هزینه ثابت راه‌اندازی یا پایه</span>
@@ -233,12 +233,12 @@ $pricingTemplates = $pricingTemplates ?? [];
                 <!-- سوئیچ / وضعیت رایگان بودن -->
                 <td class="py-3.5">
                   <?php if ($isFree): ?>
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-max">
+                    <span class="px-2.5 py-1 vn-badge text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-max">
                       <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
                       <span>کاملاً رایگان (Free)</span>
                     </span>
                   <?php else: ?>
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 w-max block">
+                    <span class="px-2.5 py-1 vn-badge text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 w-max block">
                       نرخ منابع
                     </span>
                   <?php endif; ?>
@@ -299,7 +299,7 @@ $pricingTemplates = $pricingTemplates ?? [];
 
                 <!-- وضعیت فعال بودن -->
                 <td class="py-3.5">
-                  <?= $t['is_active'] ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">فعال</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">غیرفعال</span>' ?>
+                  <?= $t['is_active'] ? '<span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">فعال</span>' : '<span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">غیرفعال</span>' ?>
                 </td>
 
                 <!-- دکمه‌های عملیات -->

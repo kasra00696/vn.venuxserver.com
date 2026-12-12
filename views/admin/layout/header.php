@@ -104,7 +104,7 @@ try {
     .badge {
       display: inline-block;
       padding: 0.125rem 0.625rem;
-      border-radius: 9999px;
+      border-radius: var(--ui-radius-badge);
       font-size: 0.6875rem;
       font-weight: 700;
     }
@@ -124,8 +124,9 @@ try {
       border: 1px solid rgba(239, 68, 68, 0.2);
     }
   </style>
-  <link rel="stylesheet" href="/assets/panel-forms.css">
-  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=2">
+  <link rel="stylesheet" href="/assets/panel-forms.css?v=2">
+  <link rel="stylesheet" href="/assets/ui-type.css?v=1">
+  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=4">
 </head>
 <body class="vn-panel min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex w-full relative overflow-x-hidden">
 
@@ -159,14 +160,14 @@ try {
     </div>
 
     <!-- Admin User Badge -->
-    <div class="p-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between mt-4">
+    <div class="staff-account flex items-center justify-between mt-4">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center text-xs">
+        <div class="w-8 h-8 shrink-0 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center text-xs">
           VX
         </div>
         <div>
-          <span class="text-xs font-bold block leading-none text-[var(--text-primary)]" dir="auto"><?= htmlspecialchars($staffUsername) ?></span>
-          <span class="text-[10px] text-[var(--text-muted)]">حساب مدیر</span>
+          <span class="staff-account-name text-xs font-bold block text-[var(--text-primary)]" dir="auto"><?= htmlspecialchars($staffUsername) ?></span>
+          <span class="staff-account-role vn-badge"><?= $isFullAdmin ? 'مدیر کل' : 'مدیر پشتیبانی' ?></span>
         </div>
       </div>
       <form method="post" action="/admin/logout"><?= \VnServer\Core\Csrf::field() ?><button type="submit" title="خروج از پنل مدیریت" class="w-7 h-7 rounded-lg border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 transition-colors">
@@ -206,14 +207,14 @@ try {
     </div>
 
     <!-- Admin Profile Pill -->
-    <div class="p-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between">
+    <div class="staff-account flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center text-xs">
+        <div class="w-8 h-8 shrink-0 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center text-xs">
           VX
         </div>
         <div>
-          <span class="text-xs font-bold block leading-none text-[var(--text-primary)]" dir="auto"><?= htmlspecialchars($staffUsername) ?></span>
-          <span class="text-[9px] text-[var(--text-muted)]">حساب مدیر</span>
+          <span class="staff-account-name text-xs font-bold block text-[var(--text-primary)]" dir="auto"><?= htmlspecialchars($staffUsername) ?></span>
+          <span class="staff-account-role vn-badge"><?= $isFullAdmin ? 'مدیر کل' : 'مدیر پشتیبانی' ?></span>
         </div>
       </div>
       <form method="post" action="/admin/logout"><?= \VnServer\Core\Csrf::field() ?><button type="submit" title="خروج از پنل مدیریت" class="w-7 h-7 rounded-lg border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 transition-colors">

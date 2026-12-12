@@ -1,9 +1,8 @@
 /* Type and corner treatment shared by the client and staff panels. */
 .vn-panel {
-    --panel-radius-small: 9px;
-    --panel-radius-control: 11px;
-    --panel-radius-tile: 16px;
-    --panel-radius-panel: 22px;
+    --panel-radius-small: 8px;
+    --panel-radius-tile: 12px;
+    --panel-radius-panel: 16px;
     font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif;
 }
 
@@ -24,7 +23,7 @@
 }
 
 .vn-panel .rounded-lg { border-radius: var(--panel-radius-small); }
-.vn-panel .rounded-xl { border-radius: var(--panel-radius-control); }
+.vn-panel .rounded-xl { border-radius: var(--ui-radius-control); }
 .vn-panel .rounded-2xl { border-radius: var(--panel-radius-tile); }
 .vn-panel .rounded-3xl, .vn-panel .card { border-radius: var(--panel-radius-panel); }
 .vn-panel .rounded-t-3xl {
@@ -32,7 +31,55 @@
     border-start-end-radius: var(--panel-radius-panel);
 }
 .vn-panel :is(button, input, select, textarea, .btn, .form-control):is(.rounded-xl, .rounded-2xl, .rounded-3xl, .btn, .form-control):not(.rounded-full) {
-    border-radius: var(--panel-radius-control);
+    border-radius: var(--ui-radius-control);
+}
+
+.staff-account {
+    gap: .75rem;
+    padding: .75rem;
+    border: 1px solid var(--border-subtle);
+    border-inline-start: 2px solid var(--accent-vivid);
+    border-radius: var(--ui-radius-control);
+    background: var(--bg-surface);
+}
+
+.staff-account > div { min-width: 0; }
+.staff-account > form { flex: none; }
+
+.staff-account-name {
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.staff-account-role {
+    display: inline-block;
+    margin-block-start: .25rem;
+    padding: .125rem .375rem;
+    background: var(--accent-vivid-soft);
+    color: var(--accent-vivid);
+    font-size: .6875rem;
+    font-weight: 700;
+}
+
+.client-balance {
+    align-items: baseline;
+    gap: .5rem;
+    padding: .375rem .75rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--ui-radius-control);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: .8125rem;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.client-balance-label,
+.client-balance-unit {
+    color: var(--text-secondary);
+    font-size: .6875rem;
+    font-weight: 600;
 }
 @media (max-width: 640px) {
     .panel-card-table {
@@ -60,7 +107,7 @@
         flex-direction: column;
         gap: .5rem;
         border: 1px solid var(--border-subtle);
-        border-radius: 1rem;
+        border-radius: var(--panel-radius-tile);
         background: var(--bg-surface);
         padding: .75rem;
     }

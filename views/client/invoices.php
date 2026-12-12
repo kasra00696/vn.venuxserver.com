@@ -11,11 +11,10 @@ require_once __DIR__ . '/layout/header.php';
       <p class="text-xs text-[var(--text-secondary)] mt-1">تاریخچه تراکنش‌های مالی، فاکتورهای دوره‌ای تمدید سرورها و پرداخت‌های درگاه بانکی</p>
     </div>
 
-    <!-- Titanium Obsidian Balance Mini-Card -->
-    <div class="p-3.5 px-5 rounded-2xl bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center gap-3 self-end sm:self-auto">
+    <div class="p-3.5 px-5 rounded-xl bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center gap-3 self-end sm:self-auto">
       <div>
         <span class="text-[10px] text-[var(--text-secondary)] block">موجودی کیف پول:</span>
-        <span class="text-sm font-black font-mono text-white"><?= number_format($balanceToman) ?> تومان</span>
+        <span class="text-sm font-bold font-mono"><?= number_format($balanceToman) ?> تومان</span>
       </div>
       <a href="/client/wallet/topup" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition-colors">
         شارژ حساب
@@ -86,11 +85,11 @@ require_once __DIR__ . '/layout/header.php';
 
                 <td class="py-3.5">
                   <?php if ($inv['status'] === 'paid'): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                       پرداخت شده
                     </span>
                   <?php elseif ($inv['status'] === 'unpaid'): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                       پرداخت نشده
                     </span>
                     <?php if ($inv['type'] === 'renewal' && in_array($inv['service_status'], ['active', 'suspended'], true) && $inv['due_date'] === $inv['next_due_date'] && (int)$inv['amount_irr'] >= 10000 && (int)$inv['amount_irr'] % 10 === 0): ?>
@@ -100,7 +99,7 @@ require_once __DIR__ . '/layout/header.php';
                       </form>
                     <?php endif; ?>
                   <?php else: ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
                       <?= match ($inv['status']) {
                           'cancelled' => 'لغو شده',
                           'refunded' => 'بازپرداخت شده',

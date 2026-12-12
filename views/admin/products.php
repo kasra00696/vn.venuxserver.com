@@ -106,7 +106,7 @@ $pricingTemplates = $pricingTemplates ?? [];
                   </div>
                 </div>
 
-                <?= $grp['is_active'] ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">فعال</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">غیرفعال</span>' ?>
+                <?= $grp['is_active'] ? '<span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">فعال</span>' : '<span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">غیرفعال</span>' ?>
               </div>
 
               <?php if (!empty($grp['headline'])): ?>
@@ -220,17 +220,17 @@ $pricingTemplates = $pricingTemplates ?? [];
 
                 <td role="cell" data-label="مدل قیمت" class="py-3.5">
                   <?php if (!empty($p['is_free'])): ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                       کاملاً رایگان
                     </span>
                   <?php elseif (($p['pricing_type'] ?? '') === 'template' && !empty($p['template_name'])): ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20" title="<?= htmlspecialchars($p['template_name']) ?>">
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20" title="<?= htmlspecialchars($p['template_name']) ?>">
                       تمپلیت: <?= htmlspecialchars($p['template_name']) ?>
                     </span>
                   <?php elseif (!empty($p['is_onetime'])): ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">یک‌بار پرداخت</span>
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">یک‌بار پرداخت</span>
                   <?php else: ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 text-slate-300 border border-slate-500/20">قیمت دوره‌ای دستی</span>
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-slate-500/10 text-slate-300 border border-slate-500/20">قیمت دوره‌ای دستی</span>
                   <?php endif; ?>
                 </td>
 
@@ -256,7 +256,7 @@ $pricingTemplates = $pricingTemplates ?? [];
                 </td>
 
                 <td role="cell" data-label="وضعیت" class="py-3.5">
-                  <?= $p['is_active'] ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">فعال</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">غیرفعال</span>' ?>
+                  <?= $p['is_active'] ? '<span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">فعال</span>' : '<span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">غیرفعال</span>' ?>
                 </td>
 
                 <td role="cell" data-label="" class="py-3.5 pl-2 text-left">

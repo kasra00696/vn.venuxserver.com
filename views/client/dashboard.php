@@ -248,19 +248,19 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
 
                 <td class="py-3.5">
                   <?php if ($tk['status'] === 'answered'): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                       پاسخ داده شده
                     </span>
                   <?php elseif ($tk['status'] === 'open'): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
                       در انتظار پاسخ
                     </span>
                   <?php elseif ($tk['status'] === 'customer_reply'): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
                       پاسخ مشتری
                     </span>
                   <?php else: ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 text-[var(--text-muted)] border border-slate-500/20">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-slate-500/10 text-[var(--text-muted)] border border-slate-500/20">
                       بسته شده
                     </span>
                   <?php endif; ?>
@@ -338,13 +338,13 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
           <a href="/client/news/<?= (int)$n['id'] ?>" class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-vivid)] transition-all space-y-2.5 block group shadow-sm">
             <div class="flex items-center justify-between">
               <?php if (!empty($n['is_pinned'])): ?>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 font-mono">سنجاق شده</span>
+                <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600">سنجاق شده</span>
               <?php elseif ($n['category'] === 'update'): ?>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 font-mono">ارتقای زیرساخت</span>
+                <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-sky-500/10 text-sky-600">ارتقای زیرساخت</span>
               <?php elseif ($n['category'] === 'offer'): ?>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 font-mono">تخفیف ویژه</span>
+                <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600">تخفیف ویژه</span>
               <?php else: ?>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 text-[var(--text-secondary)] font-mono">اطلاعیه رسمی</span>
+                <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-slate-500/10 text-[var(--text-secondary)]">اطلاعیه رسمی</span>
               <?php endif; ?>
               <span class="text-[10px] font-mono text-[var(--text-muted)]"><?= htmlspecialchars(substr($n['created_at'], 0, 10)) ?></span>
             </div>

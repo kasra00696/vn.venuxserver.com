@@ -80,7 +80,7 @@ foreach ($departments as $d) {
              class="px-3 py-1.5 rounded-xl border transition-colors flex items-center gap-1.5 <?= $isDeptActive ? 'bg-[var(--accent-vivid)] text-white border-[var(--accent-vivid)] font-bold shadow-sm' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-vivid)]' ?>">
             <span><?= htmlspecialchars($dept['name']) ?></span>
             <?php if (!empty($dept['active_count'])): ?>
-              <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono <?= $isDeptActive ? 'bg-white/20 text-white' : 'bg-amber-500/10 text-amber-600 font-bold' ?>">
+              <span class="px-1.5 py-0.2 vn-badge text-[10px] <?= $isDeptActive ? 'bg-white/20 text-white' : 'bg-amber-500/10 text-amber-600 font-bold' ?>">
                 <?= (int)$dept['active_count'] ?>
               </span>
             <?php endif; ?>
@@ -176,11 +176,11 @@ foreach ($departments as $d) {
 
                 <td class="py-3.5">
                   <?php if ($tk['status'] === 'open'): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">جدید</span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">جدید</span>
                   <?php elseif ($tk['status'] === 'customer_reply'): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">پاسخ مشتری</span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">پاسخ مشتری</span>
                   <?php else: ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= htmlspecialchars($tk['status']) ?></span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= htmlspecialchars($tk['status']) ?></span>
                   <?php endif; ?>
                 </td>
 

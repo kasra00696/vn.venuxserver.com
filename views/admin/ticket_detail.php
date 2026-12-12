@@ -16,7 +16,7 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
     <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <div class="flex items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-mono">
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)]">
             <?= htmlspecialchars($ticket['ticket_number']) ?>
           </span>
           <span class="text-xs text-[var(--text-muted)] font-mono">کاربر: #<?= (int)$ticket['user_id'] ?></span>
@@ -28,7 +28,7 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
       </div>
 
       <div>
-        <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+        <span class="px-3 py-1 vn-badge text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
           <?= htmlspecialchars($ticket['status']) ?>
         </span>
       </div>
@@ -56,7 +56,7 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
                   <?= $isAdmin ? 'پاسخ کارشناس پشتیبانی (شما)' : 'پیام مشتری' ?>
                 </span>
                 <?php if ($isAdmin): ?>
-                  <span class="px-2 py-0.2 rounded-full text-[9px] font-bold bg-blue-600 text-white font-mono">STAFF</span>
+                  <span class="px-2 py-0.2 vn-badge text-[9px] font-bold bg-blue-600 text-white">STAFF</span>
                 <?php endif; ?>
               </div>
               <span class="text-[10px] text-[var(--text-muted)] font-mono block">

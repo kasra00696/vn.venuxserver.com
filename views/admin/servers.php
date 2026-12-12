@@ -187,7 +187,7 @@ unset($_SESSION['flash_error']);
                   <div class="flex items-center gap-2">
                     <span class="font-bold text-[var(--text-primary)]"><?= htmlspecialchars($srv['name']) ?></span>
                     <?php if ($isLocked): ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20" title="سرور دارای سرویس یا محصول متصل است">
+                      <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20" title="سرور دارای سرویس یا محصول متصل است">
                         🔒 متصل به زیرساخت
                       </span>
                     <?php endif; ?>
@@ -196,7 +196,7 @@ unset($_SESSION['flash_error']);
                 </td>
 
                 <td class="py-3.5">
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/10 text-cyan-600 border border-cyan-500/20 font-mono">
+                  <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-cyan-500/10 text-cyan-600 border border-cyan-500/20">
                     <?= htmlspecialchars($srv['module']) ?>
                   </span>
                 </td>
@@ -216,11 +216,11 @@ unset($_SESSION['flash_error']);
 
                 <td class="py-3.5" id="ping-status-<?= (int)$srv['id'] ?>">
                   <?php if ($srv['last_ping_ms'] !== null): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-mono">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                       آنلاین (<?= (int)$srv['last_ping_ms'] ?>ms)
                     </span>
                   <?php else: ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
                       هنوز تست نشده
                     </span>
                   <?php endif; ?>
@@ -419,15 +419,15 @@ function testServerConnection(serverId) {
     btn.innerText = 'تست اتصال';
 
     if (data.success) {
-      statusBox.innerHTML = '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-mono">آنلاین (' + data.latency_ms + 'ms)</span>';
+      statusBox.innerHTML = '<span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">آنلاین (' + data.latency_ms + 'ms)</span>';
     } else {
-      statusBox.innerHTML = '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">خطا در اتصال</span>';
+      statusBox.innerHTML = '<span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">خطا در اتصال</span>';
     }
   })
   .catch(err => {
     btn.disabled = false;
     btn.innerText = 'تست اتصال';
-    statusBox.innerHTML = '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">خطا</span>';
+    statusBox.innerHTML = '<span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">خطا</span>';
   });
 }
 </script>

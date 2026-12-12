@@ -24,7 +24,7 @@ require __DIR__ . '/partials/live-catalog.php';
   <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-6">
     <div class="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)]">
       <h2 class="text-base sm:text-lg font-black text-[var(--text-primary)]">موقعیت‌های جغرافیایی دیتاسنترها</h2>
-      <span class="text-xs font-mono font-bold text-emerald-600 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">شبکه فعال</span>
+      <span class="text-xs font-bold text-emerald-600 bg-emerald-500/10 px-2.5 py-0.5 vn-badge">شبکه فعال</span>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

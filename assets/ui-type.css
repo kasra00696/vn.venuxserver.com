@@ -1,0 +1,14 @@
+:root {
+    --ui-radius-badge: 6px;
+    --ui-radius-control: 10px;
+}
+
+.vn-badge {
+    border-radius: var(--ui-radius-badge);
+    line-height: 1.5;
+}
+
+.vn-amount {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+}

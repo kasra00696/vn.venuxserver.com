@@ -20,7 +20,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
       <p class="text-xs text-[var(--text-secondary)] mt-0.5">تراز مالی، ترافیک سرورها و نظارت زنده بر اکوسیستم ونوکس سرور</p>
     </div>
     <div class="flex items-center gap-2 text-xs self-start sm:self-auto">
-      <span class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 font-bold flex items-center gap-1.5 border border-emerald-500/20">
+      <span class="px-3 py-1 vn-badge bg-emerald-500/10 text-emerald-600 font-bold flex items-center gap-1.5 border border-emerald-500/20">
         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
         پایش بلادرنگ (Realtime)
       </span>
@@ -97,7 +97,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
             <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
             <h3 class="text-xs font-extrabold text-white">تراز مالی و لجر تراکنش‌ها (WHMCS Invoicing)</h3>
           </div>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30 font-mono">
+          <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30">
             تومان ایران
           </span>
         </div>
@@ -210,11 +210,11 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
                   </td>
                   <td class="py-3 pl-2 text-left">
                     <?php if ($ro['status'] === 'paid'): ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">پرداخت شده</span>
+                      <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">پرداخت شده</span>
                     <?php elseif ($ro['status'] === 'pending_payment'): ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">در انتظار</span>
+                      <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">در انتظار</span>
                     <?php else: ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20"><?= htmlspecialchars($ro['status']) ?></span>
+                      <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20"><?= htmlspecialchars($ro['status']) ?></span>
                     <?php endif; ?>
                   </td>
                 </tr>
@@ -261,11 +261,11 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
                   </td>
                   <td class="py-3">
                     <?php if ($tk['status'] === 'open'): ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">جدید</span>
+                      <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">جدید</span>
                     <?php elseif ($tk['status'] === 'customer_reply'): ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">پاسخ مشتری</span>
+                      <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">پاسخ مشتری</span>
                     <?php else: ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= htmlspecialchars($tk['status']) ?></span>
+                      <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= htmlspecialchars($tk['status']) ?></span>
                     <?php endif; ?>
                   </td>
                   <td class="py-3 pl-2 text-left">

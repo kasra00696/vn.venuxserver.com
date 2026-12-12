@@ -73,16 +73,16 @@ $customTemplate = $customTemplate ?? null;
             
             <div class="space-y-2">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-3 py-1 rounded-full text-[10px] font-black bg-amber-500 text-slate-950 shadow-sm flex items-center gap-1">
+                <span class="px-3 py-1 vn-badge text-[10px] font-black bg-amber-500 text-slate-950 shadow-sm flex items-center gap-1">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                   <span>امکان ویژه: ساخت سرور اختصاصی</span>
                 </span>
                 <?php if ($customTemplate && !empty($customTemplate['is_free'])): ?>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                  <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                     پلن کاملاً رایگان (Free Plan)
                   </span>
                 <?php elseif ($customTemplate): ?>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-medium text-[var(--text-muted)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                  <span class="px-2.5 py-0.5 vn-badge text-[10px] font-medium text-[var(--text-muted)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                     الگوی نرخ: <?= htmlspecialchars($customTemplate['name']) ?>
                   </span>
                 <?php endif; ?>
@@ -174,7 +174,7 @@ $customTemplate = $customTemplate ?? null;
                   </div>
 
                   <?php if ($isFree): ?>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                       رایگان
                     </span>
                   <?php endif; ?>

@@ -187,7 +187,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
     .badge {
       display: inline-block;
       padding: 0.125rem 0.625rem;
-      border-radius: 9999px;
+      border-radius: var(--ui-radius-badge);
       font-size: 0.6875rem;
       font-weight: 700;
     }
@@ -216,7 +216,8 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
     @media (prefers-reduced-motion: reduce) { [data-scroll-nav], #sideDrawer, #drawerBackdrop { transition:none; } }
   </style>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
-  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=2">
+  <link rel="stylesheet" href="/assets/ui-type.css?v=1">
+  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=4">
 </head>
 <body id="client-top" class="vn-panel min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex w-full relative">
 
@@ -265,7 +266,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
               </div>
               <div class="flex items-center gap-1.5">
                 <?php if ($userServicesCount > 0): ?>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= $userServicesCount ?></span>
+                  <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= $userServicesCount ?></span>
                 <?php endif; ?>
                 <svg id="mobile-services-chevron" class="w-3.5 h-3.5 transition-transform duration-200 <?= $isServicesSectionActive ? 'rotate-180' : '' ?>" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"></path></svg>
               </div>
@@ -339,7 +340,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
               <span>تیکت‌های من</span>
             </div>
             <?php if ($userOpenTicketsCount > 0): ?>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-white"><?= $userOpenTicketsCount ?></span>
+              <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-amber-500 text-white"><?= $userOpenTicketsCount ?></span>
             <?php endif; ?>
           </a>
 
@@ -428,7 +429,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
               </div>
               <div class="flex items-center gap-1.5">
                 <?php if ($userServicesCount > 0): ?>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= $userServicesCount ?></span>
+                  <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= $userServicesCount ?></span>
                 <?php endif; ?>
                 <svg id="desktop-services-chevron" class="w-3.5 h-3.5 transition-transform duration-200 <?= $isServicesSectionActive ? 'rotate-180' : '' ?>" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"></path></svg>
               </div>
@@ -502,7 +503,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
               <span>تیکت‌های من</span>
             </div>
             <?php if ($userOpenTicketsCount > 0): ?>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-white"><?= $userOpenTicketsCount ?></span>
+              <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-amber-500 text-white"><?= $userOpenTicketsCount ?></span>
             <?php endif; ?>
           </a>
 
@@ -563,7 +564,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
         </div>
       </div>
 
-      <!-- Left: Store CTAs + Obsidian Mini-Chip + Theme Toggle -->
+      <!-- Left: Store CTA, wallet balance and theme toggle -->
       <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
         
         <!-- Buy New Server CTA -->
@@ -573,10 +574,9 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
           <span class="sm:hidden">خرید سرور</span>
         </a>
 
-        <!-- Obsidian Titanium Mini Wallet Balance -->
-        <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#0C1527] text-white border border-slate-700/60 shadow-sm text-xs">
-          <span class="text-[10px] text-slate-400">اعتبار:</span>
-          <span class="font-bold font-mono text-white"><?= number_format($balanceToman) ?> تومان</span>
+        <div class="client-balance hidden md:flex">
+          <span class="client-balance-label">اعتبار</span>
+          <span><bdi class="vn-amount"><?= number_format($balanceToman) ?></bdi> <span class="client-balance-unit">تومان</span></span>
         </div>
 
         <!-- THEME TOGGLE: فقط یک آیکون واحد SVG بدون متن -->

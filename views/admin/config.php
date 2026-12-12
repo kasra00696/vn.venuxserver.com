@@ -37,7 +37,7 @@ $settings          = $settings ?? [];
       </div>
 
       <div class="flex items-center gap-2">
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-[var(--accent-vivid)]/10 text-[var(--accent-vivid)] border border-[var(--accent-vivid)]/20">
+        <span class="px-3 py-1 vn-badge text-[11px] font-bold bg-[var(--accent-vivid)]/10 text-[var(--accent-vivid)] border border-[var(--accent-vivid)]/20">
           RevenueX v2.6 Ready
         </span>
       </div>
@@ -54,7 +54,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-sky-500/10 text-sky-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 border border-sky-500/20">هسته و برندینگ</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-sky-500/10 text-sky-600 border border-sky-500/20">هسته و برندینگ</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">تنظیمات عمومی سامانه</h3>
@@ -76,7 +76,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 border border-indigo-500/20 font-mono"><?= $productsCount ?> محصول</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-indigo-500/10 text-indigo-600 border border-indigo-500/20"><?= $productsCount ?> محصول</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">محصولات و پکیج‌ها</h3>
@@ -98,7 +98,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-mono"><?= $serversCount ?> سرور</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20"><?= $serversCount ?> سرور</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">سرورها و نودهای ماژول</h3>
@@ -120,7 +120,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">الگوهای نرخ منابع</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">الگوهای نرخ منابع</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">تمپلیت‌های نرخ منابع و نرخ روز</h3>
@@ -142,7 +142,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20 font-mono"><?= $discountsCount ?> کد فعال</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20"><?= $discountsCount ?> کد فعال</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">کوپن‌های تخفیف</h3>
@@ -164,7 +164,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">Billing Runner</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">Billing Runner</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">قوانین اتوماسیون (Cron)</h3>
@@ -186,7 +186,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-teal-500/10 text-teal-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/10 text-teal-600 border border-teal-500/20 font-mono"><?= $departmentsCount ?> دپارتمان</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-teal-500/10 text-teal-600 border border-teal-500/20"><?= $departmentsCount ?> دپارتمان</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">دپارتمان‌های تیکتینگ</h3>
@@ -208,7 +208,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-cyan-500/10 text-cyan-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/10 text-cyan-600 border border-cyan-500/20 font-mono"><?= $osTemplatesCount ?> سیستم‌عامل</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-cyan-500/10 text-cyan-600 border border-cyan-500/20"><?= $osTemplatesCount ?> سیستم‌عامل</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">سیستم‌عامل‌ها و تمپلیت‌ها</h3>
@@ -230,7 +230,7 @@ $settings          = $settings ?? [];
           <div class="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 group-hover:scale-110 flex items-center justify-center transition-transform">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20 font-mono"><?= $newsCount ?> خبر</span>
+          <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20"><?= $newsCount ?> خبر</span>
         </div>
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">اخبار و اطلاعیه‌های سامانه</h3>

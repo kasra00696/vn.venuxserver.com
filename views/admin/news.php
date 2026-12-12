@@ -108,7 +108,7 @@ $totalViews = array_sum(array_column($newsList, 'views_count'));
                 <td class="py-3.5 pr-2 font-bold text-[var(--text-primary)] max-w-sm">
                   <div class="flex items-center gap-2">
                     <?php if ($isPinned): ?>
-                      <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20 shrink-0">
+                      <span class="px-2 py-0.5 vn-badge text-[9px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20 shrink-0">
                         مهم / سنجاق
                       </span>
                     <?php endif; ?>
@@ -140,9 +140,9 @@ $totalViews = array_sum(array_column($newsList, 'views_count'));
 
                 <td class="py-3.5">
                   <?php if ($isPublished): ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">منتشر شده</span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">منتشر شده</span>
                   <?php else: ?>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 text-[var(--text-muted)] border border-slate-500/20">پیش‌نویس</span>
+                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-slate-500/10 text-[var(--text-muted)] border border-slate-500/20">پیش‌نویس</span>
                   <?php endif; ?>
                 </td>
 
