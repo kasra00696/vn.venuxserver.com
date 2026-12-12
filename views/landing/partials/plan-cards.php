@@ -2,16 +2,17 @@
   <?php
   $upgrades = [
       'vps-iran' => ['/vps-iran-ryzen#choices', 'مقایسه با سرور مجازی رایزن', 'برای کارهایی که سرعت هر هسته اهمیت دارد.'],
-      'minecraft' => ['/minecraft-ryzen#choices', 'مقایسه با ماینکرفت رایزن', 'برای دنیای سنگین، مودپک یا بازیکنان بیشتر.'],
+      'minecraft' => ['/minecraft-ryzen#choices', 'مقایسه با ماینکرافت رایزن', 'برای دنیای سنگین، مودپک یا بازیکنان بیشتر.'],
   ];
   foreach ($planCards as $plan):
       $upgrade = $upgrades[$plan['service_path'] ?? $slug] ?? null;
+      $orderLabel = ($plan['monthly_toman'] ?? null) === 0 ? 'ثبت سفارش رایگان' : 'قیمت و سفارش';
   ?>
     <article class="vn-plan">
       <?php if (isset($plan['service_path'])): ?>
         <a class="vn-plan-service" href="/<?= $escape($plan['service_path']) ?>"><?= $escape($plan['service_name']) ?><?= $icon('external') ?></a>
       <?php endif; ?>
-      <h3><bdi><?= $escape($fa(str_replace('ماینکرافت', 'ماینکرفت', $plan['name']))) ?></bdi></h3>
+      <h3><bdi><?= $escape($fa($plan['name'])) ?></bdi></h3>
       <?php if (isset($plan['monthly_toman'])): ?>
         <div class="vn-plan-prices">
           <div class="vn-monthly">
@@ -50,7 +51,7 @@
           </div>
         </details>
       <?php endif; ?>
-      <a class="vn-btn vn-btn-primary" href="<?= $escape($plan['url']) ?>" aria-label="<?= $escape('قیمت و سفارش ' . $plan['name']) ?>">قیمت و سفارش <?= $icon('arrow') ?></a>
+      <a class="vn-btn vn-btn-primary" href="<?= $escape($plan['url']) ?>" aria-label="<?= $escape($orderLabel . ' ' . $fa($plan['name'])) ?>"><?= $orderLabel ?> <?= $icon('arrow') ?></a>
     </article>
   <?php endforeach; ?>
 </div>

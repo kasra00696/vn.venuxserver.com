@@ -23,6 +23,12 @@ final class PublicSite
         return array_map(static fn(string $path): string => VNSERVER_BASE_URL . $path, self::paths());
     }
 
+    public static function robots(): void
+    {
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo "User-agent: *\nAllow: /\n\nSitemap: " . VNSERVER_BASE_URL . "/sitemap.xml\n";
+    }
+
     public static function sitemap(): void
     {
         header('Content-Type: application/xml; charset=UTF-8');

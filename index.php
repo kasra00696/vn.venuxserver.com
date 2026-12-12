@@ -71,6 +71,7 @@ try {
         $router->get($path, [LandingController::class, 'service']);
     }
     $router->get('/sitemap.xml', [\VnServer\Core\PublicSite::class, 'sitemap']);
+    $router->get('/robots.txt', [\VnServer\Core\PublicSite::class, 'robots']);
     $router->get('/configure', [LandingController::class, 'index']);
     $router->get('/configure/vps', [LandingController::class, 'vps']);
     $router->get('/configure/minecraft', [LandingController::class, 'minecraft']);
