@@ -27,6 +27,7 @@ final class SchemaMigrations
                 2 => $this->addServicePreferences(...),
                 3 => fn() => $this->ensureColumns('vn_services', ['display_specs' => 'JSON NULL']),
                 4 => $this->addBillingRecovery(...),
+                5 => $this->operations(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -44,6 +45,27 @@ final class SchemaMigrations
             $this->pdo->query("SELECT RELEASE_LOCK(CONCAT('vnserver:', SHA1(DATABASE())))");
         }
         return $applied;
+    }
+
+    private function operations(): void
+    {
+        $this->ensureColumns('vn_services', ['billing_day' => 'TINYINT UNSIGNED NULL']);
+        $this->ensureColumns('vn_orders', [
+            'delivery_since' => 'DATETIME NULL', 'check_after' => 'DATETIME NULL',
+            'check_count' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        ]);
+        $this->ensureColumns('vn_invoices', ['check_after' => 'DATETIME NULL']);
+        foreach (['vn_orders' => 'delivery_state', 'vn_invoices' => 'type'] as $table => $column) {
+            if (!$this->pdo->query("SHOW INDEX FROM $table WHERE Key_name = 'idx_payment_queue'")->fetch()) {
+                $this->pdo->exec("ALTER TABLE $table ADD INDEX idx_payment_queue ($column, status, check_after, id)");
+            }
+        }
+        $this->ensureColumns('vn_admin_users', ['last_otp_step' => 'BIGINT NOT NULL DEFAULT 0']);
+        $this->pdo->exec("UPDATE vn_orders SET delivery_since = updated_at WHERE status = 'processing' AND delivery_since IS NULL");
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS vn_login_limits (
+            bucket BINARY(32) PRIMARY KEY, attempts INT UNSIGNED NOT NULL, expires_at DATETIME NOT NULL,
+            INDEX (expires_at)
+        ) ENGINE=InnoDB");
     }
 
     private function addBillingRecovery(): void

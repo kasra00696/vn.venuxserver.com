@@ -45,7 +45,9 @@ $filter = $_GET['filter'] ?? 'all';
 
   <!-- Logs Table -->
   <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
-    <?php if (empty($logs)): ?>
+    <?php if (!empty($logFailed)): ?>
+      <p role="alert">خواندن رویدادها ممکن نشد. دوباره تلاش کنید.</p>
+    <?php elseif (empty($logs)): ?>
       <p class="py-12 text-center text-xs text-[var(--text-muted)]">هیچ لاگی در این دسته‌بندی یافت نشد.</p>
     <?php else: ?>
       <div class="overflow-x-auto">
@@ -85,16 +87,17 @@ $filter = $_GET['filter'] ?? 'all';
                 </td>
 
                 <td class="py-3.5">
-                  <?php if (($log['status'] ?? 'success') === 'success'): ?>
-                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">موفق</span>
-                  <?php else: ?>
-                    <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">ناموفق</span>
-                  <?php endif; ?>
+                  <?php [$label, $tone] = match ($log['level'] ?? '') {
+                      'error' => ['خطا', 'rose'], 'warning' => ['هشدار', 'amber'],
+                      'info' => ['اطلاعات', 'blue'], 'debug' => ['اشکال‌زدایی', 'gray'],
+                      default => ['نامشخص', 'gray'],
+                  }; ?>
+                  <span class="vn-level vn-level-<?= $tone ?>"><?= $label ?></span>
                 </td>
 
                 <td class="py-3.5 pl-2 text-left">
                   <?php if (!empty($log['raw_response']) || !empty($log['raw_request']) || !empty($log['details'])): ?>
-                    <button type="button" class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] text-[11px] font-bold text-[var(--text-primary)] transition-colors cursor-pointer" onclick='showLogDetails(<?= json_encode($log, JSON_UNESCAPED_UNICODE) ?>)'>
+                    <button type="button" class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] text-[11px] font-bold text-[var(--text-primary)] transition-colors cursor-pointer" onclick='showLogDetails(<?= htmlspecialchars(json_encode($log, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), ENT_QUOTES, 'UTF-8') ?>)'>
                       مشاهده
                     </button>
                   <?php else: ?>

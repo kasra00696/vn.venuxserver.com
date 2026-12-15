@@ -8,6 +8,15 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
 
 <div class="max-w-7xl mx-auto w-full space-y-8">
   <h1 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">پیشخوان مشتری</h1>
+  <?php if ($upcoming || $unpaidInvoicesCount): ?>
+    <section class="vn-focus">
+      <h2>سررسیدهای گذشته و هفت روز آینده</h2>
+      <?php foreach ($upcoming as $item): ?>
+        <a href="/client/services/<?= (int)$item['id'] ?>"><bdi><?= htmlspecialchars($item['server_name']) ?></bdi> · <bdi><?= htmlspecialchars($item['next_due_date']) ?></bdi></a>
+      <?php endforeach; ?>
+      <?php if ($unpaidInvoicesCount): ?><a href="/client/invoices?status=unpaid"><?= $unpaidInvoicesCount ?> فاکتور پرداخت‌نشده</a><?php endif; ?>
+    </section>
+  <?php endif; ?>
   
   <!-- ========================================================================= -->
   <!-- 1. TOP STAT CARDS (سه کارت افقی با الهام دقیق از ساختار اکسینو)              -->
@@ -99,7 +108,7 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
             <span class="text-xs font-bold text-[var(--text-muted)]">تومان</span>
           </div>
           <span class="text-[10px] <?= $unpaidInvoicesCount > 0 ? 'text-rose-500 font-bold' : 'text-emerald-600 font-semibold' ?> mt-1 block">
-            <?= $unpaidInvoicesCount > 0 ? ($unpaidInvoicesCount . ' فاکتور منتظر پرداخت') : 'اعتبار فعال جهت تمدید' ?>
+            <?= $unpaidInvoicesCount > 0 ? ($unpaidInvoicesCount . ' فاکتور منتظر پرداخت') : 'فاکتور پرداخت‌نشده ندارید' ?>
           </span>
         </div>
       </div>

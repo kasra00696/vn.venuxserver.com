@@ -110,7 +110,7 @@ $orderContext = '<input type="hidden" name="return_customer" value="' . $custome
   $pagination = $orderPage;
   $paginationKey = 'orders_page';
   $paginationLabel = 'صفحه‌بندی سفارش‌های باز';
-  $paginationParams = ['tab' => 'orders'] + $customerQuery;
+  $paginationParams = ['tab' => 'orders'] + $customerQuery + (!empty($_GET['stalled']) ? ['stalled' => 1] : []);
   require dirname(__DIR__, 2) . '/layout/pagination.php';
   ?>
 </section>

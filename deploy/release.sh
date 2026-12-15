@@ -35,17 +35,55 @@ git ls-files -z -- .htaccess index.php index.html robots.txt sitemap.xml setup.p
     done > "$manifest"
 [[ -s "$manifest" ]]
 
-VNSERVER_CONFIG_DIR="${VNSERVER_CONFIG_DIR:-$dest/config}" "${VNSERVER_PHP_BIN:-php}" cron/migrate.php
-rsync -r --from0 --files-from="$manifest" -- ./ "$dest/"
+php_bin=${VNSERVER_PHP_BIN:-php}
+command -v rsync >/dev/null
+command -v "$php_bin" >/dev/null
+[[ "$dest" != "$PWD" ]]
+snapshot=$(mktemp -d "$state/backup.XXXXXX")
+mkdir "$snapshot/files"
+declare -A current=()
+while IFS= read -r -d '' path; do
+    current["$path"]=1
+    if [[ "$path" == *.php ]]; then "$php_bin" -l "$path" >/dev/null; fi
+done < "$manifest"
 
-if [[ -f "$state/manifest" ]]; then
-    declare -A current=()
-    while IFS= read -r -d '' path; do current["$path"]=1; done < "$manifest"
-    while IFS= read -r -d '' path; do
-        if allowed "$path" && [[ -z "${current[$path]+present}" ]]; then
-            rm -f -- "$dest/$path"
-        fi
-    done < "$state/manifest"
-fi
+# Save only managed files. Never mirror the site's uploads or private configuration.
+previous="$state/manifest"
+if [[ ! -f "$previous" ]]; then previous=/dev/null; fi
+cat "$manifest" "$previous" | sort -zu > "$snapshot/paths"
+: > "$snapshot/existing"
+while IFS= read -r -d '' path; do
+    allowed "$path" || exit 1
+    [[ $(realpath -m -- "$dest/$path") == "$dest/$path" ]] || exit 1
+    if [[ -f "$dest/$path" ]]; then printf '%s\0' "$path" >> "$snapshot/existing"; fi
+done < "$snapshot/paths"
+rsync -rtp --from0 --files-from="$snapshot/existing" -- "$dest/" "$snapshot/files/"
 
+rollback() {
+    local rc=$?
+    trap - EXIT
+    if (( rc != 0 )); then
+        printf 'Release failed. Restoring managed files from %s\n' "$snapshot" >&2
+        while IFS= read -r -d '' path; do
+            if [[ ! -f "$snapshot/files/$path" ]]; then rm -f -- "$dest/$path"; fi
+        done < "$snapshot/paths"
+        rsync -rtp --ignore-times --from0 --files-from="$snapshot/existing" -- "$snapshot/files/" "$dest/"
+    fi
+    rm -f -- "$manifest"
+    exit "$rc"
+}
+
+# Migrations are additive. Keep the previous application usable on a failed publish.
+VNSERVER_CONFIG_DIR="${VNSERVER_CONFIG_DIR:-$dest/config}" "$php_bin" cron/migrate.php
+trap rollback EXIT
+(umask 022 && rsync -r --delay-updates --from0 --files-from="$manifest" -- ./ "$dest/")
+while IFS= read -r -d '' path; do
+    if [[ -z "${current[$path]+present}" ]]; then rm -f -- "$dest/$path"; fi
+done < "$previous"
+while IFS= read -r -d '' path; do
+    cmp -s -- "$path" "$dest/$path" || exit 1
+done < "$manifest"
 mv -f -- "$manifest" "$state/manifest"
+trap - EXIT
+# Only prune snapshots created under this deployment's private state directory.
+find "$state" -mindepth 1 -maxdepth 1 -type d -name 'backup.??????' -mtime +7 -exec rm -rf -- {} +

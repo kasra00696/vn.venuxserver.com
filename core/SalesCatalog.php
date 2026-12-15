@@ -11,6 +11,8 @@ final class SalesCatalog
             AND t.is_active = 1 AND g.allow_custom_specs = 1 AND p.is_onetime = 0 AND p.is_free = 0
         WHERE p.is_active = 1 AND (p.group_id IS NULL OR g.is_active = 1)';
 
+    private array $available = [];
+
     public function __construct(private Database $db) {}
 
     public function products(): array
@@ -37,7 +39,7 @@ final class SalesCatalog
         $registry = new ModuleRegistry($this->db);
         $target = $registry->target($product);
         $checkout = ModuleCheckout::for($product['module'], $this->db);
-        if (!$target || !$registry->driver($target) || !$checkout->ready() || (int)$target['max_accounts'] < 1) {
+        if (!$target || !$registry->driver($target) || !$checkout->ready() || !($this->available[$target['id']] ??= Capacity::remaining($this->db, $target))) {
             return false;
         }
         try {

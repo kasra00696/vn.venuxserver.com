@@ -16,6 +16,10 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <?php require __DIR__ . '/theme-init.php'; ?>
+  <?php if (isset($heroSmall, $heroLarge)): ?>
+    <link rel="preload" as="image" href="<?= $escape($heroSmall) ?>" fetchpriority="high"
+      <?php if ($heroLarge !== $heroSmall): ?>imagesrcset="<?= $escape($heroSmall) ?> 480w, <?= $escape($heroLarge) ?> 960w" imagesizes="(max-width: 700px) 100vw, 1280px"<?php endif; ?>>
+  <?php endif; ?>
   <title><?= $escape($pageTitle) ?></title>
   <?php if ($canonical): ?>
     <meta name="description" content="<?= $escape($landingDescription) ?>">
@@ -37,6 +41,7 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <link rel="stylesheet" href="/assets/fonts/vazirmatn.css">
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
+  <link rel="stylesheet" href="/assets/venux-controls.css?v=1">
   <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261212">
   <script src="/assets/landing-navigation.js?v=20261211" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>

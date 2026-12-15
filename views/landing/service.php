@@ -237,6 +237,12 @@ require __DIR__ . '/../layout/header.php';
 
   <?php require __DIR__ . '/partials/after-plans.php'; ?>
 
+  <aside class="vn-focus">
+    <h2>پلن‌های آمادهٔ خرید در پنل جدید</h2>
+    <p>پلن‌هایی که با برچسب «پنل قبلی» مشخص شده‌اند همچنان در همان پنل سفارش و پشتیبانی می‌شوند.</p>
+    <a href="<?= $configurePath ?? '/configure' ?>#<?= $configurePath ? 'config-plans' : 'servers' ?>">مقایسه بر اساس منابع و هزینه</a>
+  </aside>
+
   <section class="vn-faq vn-section" aria-labelledby="faq-title">
     <div><h2 id="faq-title">پرسش‌های متداول</h2><p><?= $escape($displayName) ?></p></div>
     <div>
@@ -274,6 +280,15 @@ if ($home) {
         '@type' => 'BreadcrumbList',
         'itemListElement' => array_map(static fn($index, $crumb) => ['@type' => 'ListItem', 'position' => $index + 1] + $crumb, array_keys($crumbs), $crumbs),
     ];
+}
+if ($plans) {
+    $items = [];
+    foreach ($plans as $position => $plan) {
+        $items[] = ['@type'=>'ListItem', 'position'=>$position + 1, 'name'=>$plan['name'],
+            'url'=>str_starts_with($plan['url'], '/') ? $siteUrl . $plan['url'] : $plan['url']];
+    }
+    $schema = [$schema, ['@context'=>'https://schema.org', '@type'=>'ItemList',
+        'name'=>$displayName, 'itemListElement'=>$items]];
 }
 ?>
 <script type="application/ld+json"><?= json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>

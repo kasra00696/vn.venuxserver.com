@@ -63,7 +63,7 @@ class AdminController
             $attempts = array_values(array_filter($_SESSION['admin_login_attempts'] ?? [], static fn(int $at): bool => $at > time() - 300));
             if (count($attempts) >= 5) {
                 $error = 'تعداد تلاش‌ها زیاد است. چند دقیقهٔ دیگر دوباره امتحان کنید.';
-            } elseif (strlen($password) <= 72 && (new \VnServer\Core\StaffAccess($this->db))->authenticate($username, $password)) {
+            } elseif (strlen($password) <= 72 && (new \VnServer\Core\StaffAccess($this->db))->authenticate($username, $password, is_string($_POST['otp'] ?? null) ? trim($_POST['otp']) : '')) {
                 unset($_SESSION['admin_login_attempts']);
                 header('Location: /admin', true, 303);
                 exit;
@@ -142,6 +142,7 @@ class AdminController
             return;
         }
 
+        $stalled = (new \VnServer\Core\SystemHealth($this->db))->stalled();
         $operations = $this->db->fetchAll("SELECT id FROM vn_services WHERE pending_operation IS NOT NULL ORDER BY id");
         $paymentReviews = $this->db->fetchAll("SELECT a.reference, i.service_id, i.invoice_number,
             (i.status <> 'paid' OR BINARY i.core_invoice_num <> BINARY a.reference) AS extra_payment
@@ -949,8 +950,10 @@ class AdminController
                 $searchId = filter_var(ltrim($query, '#'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
                 $conditions[] = "(s.id = ? OR s.user_id = ? OR s.server_name LIKE ? ESCAPE '!'
                     OR s.hostname LIKE ? ESCAPE '!' OR s.ip_address LIKE ? ESCAPE '!'
-                    OR u.username LIKE ? ESCAPE '!' OR u.display_name LIKE ? ESCAPE '!')";
-                array_push($filters, $searchId, $searchId, $like, $like, $like, $like, $like);
+                    OR u.username LIKE ? ESCAPE '!' OR u.display_name LIKE ? ESCAPE '!'
+                    OR u.email LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM vn_invoices i WHERE i.service_id = s.id
+                    AND (i.invoice_number = ? OR i.core_invoice_num = ?)))";
+                array_push($filters, $searchId, $searchId, $like, $like, $like, $like, $like, $like, $query, $query);
             }
             $where = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
             $services = $page->rows($this->db->fetchAll(
@@ -967,6 +970,14 @@ class AdminController
         $orderFilters = $customerId ? [$customerId] : [];
         if ($orderFilters) {
             $openOrders .= ' AND o.user_id = ?';
+        }
+        $orderId = filter_var($_GET['order'] ?? null, FILTER_VALIDATE_INT);
+        if ($orderId) {
+            $openOrders .= ' AND o.id = ?';
+            $orderFilters[] = $orderId;
+        } elseif (!empty($_GET['stalled'])) {
+            $openOrders .= " AND o.status = 'processing' AND (o.delivery_state = 'review'
+                OR COALESCE(o.delivery_since, o.created_at) <= NOW() - INTERVAL 15 MINUTE)";
         }
         $orderCount = (int)$this->db->fetchColumn('SELECT COUNT(*) FROM vn_orders o ' . $openOrders, $orderFilters);
         $deliveryOrders = $tab === 'orders' ? $orderPage->rows($this->db->fetchAll(
@@ -1039,6 +1050,14 @@ class AdminController
         $this->requireAdminAuth();
         $id = filter_var($params['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
         try {
+            if (($_POST['section'] ?? '') === 'resources' && !isset($_POST['quote_signature'])) {
+                $service = $this->db->fetchOne('SELECT * FROM vn_services WHERE id = ?', [$id]);
+                if (!$service) throw new \DomainException('سرویس یافت نشد.');
+                $preview = (new AdminServiceSettings($this->db))->preview($service, $_POST);
+                $adminSlug = $this->adminSlug;
+                require dirname(__DIR__) . '/views/admin/resource_preview.php';
+                return;
+            }
             $_SESSION['flash_success'] = (new AdminServiceSettings($this->db))->save($id, StaffAccess::userId(), $_POST);
         } catch (\DomainException $error) {
             $_SESSION['flash_error'] = $error->getMessage();
@@ -1272,9 +1291,10 @@ class AdminController
         }
 
         $sql .= " WHERE " . implode(' AND ', $where);
-        $sql .= " ORDER BY t.updated_at DESC";
+        $window = new PageWindow($_GET['page'] ?? null);
+        $sql .= " ORDER BY t.updated_at DESC, t.id DESC " . $window->limitSql();
 
-        $tickets = $this->db->fetchAll($sql, $params);
+        $tickets = $window->rows($this->db->fetchAll($sql, $params));
         [$departmentScope, $departmentParams] = StaffAccess::ticketScope($account, 'd.slug');
         $departments = $this->db->fetchAll("
             SELECT d.*, 
@@ -1306,7 +1326,9 @@ class AdminController
             exit;
         }
 
-        $replies = $this->db->fetchAll("SELECT * FROM `vn_ticket_replies` WHERE `ticket_id` = ? ORDER BY `id` ASC", [$ticketId]);
+        $window = new PageWindow($_GET['page'] ?? null);
+        $replies = array_reverse($window->rows($this->db->fetchAll(
+            "SELECT * FROM vn_ticket_replies WHERE ticket_id = ? ORDER BY id DESC " . $window->limitSql(), [$ticketId])));
         $adminSlug = $this->adminSlug;
         require_once dirname(__DIR__) . '/views/admin/ticket_detail.php';
     }
@@ -1952,6 +1974,8 @@ class AdminController
             $logs = $this->db->fetchAll($sql, $params);
         } catch (\Throwable $t) {
             $logs = [];
+            $logFailed = true;
+            error_log('System log listing failed: ' . $t->getMessage());
         }
 
         require_once dirname(__DIR__) . '/views/admin/logs.php';

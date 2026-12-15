@@ -191,37 +191,21 @@ require_once __DIR__ . '/layout/header.php';
           وضعیت تمدید و صورتحساب
         </h3>
 
-        <div class="space-y-3 text-xs">
-          <div class="flex justify-between items-center">
-            <span class="text-[var(--text-muted)]">دوره صورتحساب:</span>
-            <span class="font-bold text-[var(--text-primary)]"><?= htmlspecialchars(\VnServer\Core\PricingEngine::BILLING_CYCLES[$service['billing_cycle']]['label'] ?? '—') ?></span>
+        <?php if (!$service['is_recurring']): ?>
+          <p>خرید یک‌باره · این سرویس تمدید دوره‌ای ندارد.</p>
+        <?php else: ?>
+          <div class="vn-focus">
+            <span>سررسید <bdi><?= htmlspecialchars($service['next_due_date']) ?></bdi> · دورهٔ <?= (int)(\VnServer\Core\PricingEngine::BILLING_CYCLES[$service['billing_cycle']]['months'] ?? 1) ?> ماهه</span>
+            <?php if ($renewalInfo): ?>
+              <strong><?= $renewalInfo['label'] ?> · <?= number_format($renewalInfo['amount'] / 10) ?> تومان</strong>
+            <?php else: ?><span>برای استعلام مبلغ با پشتیبانی تماس بگیرید.</span><?php endif; ?>
+            <?php if ($service['status'] === 'suspended' && $service['suspend_reason'] !== 'billing_overdue'): ?>
+              <a href="/client/tickets/new">پیگیری تعلیق با پشتیبانی</a>
+            <?php else: ?>
+              <a href="/client/invoices">مشاهدهٔ فاکتورها و پرداخت تمدید</a>
+            <?php endif; ?>
           </div>
-
-          <div class="flex justify-between items-center">
-            <span class="text-[var(--text-muted)]">تاریخ سررسید بعدی:</span>
-            <span class="font-mono font-bold text-[var(--accent-vivid)]"><?= htmlspecialchars($service['next_due_date']) ?></span>
-          </div>
-
-          <div class="flex justify-between items-center">
-            <span class="text-[var(--text-muted)]">تمدید خودکار از کیف پول:</span>
-            <span class="font-bold text-emerald-600">
-              <?= $service['auto_renew'] ? 'فعال (با نرخ روز منابع)' : 'غیرفعال' ?>
-            </span>
-          </div>
-        </div>
-
-        <!-- Price Display -->
-        <div class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center space-y-1">
-          <div class="text-2xl font-black vn-amount text-[var(--text-primary)]">
-            <?= number_format((int)($service['current_monthly_rate_irr'] / 10)) ?>
-            <span class="text-xs text-[var(--text-muted)] font-normal">تومان / ماه</span>
-          </div>
-          <span class="text-[10px] text-[var(--text-muted)] block">آخرین نرخ روز محاسبه‌شده برای این سرور</span>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] leading-relaxed">
-          <strong>ویژگی تمدید با نرخ روز:</strong> سرور شما در موعد سررسید با آخرین نرخ روز سخت‌افزار تمدید می‌شود. چنانچه موجودی کیف پول شما کافی باشد، تمدید به صورت کاملاً خودکار و بدون قطعی صورت می‌پذیرد.
-        </div>
+        <?php endif; ?>
       </div>
 
     </div>

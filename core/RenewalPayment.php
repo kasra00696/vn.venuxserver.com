@@ -92,7 +92,7 @@ final class RenewalPayment
                 if ($current['core_invoice_num'] && $current['core_invoice_num'] !== $reference) {
                     $this->remember($id, $current['core_invoice_num'], 'watch');
                 }
-                $this->db->update('vn_invoices', ['status' => 'paid', 'paid_at' => date('Y-m-d H:i:s'),
+                $this->db->update('vn_invoices', ['status' => 'paid', 'check_after' => null, 'paid_at' => date('Y-m-d H:i:s'),
                     'core_invoice_num' => $reference], 'id = ?', [$id]);
             }
             $review = !$accept || !$service || !self::eligible(['service_status' => $service['status'],
@@ -113,9 +113,11 @@ final class RenewalPayment
 
     public function checkOldAttempts(): void
     {
+        $deadline = microtime(true) + 10;
         foreach ($this->db->fetchAll("SELECT i.*, a.reference FROM vn_renewal_attempts a
             JOIN vn_invoices i ON i.id = a.invoice_id WHERE a.state = 'watch'
             AND a.checked_at < NOW() - INTERVAL 10 MINUTE ORDER BY a.checked_at LIMIT 20") as $item) {
+            if (microtime(true) >= $deadline) break;
             $this->db->query('UPDATE vn_renewal_attempts SET checked_at = NOW() WHERE reference = ?', [$item['reference']]);
             $this->recordGatewayPayment($item, $item['reference']);
         }
@@ -141,8 +143,11 @@ final class RenewalPayment
                 return false;
             }
             $months = PricingEngine::BILLING_CYCLES[$service['billing_cycle']]['months'];
-            $nextDate = BillingDates::advance(max(date('Y-m-d'), $service['next_due_date']), $months);
-            $patch = ['next_due_date' => $nextDate, 'current_monthly_rate_irr' => intdiv((int)$invoice['amount_irr'], $months)];
+            $base = max(date('Y-m-d'), $service['next_due_date']);
+            $anchor = $base === $service['next_due_date'] && $service['billing_day']
+                ? (int)$service['billing_day'] : (int)substr($base, -2);
+            $nextDate = BillingDates::advance($base, $months, $anchor);
+            $patch = ['billing_day' => $anchor, 'next_due_date' => $nextDate, 'current_monthly_rate_irr' => intdiv((int)$invoice['amount_irr'], $months)];
             if ($service['status'] === 'suspended') {
                 $patch += ['status' => 'active', 'suspended_at' => null, 'suspend_reason' => null, 'billing_notice_sent_at' => null];
                 ServiceOperation::lifecycle($this->db, $service, 'onUnsuspend', $patch);

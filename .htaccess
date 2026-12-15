@@ -10,6 +10,7 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^(?:config|core|controllers|cron|deploy|modules|tests|views|\.git)(?:/|$) - [F,L,NC]
     RewriteRule ^(?:robots\.txt|sitemap\.xml)$ index.php [L]
     RewriteRule ^index\.html$ / [R=301,L]
     RewriteRule ^uploads/tickets(?:/|$) - [F,L]

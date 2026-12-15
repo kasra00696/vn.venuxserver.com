@@ -47,24 +47,37 @@ if (\VnServer\Core\ServiceCredentials::available()) {
 $delivery = new \VnServer\Core\OrderDelivery($db, $coreBridge);
 $errors = 0;
 $delivery->expireReservations();
-foreach ($db->fetchAll("SELECT * FROM vn_orders WHERE (status = 'pending_payment' AND (core_invoice_num IS NOT NULL OR payment_method = 'free'))
-    OR (status IN ('processing', 'failed') AND delivery_state IS NULL AND core_invoice_num IS NOT NULL AND payment_method = 'gateway')
-    ORDER BY updated_at LIMIT 100") as $order) {
-    try {
-        $gatewayStatus = $order['payment_method'] === 'gateway' ? $delivery->gatewayStatus($order) : null;
-        if ($order['payment_method'] === 'free' || $gatewayStatus === 'paid') {
-            $delivery->recordPayment((int)$order['id']);
-        } elseif ($gatewayStatus === 'expired') {
-            $db->update('vn_orders', ['delivery_state' => 'payment_expired'], "id = ? AND status = 'pending_payment'", [$order['id']]);
-        } elseif (in_array($gatewayStatus, ['cancelled', 'failed'], true)) {
-            $db->update('vn_orders', ['status' => 'cancelled'], "id = ? AND status = 'pending_payment'", [$order['id']]);
+$db->query('DELETE FROM vn_login_limits WHERE expires_at <= NOW() LIMIT 500');
+$fresh = $db->fetchAll("SELECT * FROM vn_orders WHERE (check_after IS NULL OR check_after <= NOW())
+    AND delivery_state IS NULL AND ((status = 'pending_payment' AND (core_invoice_num IS NOT NULL OR payment_method = 'free'))
+    OR (status IN ('processing','failed') AND core_invoice_num IS NOT NULL AND payment_method = 'gateway'))
+    ORDER BY check_after, id LIMIT 80");
+$late = $db->fetchAll("SELECT * FROM vn_orders WHERE status = 'pending_payment' AND delivery_state = 'payment_expired'
+    AND core_invoice_num IS NOT NULL AND (check_after IS NULL OR check_after <= NOW())
+    ORDER BY check_after, id LIMIT 10");
+$processPayments = static function (array $orders, int $seconds) use ($db, $delivery, &$errors): void {
+    $deadline = microtime(true) + $seconds;
+    foreach ($orders as $order) {
+        if (microtime(true) >= $deadline) break;
+        try {
+            $gatewayStatus = $order['payment_method'] === 'gateway' ? $delivery->gatewayStatus($order) : null;
+            if ($order['payment_method'] === 'free' || $gatewayStatus === 'paid') {
+                $delivery->recordPayment((int)$order['id']);
+            } elseif ($gatewayStatus === 'expired') {
+                $db->update('vn_orders', ['delivery_state' => 'payment_expired'], "id = ? AND status = 'pending_payment'", [$order['id']]);
+            } elseif (in_array($gatewayStatus, ['cancelled', 'failed'], true)) {
+                $db->update('vn_orders', ['status' => 'cancelled'], "id = ? AND status = 'pending_payment'", [$order['id']]);
+            }
+        } catch (\Throwable $error) {
+            ++$errors;
+            error_log("Payment reconciliation {$order['id']}: " . $error->getMessage());
         }
-    } catch (\Throwable $error) {
-        ++$errors;
-        error_log("Payment reconciliation {$order['id']}: " . $error->getMessage());
+        $db->query("UPDATE vn_orders SET check_after = TIMESTAMPADD(SECOND,
+            IF(delivery_state = 'payment_expired', 300 * POW(2, LEAST(check_count, 8)), 60), NOW()),
+            check_count = check_count + 1 WHERE id = ? AND (delivery_state IS NULL OR delivery_state = 'payment_expired')", [$order['id']]);
     }
-    $db->query("UPDATE vn_orders SET updated_at = NOW() WHERE id = ? AND (delivery_state IS NULL OR delivery_state = 'payment_expired')", [$order['id']]);
-}
+};
+$processPayments($fresh, 20);
 $db->query("UPDATE vn_orders SET delivery_state = 'review' WHERE status = 'processing'
     AND delivery_state = 'creating' AND updated_at < NOW() - INTERVAL 15 MINUTE");
 
@@ -83,12 +96,15 @@ foreach ($db->fetchAll("SELECT id, delivery_state FROM vn_orders WHERE status = 
 }
 
 $renewal = new \VnServer\Core\RenewalPayment($db, $coreBridge);
-$renewal->checkOldAttempts();
+$renewalDeadline = microtime(true) + 20;
 foreach ($db->fetchAll("SELECT i.* FROM vn_invoices i JOIN vn_services s ON i.service_id = s.id
     WHERE i.type = 'renewal' AND ((i.payment_method = 'gateway' AND i.core_invoice_num IS NOT NULL)
         OR (i.payment_method = 'free' AND i.status = 'paid'))
       AND s.next_due_date = i.due_date AND s.status IN ('active', 'suspended')
-      AND i.status IN ('unpaid', 'paid')") as $invoice) {
+      AND i.status IN ('unpaid', 'paid') AND (i.check_after IS NULL OR i.check_after <= NOW())
+      ORDER BY i.check_after, i.id LIMIT 80") as $invoice) {
+    if (microtime(true) >= $renewalDeadline) break;
+    $db->query("UPDATE vn_invoices SET check_after = NOW() + INTERVAL 1 MINUTE WHERE id = ?", [$invoice['id']]);
     try {
         if ($invoice['status'] === 'paid' || $renewal->recordGatewayPayment($invoice)) {
             if (!$renewal->apply($invoice)) {
@@ -280,6 +296,8 @@ foreach ($servicesToTerminate as $termService) {
 
 echo "[{$nowTime}] === پایان عملیات کران‌جاب billing_runner.php. تعداد خطاها: {$errors} ===\n";
 
+$processPayments($late, 10);
+$renewal->checkOldAttempts();
 if ($errors === 0) {
     \VnServer\Core\SystemHealth::recordBillingSuccess($db);
 }

@@ -6,20 +6,48 @@ final class StaffAccess
 {
     public function __construct(private Database $db) {}
 
-    public function authenticate(string $username, string $password): bool
+    public function authenticate(string $username, string $password, string $otp = ''): bool
     {
-        if (!$this->db->fetchOne('SELECT id FROM vn_admin_users LIMIT 1')) {
-            $this->db->query(
-                'INSERT IGNORE INTO vn_admin_users (id, username, password_hash, must_change_password) VALUES (1, ?, ?, 1)',
-                ['admin', password_hash('admin123', PASSWORD_DEFAULT)]
-            );
+        $bucket = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . "\0" . $username);
+        $this->db->query("INSERT INTO vn_login_limits VALUES (UNHEX(?), 1, NOW() + INTERVAL 5 MINUTE)
+            ON DUPLICATE KEY UPDATE attempts = IF(expires_at <= NOW(), 1, attempts + 1),
+            expires_at = IF(expires_at <= NOW(), NOW() + INTERVAL 5 MINUTE, expires_at)", [$bucket]);
+        if ($this->db->fetchColumn('SELECT attempts FROM vn_login_limits WHERE bucket = UNHEX(?)', [$bucket]) > 5) {
+            return false;
         }
         $account = $this->db->fetchOne('SELECT * FROM vn_admin_users WHERE username = ?', [$username]);
         if (!$account || !$account['is_active'] || !password_verify($password, $account['password_hash'])) {
             return false;
         }
+        if ($account['must_change_password'] && strlen($password) < 10) return false;
+        $secret = getenv('VNSERVER_ADMIN_TOTP_' . $account['id']);
+        if ($secret !== false && $secret !== '') {
+            $step = self::otpStep($secret, $otp, time());
+            if (!$step || $this->db->update('vn_admin_users', ['last_otp_step' => $step],
+                'id = ? AND last_otp_step < ?', [$account['id'], $step]) !== 1) return false;
+        }
+        $this->db->query('DELETE FROM vn_login_limits WHERE bucket = UNHEX(?)', [$bucket]);
         $this->startSession((int)$account['id'], (int)$account['session_version']);
         return true;
+    }
+
+    public static function otpStep(string $secret, string $otp, int $time): ?int
+    {
+        $secret = strtoupper(rtrim($secret, '='));
+        if (!preg_match('/^[A-Z2-7]{32,128}$/D', $secret) || !preg_match('/^[0-9]{6}$/D', $otp)) return null;
+        $bits = '';
+        foreach (str_split($secret) as $letter) {
+            $bits .= sprintf('%05b', strpos('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', $letter));
+        }
+        $key = '';
+        for ($i = 0; $i + 8 <= strlen($bits); $i += 8) $key .= chr(bindec(substr($bits, $i, 8)));
+        $current = intdiv($time, 30);
+        foreach ([$current, $current - 1, $current + 1] as $step) {
+            $mac = hash_hmac('sha1', pack('J', $step), $key, true);
+            $number = unpack('N', substr($mac, ord($mac[19]) & 15, 4))[1] & 0x7fffffff;
+            if (hash_equals(sprintf('%06d', $number % 1000000), $otp)) return $step;
+        }
+        return null;
     }
 
     private function startSession(int $id, int $version): void

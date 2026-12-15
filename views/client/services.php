@@ -47,4 +47,10 @@ require_once __DIR__ . '/layout/header.php';
 
 </div>
 
-<?php require_once __DIR__ . '/layout/footer.php'; ?>
+<?php
+$pagination = $window;
+$paginationKey = 'page';
+$paginationLabel = 'صفحه‌بندی';
+$paginationParams = [];
+require dirname(__DIR__) . '/layout/pagination.php';
+require_once __DIR__ . '/layout/footer.php'; ?>

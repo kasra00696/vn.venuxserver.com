@@ -126,7 +126,28 @@ final class AdminServiceSettings
         return $patch;
     }
 
-    private function resources(array $service, array $input, int $staffId): array
+    public function preview(array $service, array $input): array
+    {
+        [$updated] = $this->resourceSelection($service, $input);
+        $proposed = array_replace($service, ['specs' => json_encode($updated, JSON_THROW_ON_ERROR)]);
+        $prices = new PricingEngine();
+        $before = $after = null;
+        if ($service['is_recurring']) {
+            $before = $prices->renewalQuote($service)['total_irr'];
+            $next = $prices->renewalQuote($proposed);
+            $after = $next['total_irr'];
+            if (!PricingEngine::payable($after, $next['is_free'])) {
+                throw new DomainException('قیمت تمدید قابل پرداخت نیست. ابتدا نرخ تمدید را بررسی کنید.');
+            }
+        }
+        $basis = !$service['is_recurring'] ? 'خرید یک‌باره' : ($service['renewal_override_irr'] !== null
+            ? 'مبلغ ثابت سرویس' : (!empty($updated['is_custom']) ? 'نرخ منابع سفارشی با حدود پلن' : 'قیمت پایهٔ پلن'));
+        $signature = hash_hmac('sha256', serialize([self::version($service, 'resources'), $updated, $before, $after,
+            $service['billing_cycle'], $service['next_due_date'], $basis]), Csrf::token());
+        return compact('before', 'after', 'basis', 'signature', 'updated');
+    }
+
+    private function resourceSelection(array $service, array $input): array
     {
         $specs = self::decode($service['specs']);
         $manual = $service['module'] === 'manual';
@@ -152,6 +173,18 @@ final class AdminServiceSettings
             throw new DomainException('حداقل یک مقدار جدید وارد کنید و تغییر منابع را تأیید کنید.');
         }
         $updated = array_replace($specs, $requested);
+        return [$updated, $requested];
+    }
+
+    private function resources(array $service, array $input, int $staffId): array
+    {
+        $preview = $this->preview($service, $input);
+        if (!is_string($input['quote_signature'] ?? null) || !hash_equals($preview['signature'], $input['quote_signature'])) {
+            throw new DomainException('مبلغ یا مشخصات تغییر کرده است. پیش‌نمایش را دوباره بررسی کنید.');
+        }
+        [$updated, $requested] = $this->resourceSelection($service, $input);
+        $specs = self::decode($service['specs']);
+        $manual = $service['module'] === 'manual';
         if ($updated !== $specs && $service['is_recurring']) {
             $this->checkRenewal($service, $service['next_due_date']);
         }
@@ -225,7 +258,8 @@ final class AdminServiceSettings
             return [];
         }
         $this->checkRenewal($service, $due);
-        return ['next_due_date' => $due, 'billing_cycle' => $cycle, 'renewal_override_irr' => $overrideIrr];
+        return ['billing_day' => $due === $service['next_due_date'] ? $service['billing_day'] : (int)substr($due, -2),
+            'next_due_date' => $due, 'billing_cycle' => $cycle, 'renewal_override_irr' => $overrideIrr];
     }
 
     private static function note(array $input): ?string

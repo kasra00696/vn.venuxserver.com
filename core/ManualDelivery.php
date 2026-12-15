@@ -64,7 +64,7 @@ final class ManualDelivery
                 'module_data' => json_encode(ServiceCredentials::seal($access), JSON_THROW_ON_ERROR),
                 'billing_cycle' => $order['billing_cycle'], 'is_recurring' => empty($product['is_onetime']) ? 1 : 0,
                 'current_monthly_rate_irr' => intdiv((int)$order['subtotal_irr'], $months),
-                'next_due_date' => BillingDates::advance(date('Y-m-d'), $months), 'auto_renew' => 0,
+                'billing_day' => (int)date('j'), 'next_due_date' => BillingDates::advance(date('Y-m-d'), $months), 'auto_renew' => 0,
             ];
             $serviceId = $pending ?? $this->db->insert('vn_services', $values);
             if ($pending) {

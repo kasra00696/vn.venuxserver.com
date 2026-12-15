@@ -11,12 +11,24 @@ define('VNSERVER_EXEC', true);
 ob_start();
 
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    session_start([
+        'use_strict_mode' => 1, 'use_only_cookies' => 1, 'cookie_httponly' => 1,
+        'cookie_secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || in_array($_SERVER['SERVER_NAME'] ?? '', ['new.venuxserver.com', 'venuxserver.com'], true),
+        'cookie_samesite' => 'Lax',
+    ]);
 }
 
 // فعال‌سازی نمایش خطاها جهت عیب‌یابی شفاف و ممانعت از صفحه خاکستری HTTP 500
 ini_set('display_errors', '0');
-ini_set('display_startup_errors', '1');
+ini_set('display_startup_errors', '0');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+if (preg_match('~^/(admin|client|order|auth|api)(/|$)~', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH))) {
+    header('Cache-Control: no-store');
+    header('X-Robots-Tag: noindex, nofollow');
+}
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/core/bootstrap.php';
@@ -70,7 +82,7 @@ try {
     $router->post('/auth/forgot-password', [ClientController::class, 'forgotPassword']);
     $router->get('/auth/session', [ClientController::class, 'checkPublicSession']);
     $router->get('/auth/callback', [ClientController::class, 'authCallback']);
-    $router->get('/auth/logout', [ClientController::class, 'logout']);
+    $router->post('/auth/logout', [ClientController::class, 'logout']);
 
     // ==========================================
     // ۴. پرتال کاربری مشتری (Client Portal)

@@ -17,6 +17,9 @@ require __DIR__ . '/../layout/standalone.php';
       <label>رمز عبور
         <input class="panel-field" name="password" type="password" required autocomplete="current-password" dir="ltr">
       </label>
+      <label>کد دومرحله‌ای (در صورت فعال بودن)
+        <input class="panel-field" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" dir="ltr">
+      </label>
       <button class="panel-button" type="submit">ورود به مدیریت</button>
     </form>
     <a class="login-back" href="/">بازگشت به سایت</a>

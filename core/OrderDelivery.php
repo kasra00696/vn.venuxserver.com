@@ -112,6 +112,7 @@ final class OrderDelivery
             }
             $this->db->update('vn_orders', [
                 'status' => 'processing',
+                'delivery_since' => $this->db->fetchColumn('SELECT NOW()'),
                 'delivery_state' => $order['product_snapshot'] && $order['delivery_state'] !== 'payment_expired' ? 'queued' : 'review',
             ], 'id = ?', [$id]);
             $this->db->commit();
@@ -164,7 +165,7 @@ final class OrderDelivery
                 'billing_cycle' => $order['billing_cycle'],
                 'is_recurring' => empty($product['is_onetime']) ? 1 : 0,
                 'current_monthly_rate_irr' => intdiv((int)$order['subtotal_irr'], $months),
-                'next_due_date' => BillingDates::advance(date('Y-m-d'), $months),
+                'billing_day' => (int)date('j'), 'next_due_date' => BillingDates::advance(date('Y-m-d'), $months),
                 'auto_renew' => 0,
             ]);
             if (!ModuleCheckout::for($product['module'], $this->db)->ready()) {
@@ -283,7 +284,7 @@ final class OrderDelivery
                 'status' => 'active',
                 'ip_address' => $ready['ip'] ?? $service['ip_address'],
                 'module_data' => json_encode($ready['module_data'] ?? json_decode($service['module_data'], true), JSON_THROW_ON_ERROR),
-                'next_due_date' => BillingDates::advance(date('Y-m-d'), $months),
+                'billing_day' => (int)date('j'), 'next_due_date' => BillingDates::advance(date('Y-m-d'), $months),
             ], 'id = ?', [$service['id']]);
             $this->db->update('vn_invoices', ['service_id' => $service['id']], 'order_id = ?', [$id]);
             $this->db->update('vn_orders', ['status' => 'completed', 'delivery_state' => 'delivered', 'delivery_error' => null], 'id = ?', [$id]);

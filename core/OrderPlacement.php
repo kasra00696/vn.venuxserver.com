@@ -28,14 +28,7 @@ final class OrderPlacement
             $this->db->fetchOne('SELECT id FROM vn_users WHERE id = ? FOR UPDATE', [$userId]);
             // Reserve capacity, hostname and coupon under the same transaction.
             $lockedTarget = $this->db->fetchOne('SELECT * FROM vn_module_servers WHERE id = ? FOR UPDATE', [$product['server_id']]);
-            $capacity = (int)$this->db->fetchColumn(
-                "SELECT COUNT(*) FROM vn_orders WHERE status IN ('pending_payment', 'processing') AND COALESCE(delivery_state, '') <> 'payment_expired' AND JSON_UNQUOTE(JSON_EXTRACT(product_snapshot, '$.server_id')) = ?",
-                [(string)$product['server_id']]
-            ) + (int)$this->db->fetchColumn(
-                "SELECT COUNT(*) FROM vn_services WHERE module_server_id = ? AND status IN ('active', 'suspended')",
-                [$product['server_id']]
-            );
-            if (!$lockedTarget || $lockedTarget['status'] !== 'active' || $capacity >= (int)$lockedTarget['max_accounts']) {
+            if (!$lockedTarget || $lockedTarget['status'] !== 'active' || !Capacity::remaining($this->db, $lockedTarget)) {
                 throw new \DomainException('ظرفیت پنل برای سفارش جدید کافی نیست.');
             }
             if ($hostname !== '' && ($this->db->fetchOne(

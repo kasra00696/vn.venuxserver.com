@@ -10,6 +10,7 @@ use VnServer\Core\Database;
 use VnServer\Core\Csrf;
 use VnServer\Core\AccountCaptcha;
 use VnServer\Core\PricingEngine;
+use VnServer\Core\PageWindow;
 use VnServer\Core\VenuxCoreBridge;
 use VnServer\Core\Router;
 
@@ -453,6 +454,7 @@ class ClientController
      */
     public function logout(): void
     {
+        Csrf::check();
         $_SESSION = ['venux_sso_paused' => true];
         session_regenerate_id(true);
         header('Location: /');
@@ -604,6 +606,9 @@ class ClientController
         $unpaidInvoicesCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_invoices` WHERE `user_id` = ? AND `status` = 'unpaid'", [$userId]);
         $totalInvoicesCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_invoices` WHERE `user_id` = ?", [$userId]);
 
+        $upcoming = $this->db->fetchAll("SELECT id, server_name, next_due_date FROM vn_services
+            WHERE user_id = ? AND is_recurring = 1 AND status IN ('active','suspended')
+            AND next_due_date <= CURDATE() + INTERVAL 7 DAY ORDER BY next_due_date, id LIMIT 5", [$userId]);
         $recentServices = $this->db->fetchAll("
             SELECT s.*, p.name as product_name, p.category 
             FROM `vn_services` s
@@ -631,13 +636,13 @@ class ClientController
     {
         $userId = $this->requireAuth();
 
-        $services = $this->db->fetchAll("
+        $window = new PageWindow($_GET['page'] ?? null);
+        $services = $window->rows($this->db->fetchAll("
             SELECT s.*, p.name as product_name, p.category, p.pricing_mode
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
             WHERE s.user_id = ? AND s.status <> 'terminated'
-            ORDER BY s.id DESC
-        ", [$userId]);
+            ORDER BY s.id DESC " . $window->limitSql(), [$userId]));
 
         require_once dirname(__DIR__) . '/views/client/services.php';
     }
@@ -683,6 +688,22 @@ class ClientController
             $clientActions = $moduleInstance->getClientActions($service);
         }
 
+        $renewalInfo = null;
+        if ($service['is_recurring']) {
+            $invoice = $this->db->fetchOne("SELECT amount_irr, status FROM vn_invoices WHERE service_id = ? AND user_id = ?
+                AND due_date = ? AND type = 'renewal' AND status IN ('unpaid','paid') ORDER BY id DESC LIMIT 1",
+                [$serviceId, $userId, $service['next_due_date']]);
+            try {
+                $quote = $invoice ? null : (new PricingEngine())->renewalQuote($service);
+                if ($invoice || PricingEngine::payable($quote['total_irr'], $quote['is_free'])) {
+                    $renewalInfo = ['amount' => $invoice['amount_irr'] ?? $quote['total_irr'],
+                        'label' => $invoice ? ($invoice['status'] === 'paid' ? 'پرداخت شده، در انتظار اعمال' : 'فاکتور تمدید')
+                            : ($service['renewal_override_irr'] !== null ? 'نرخ ثابت تمدید' : 'برآورد تمدید با نرخ امروز')];
+                }
+            } catch (\Throwable $error) {
+                error_log("Renewal estimate unavailable for service $serviceId");
+            }
+        }
         $page = \VnServer\Core\ServicePage::for($service['module'], $this->db);
         header('Cache-Control: no-store');
         extract($page->context($moduleInstance, $service, $userId), EXTR_SKIP);
@@ -764,14 +785,14 @@ class ClientController
     {
         $userId = $this->requireAuth();
 
-        $tickets = $this->db->fetchAll("
+        $window = new PageWindow($_GET['page'] ?? null);
+        $tickets = $window->rows($this->db->fetchAll("
             SELECT t.*, s.server_name, d.name as department_name
             FROM `vn_tickets` t
             LEFT JOIN `vn_services` s ON t.service_id = s.id
             LEFT JOIN `vn_ticket_departments` d ON t.department = d.slug
             WHERE t.user_id = ?
-            ORDER BY t.updated_at DESC
-        ", [$userId]);
+            ORDER BY t.updated_at DESC, t.id DESC " . $window->limitSql(), [$userId]));
 
         require_once dirname(__DIR__) . '/views/client/tickets.php';
     }
@@ -888,9 +909,9 @@ class ClientController
             exit;
         }
 
-        $replies = $this->db->fetchAll("
-            SELECT * FROM `vn_ticket_replies` WHERE `ticket_id` = ? ORDER BY `id` ASC
-        ", [$ticketId]);
+        $window = new PageWindow($_GET['page'] ?? null);
+        $replies = array_reverse($window->rows($this->db->fetchAll(
+            "SELECT * FROM vn_ticket_replies WHERE ticket_id = ? ORDER BY id DESC " . $window->limitSql(), [$ticketId])));
 
         require_once dirname(__DIR__) . '/views/client/ticket_detail.php';
     }
@@ -1050,7 +1071,7 @@ class ClientController
                             $renewal->remember((int)$invoice['id'], $previous, 'watch');
                         }
                         $updated = $this->db->update('vn_invoices', [
-                            'core_invoice_num' => $gateway['invoice_num'],
+                            'core_invoice_num' => $gateway['invoice_num'], 'check_after' => null,
                             'payment_method' => 'gateway'
                         ], "id = ? AND status = 'unpaid' AND core_invoice_num <=> ?", [$invoice['id'], $previous]);
                         if ($updated === 1 || $this->db->fetchOne(

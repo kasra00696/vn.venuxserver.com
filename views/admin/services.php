@@ -33,7 +33,7 @@ require __DIR__ . '/layout/header.php';
       <form method="get" action="<?= $url([]) ?>" class="service-filters">
         <?php if ($customerId): ?><input type="hidden" name="customer" value="<?= $customerId ?>"><?php endif; ?>
         <label>جستجوی سرویس یا مشتری
-          <input type="search" name="q" maxlength="100" value="<?= $escape($query) ?>" class="panel-field" placeholder="نام، شناسه، میزبان یا IP">
+          <input type="search" name="q" maxlength="100" value="<?= $escape($query) ?>" class="panel-field" placeholder="نام، ایمیل، فاکتور، شناسه، میزبان یا IP">
         </label>
         <label>وضعیت
           <select name="status" class="panel-field">

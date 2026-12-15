@@ -181,7 +181,7 @@ require __DIR__ . '/layout/header.php';
                 <option value="<?= $disk ?>"<?= ($specs['disk_type'] ?? '') === $disk ? ' selected' : '' ?>><?= strtoupper($disk) ?></option>
               <?php endforeach; ?>
             </select></label>
-            <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ منابع</button></div>
+            <div class="service-wide"><button class="panel-button" type="submit">بررسی مبلغ و تغییرات</button></div>
           </form>
         </details>
       <?php elseif ($canResize): ?>
@@ -203,7 +203,7 @@ require __DIR__ . '/layout/header.php';
                 تأیید می‌کنم که کاهش سهم منابع، به‌ویژه سقف فضای دیسک، ممکن است اجرای سرور بازی را متوقف کند.
               <?php endif; ?>
             </label>
-            <div class="service-wide"><button class="panel-button" type="submit">اعمال در پنل مقصد</button></div>
+            <div class="service-wide"><button class="panel-button" type="submit">بررسی مبلغ و تغییرات</button></div>
           </form>
         </details>
       <?php elseif ($canEditDisplayResources): ?>

@@ -15,6 +15,15 @@ final class SystemHealth
         );
     }
 
+    public function stalled(): array
+    {
+        return $this->db->fetchAll("SELECT id, order_number, delivery_state,
+            TIMESTAMPDIFF(MINUTE, COALESCE(delivery_since, created_at), NOW()) AS minutes
+            FROM vn_orders WHERE status = 'processing'
+              AND (delivery_state = 'review' OR COALESCE(delivery_since, created_at) <= NOW() - INTERVAL 15 MINUTE)
+            ORDER BY minutes DESC, id LIMIT 51");
+    }
+
     public function checks(): array
     {
         return [
@@ -37,6 +46,12 @@ final class SystemHealth
                     $configured > 0 && $configured === count($servers) ? 'پیکربندی موجود' : 'نیازمند بررسی',
                     sprintf('%d از %d مقصد فعال دارای پیکربندی قابل‌بارگذاری است. ارتباط زندهٔ مقصد سنجیده نشده است.', $configured, count($servers)),
                 ];
+            }),
+            'تحویل سفارش‌های پرداخت‌شده' => $this->check(function (): array {
+                $rows = $this->stalled();
+                return $rows ? ['نیازمند بررسی', 'تعداد سفارش‌های معطل یا ارجاع‌شده به پشتیبانی ' .
+                    (count($rows) > 50 ? 'بیش از ۵۰' : count($rows)) . ' · قدیمی‌ترین مورد ' . $rows[0]['minutes'] . ' دقیقه']
+                    : ['عادی', 'سفارشی در بررسی یا منتظر تحویل بیش از ۱۵ دقیقه نیست.'];
             }),
             'کران مالی' => $this->check(function (): array {
                 $last = $this->db->fetchColumn("SELECT setting_value FROM vn_settings WHERE setting_key = 'billing_last_success_at'");

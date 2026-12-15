@@ -4,11 +4,22 @@ use VnServer\Core\{AdminServiceSettings, Database, OrderDelivery, OrderPlacement
     RenewalPayment, SchemaMigrations, ServiceOperation, VenuxCoreBridge};
 
 if (PHP_SAPI !== 'cli' || empty($argv[1])) exit(2);
+ob_start();
+session_start();
+set_error_handler(static function ($level, $message, $file, $line) {
+    if (!(error_reporting() & $level)) return false;
+    throw new ErrorException($message, 0, $level, $file, $line);
+});
+putenv('VNSERVER_CONFIG_DIR=' . __DIR__ . '/no-local-config');
+putenv('VNSERVER_ADMIN_TOTP_1');
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI'] = '/';
 spl_autoload_register(static function ($class) {
     $parts = explode('\\', $class);
     if ($parts[0] !== 'VnServer') return;
     $name = array_pop($parts);
-    require dirname(__DIR__) . '/' . strtolower(implode('/', array_slice($parts, 1))) . "/$name.php";
+    $path = dirname(__DIR__) . '/' . strtolower(implode('/', array_slice($parts, 1))) . "/$name.php";
+    if (is_file($path)) require $path;
 });
 function check(bool $ok, string $message): void
 {
@@ -47,7 +58,7 @@ register_shutdown_function(static function () use ($pdo, $name) {
 });
 $pdo->exec("USE $name");
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === [1,2,3,4] && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === [1,2,3,4,5] && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -133,8 +144,12 @@ foreach (['pterodactyl', 'virtualizor'] as $module) {
     $db->beginTransaction();
     check(rejected(fn() => $delivery->closeRefundedServices($id)), "$module refund refused while server exists");
     $db->rollBack();
-    (new AdminServiceSettings($db))->save($sid, 1, ['section'=>'resources','confirm_resize'=>'1','cpu'=>'2',
-        'version'=>AdminServiceSettings::version($service($sid), 'resources')]);
+    $settings = new AdminServiceSettings($db);
+    $input = ['section'=>'resources','confirm_resize'=>'1','cpu'=>'2',
+        'version'=>AdminServiceSettings::version($service($sid), 'resources')];
+    $preview = $settings->preview($service($sid), $input);
+    check(rejected(fn() => $settings->save($sid, 1, $input + ['quote_signature'=>'stale'])), "$module stale preview rejected");
+    $settings->save($sid, 1, $input + ['quote_signature'=>$preview['signature']]);
     check(json_decode($service($sid)['specs'], true)['cpu'] === 2, "$module resize verified");
     foreach (['onSuspend'=>'suspended','onUnsuspend'=>'active','onTerminate'=>'terminated'] as $method=>$status) {
         $db->beginTransaction();
@@ -165,3 +180,4 @@ $db->beginTransaction();
 ServiceOperation::resolve($db, $serviceId, $op['key'], true, 1, 'verified');
 $db->commit();
 check(!$service($serviceId)['pending_operation'] && $service($serviceId)['specs'] === '{"cpu":4}', 'reconciled once');
+require __DIR__ . '/operations.php';

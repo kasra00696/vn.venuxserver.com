@@ -12,6 +12,17 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
 ?>
 
 <div class="max-w-7xl mx-auto w-full space-y-6">
+  <?php if ($stalled): ?>
+    <section class="vn-focus">
+      <h2>سفارش‌های نیازمند پیگیری تحویل</h2>
+      <?php foreach (array_slice($stalled, 0, 5) as $row): ?>
+        <a href="/admin/services?tab=orders&amp;order=<?= (int)$row['id'] ?>#order-<?= (int)$row['id'] ?>">
+          سفارش #<?= (int)$row['id'] ?> · <?= (int)$row['minutes'] ?> دقیقه از تأیید پرداخت
+        </a>
+      <?php endforeach; ?>
+      <a href="/admin/services?tab=orders&amp;stalled=1">همهٔ سفارش‌های معطل</a>
+    </section>
+  <?php endif; ?>
   <?php if ($operations || $paymentReviews): ?>
     <section class="rounded-xl border p-4 space-y-2">
       <h2 class="font-bold">موارد نیازمند بررسی</h2>
