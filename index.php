@@ -68,6 +68,7 @@ try {
     $router->post('/auth/register', [ClientController::class, 'startRegister']);
     $router->get('/auth/forgot-password', [ClientController::class, 'forgotPassword']);
     $router->post('/auth/forgot-password', [ClientController::class, 'forgotPassword']);
+    $router->get('/auth/session', [ClientController::class, 'checkPublicSession']);
     $router->get('/auth/callback', [ClientController::class, 'authCallback']);
     $router->get('/auth/logout', [ClientController::class, 'logout']);
 

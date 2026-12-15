@@ -30,7 +30,7 @@ class VenuxCoreBridge
             return ['success' => false];
         }
 
-        $data = ['code' => $code, 'redirect_uri' => VNSERVER_BASE_URL . '/auth/callback'];
+        $data = ['code' => $code, 'redirect_uri' => $this->browserCallback()];
         if ($verifier !== null) {
             $data['client_id'] = $this->clientId;
             $data['code_verifier'] = $verifier;
@@ -43,14 +43,29 @@ class VenuxCoreBridge
         return $response ?? ['success' => false];
     }
 
-    public function login(string $identifier, string $password): array
+    public function browserCallback(): string
     {
-        return $this->accountRequest('/api/auth.php?action=login', compact('identifier', 'password'));
+        return rtrim(VNSERVER_BASE_URL, '/') . '/auth/callback';
     }
 
-    public function register(array $fields): array
+    public function browserSessionUrl(): string
     {
-        return $this->accountRequest('/api/auth.php?action=register', $fields);
+        return rtrim($this->coreUrl, '/') . '/sso_session.php';
+    }
+
+    public function canCreateBrowserSession(): bool
+    {
+        return preg_match('/^[a-f0-9]{64}$/D', $this->apiSecret) === 1;
+    }
+
+    public function login(string $identifier, string $password, array $browser = []): array
+    {
+        return $this->accountRequest('/api/auth.php?action=login', compact('identifier', 'password') + $browser);
+    }
+
+    public function register(array $fields, array $browser = []): array
+    {
+        return $this->accountRequest('/api/auth.php?action=register', $fields + $browser);
     }
 
     public function resetPassword(string $action, array $fields): array

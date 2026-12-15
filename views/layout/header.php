@@ -40,6 +40,9 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261212">
   <script src="/assets/landing-navigation.js?v=20261211" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
+  <?php if ($canonical && \VnServer\Controllers\ClientController::shouldCheckPublicSession()): ?>
+    <script src="/assets/core-session.js" defer></script>
+  <?php endif; ?>
 </head>
 <body id="top" class="vn-site <?= !empty($configurator) ? 'vn-configurator' : '' ?>">
 <a class="vn-skip" href="#main-content">رفتن به محتوای اصلی</a>
