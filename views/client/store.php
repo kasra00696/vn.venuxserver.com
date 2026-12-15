@@ -145,20 +145,8 @@ $customTemplate = $customTemplate ?? null;
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           <?php foreach ($products as $p): ?>
             <?php
-              $isFree = !empty($p['is_free']) || (!empty($p['template_is_free']) && $p['pricing_type'] === 'template');
-              $monthlyToman = 0;
-              if (!$isFree) {
-                if ($p['pricing_type'] === 'template' && !empty($p['rate_cpu_core_irr'])) {
-                  $calcCpu = (int)($p['default_cpu'] ?? 2) * (int)$p['rate_cpu_core_irr'];
-                  $calcRam = (int)($p['default_ram_gb'] ?? 4) * (int)$p['rate_ram_gb_irr'];
-                  $diskRate = ($p['disk_type'] === 'ssd') ? (int)($p['rate_disk_ssd_irr'] ?? 18000) : (int)($p['rate_disk_nvme_irr'] ?? 35000);
-                  $calcDisk = (int)($p['default_disk_gb'] ?? 40) * $diskRate;
-                  $monthlyIrr = (int)($p['base_fee_irr'] ?? 0) + $calcCpu + $calcRam + $calcDisk;
-                  $monthlyToman = (int)floor($monthlyIrr / 10);
-                } else {
-                  $monthlyToman = (int)floor(((int)($p['price_monthly_irr'] ?? 0)) / 10);
-                }
-              }
+              $isFree = $p['store_price']['is_free'];
+              $monthlyToman = $p['store_price']['total_toman'];
             ?>
             <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--accent-vivid)] shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between space-y-6 group">
               
@@ -190,7 +178,7 @@ $customTemplate = $customTemplate ?? null;
                         <?= number_format($monthlyToman) ?>
                       </span>
                       <span class="text-[10px] font-bold text-[var(--text-muted)] mr-1">تومان</span>
-                      <span class="text-[10px] text-[var(--text-muted)] block mt-0.5">دوره پرداخت ماهانه</span>
+                      <span class="text-[10px] text-[var(--text-muted)] block mt-0.5"><?= !empty($p['is_onetime']) ? 'پرداخت یک‌باره' : 'دوره پرداخت ماهانه' ?></span>
                     <?php endif; ?>
                   </div>
 

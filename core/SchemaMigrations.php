@@ -26,6 +26,7 @@ final class SchemaMigrations
                 1 => $this->upgradeLegacySchema(...),
                 2 => $this->addServicePreferences(...),
                 3 => fn() => $this->ensureColumns('vn_services', ['display_specs' => 'JSON NULL']),
+                4 => $this->addBillingRecovery(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -43,6 +44,21 @@ final class SchemaMigrations
             $this->pdo->query("SELECT RELEASE_LOCK(CONCAT('vnserver:', SHA1(DATABASE())))");
         }
         return $applied;
+    }
+
+    private function addBillingRecovery(): void
+    {
+        $this->ensureColumns('vn_services', ['pending_operation' => 'JSON NULL']);
+        $this->ensureColumns('vn_orders', ['reservation_until' => 'DATETIME NULL']);
+        $this->pdo->exec("UPDATE vn_orders SET reservation_until = DATE_ADD(created_at, INTERVAL 30 MINUTE)
+            WHERE reservation_until IS NULL AND status = 'pending_payment' AND payment_method = 'gateway' AND core_invoice_num IS NULL");
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS vn_renewal_attempts (
+            reference VARBINARY(100) PRIMARY KEY,
+            invoice_id BIGINT UNSIGNED NOT NULL,
+            state VARCHAR(24) NOT NULL,
+            checked_at DATETIME NULL,
+            INDEX (invoice_id), INDEX (state, checked_at)
+        ) ENGINE=InnoDB");
     }
 
     private function upgradeLegacySchema(): void

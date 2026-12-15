@@ -46,6 +46,7 @@ if (\VnServer\Core\ServiceCredentials::available()) {
 
 $delivery = new \VnServer\Core\OrderDelivery($db, $coreBridge);
 $errors = 0;
+$delivery->expireReservations();
 foreach ($db->fetchAll("SELECT * FROM vn_orders WHERE (status = 'pending_payment' AND (core_invoice_num IS NOT NULL OR payment_method = 'free'))
     OR (status IN ('processing', 'failed') AND delivery_state IS NULL AND core_invoice_num IS NOT NULL AND payment_method = 'gateway')
     ORDER BY updated_at LIMIT 100") as $order) {
@@ -82,6 +83,7 @@ foreach ($db->fetchAll("SELECT id, delivery_state FROM vn_orders WHERE status = 
 }
 
 $renewal = new \VnServer\Core\RenewalPayment($db, $coreBridge);
+$renewal->checkOldAttempts();
 foreach ($db->fetchAll("SELECT i.* FROM vn_invoices i JOIN vn_services s ON i.service_id = s.id
     WHERE i.type = 'renewal' AND ((i.payment_method = 'gateway' AND i.core_invoice_num IS NOT NULL)
         OR (i.payment_method = 'free' AND i.status = 'paid'))
@@ -116,7 +118,7 @@ foreach ($dueServices as $service) {
         $serviceId = (int)$service['id'];
         $service = $db->fetchOne(
             "SELECT s.*, p.name AS product_name FROM vn_services s JOIN vn_products p ON p.id = s.product_id
-             WHERE s.id = ? AND s.status = 'active' AND s.is_recurring = 1 AND (s.module_server_id IS NOT NULL OR p.is_onetime = 0) AND s.next_due_date <= ? FOR UPDATE",
+             WHERE s.id = ? AND s.pending_operation IS NULL AND s.status = 'active' AND s.is_recurring = 1 AND (s.module_server_id IS NOT NULL OR p.is_onetime = 0) AND s.next_due_date <= ? FOR UPDATE",
             [$serviceId, $today]
         );
         if (!$service || $db->fetchOne(
@@ -136,7 +138,7 @@ foreach ($dueServices as $service) {
         echo "سرویس #{$serviceId} ({$service['server_name']}): مبلغ تمدید: " . number_format($renewalTotalIrr / 10) . " تومان\n";
 
         $free = $renewalTotalIrr === 0;
-        if (!$free && ($renewalTotalIrr < 10000 || $renewalTotalIrr % 10 !== 0)) {
+        if (!PricingEngine::payable($renewalTotalIrr, $free)) {
             throw new \RuntimeException("Renewal amount cannot be paid via gateway for service $serviceId");
         }
         $db->insert('vn_invoices', [
@@ -154,7 +156,7 @@ foreach ($dueServices as $service) {
         $db->commit();
     } catch (\Throwable $error) {
         ++$errors;
-        $db->rollBack();
+        if ($db->getPdo()->inTransaction()) $db->rollBack();
         error_log("Renewal failed: " . $error->getMessage());
     }
 }
@@ -180,7 +182,7 @@ foreach ($expiredServices as $expService) {
     try {
         $serviceId = (int)$expService['id'];
         $expService = $db->fetchOne(
-            "SELECT * FROM vn_services WHERE id = ? AND status = 'active' AND module <> 'manual'
+            "SELECT * FROM vn_services WHERE id = ? AND pending_operation IS NULL AND status = 'active' AND module <> 'manual'
              AND is_recurring = 1 AND skip_auto_suspend = 0 AND next_due_date < ? FOR UPDATE",
             [$serviceId, $suspendCutoffDate]
         );
@@ -188,43 +190,27 @@ foreach ($expiredServices as $expService) {
             $db->commit();
             continue;
         }
-        $payment = $db->fetchOne("SELECT status, core_invoice_num FROM vn_invoices WHERE service_id = ? AND due_date = ? AND type = 'renewal' ORDER BY id DESC LIMIT 1", [$serviceId, $expService['next_due_date']]);
+        $payment = $db->fetchOne("SELECT * FROM vn_invoices WHERE service_id = ? AND due_date = ? AND type = 'renewal' ORDER BY id DESC LIMIT 1", [$serviceId, $expService['next_due_date']]);
         if (!$payment) {
             $db->commit();
             continue;
         }
-        if ($payment['status'] === 'paid' || !empty($payment['core_invoice_num'])) {
-            $gateway = !empty($payment['core_invoice_num']) ? $coreBridge->getInvoiceStatus($payment['core_invoice_num']) : [];
-            if (($payment['status'] ?? '') === 'paid' || empty($gateway['success'])
-                || !in_array($gateway['invoice']['status'] ?? '', ['cancelled', 'failed'], true)) {
-                $db->commit();
-                continue;
-            }
-        }
-        $moduleKey = $expService['module'];
-        $expService['module_data'] = json_decode($expService['module_data'] ?? '{}', true) ?: [];
-
-        // فراخوانی درایور ماژول برای ساسپند سرور با مشخصات نود اصلی
-        $module = (new \VnServer\Core\ModuleRegistry($db))->forService($expService);
-        if (!$module || empty($module->onSuspend($expService)['success'])) {
-            ++$errors;
-            error_log("Infrastructure operation not confirmed for service {$serviceId}");
+        if ($payment['status'] === 'paid' || !$renewal->safeToClose($payment)) {
             $db->commit();
             continue;
         }
-
-        $db->update('vn_services', [
+        \VnServer\Core\ServiceOperation::lifecycle($db, $expService, 'onSuspend', [
             'status'         => 'suspended',
             'suspended_at'   => $nowTime,
             'suspend_reason' => 'billing_overdue',
             'billing_notice_sent_at' => null
-        ], 'id = ?', [$serviceId]);
+        ]);
 
         echo "-> سرویس #{$serviceId} به علت عدم پرداخت تعلیق گردید.\n";
         $db->commit();
     } catch (\Throwable $error) {
         ++$errors;
-        $db->rollBack();
+        if ($db->getPdo()->inTransaction()) $db->rollBack();
         error_log("Infrastructure state update failed: " . $error->getMessage());
     }
 }
@@ -261,7 +247,7 @@ foreach ($servicesToTerminate as $termService) {
     try {
         $serviceId = (int)$termService['id'];
         $termService = $db->fetchOne(
-            "SELECT * FROM vn_services WHERE id = ? AND status = 'suspended' AND suspend_reason = 'billing_overdue'
+            "SELECT * FROM vn_services WHERE id = ? AND pending_operation IS NULL AND status = 'suspended' AND suspend_reason = 'billing_overdue'
              AND skip_auto_terminate = 0 AND billing_notice_sent_at <= ? AND suspended_at <= ? FOR UPDATE",
             [$serviceId, $terminateCutoffDate, $terminateCutoffDate]
         );
@@ -269,46 +255,25 @@ foreach ($servicesToTerminate as $termService) {
             $db->commit();
             continue;
         }
-        $renewal = $db->fetchOne(
-            "SELECT status, core_invoice_num FROM vn_invoices
+        $lastInvoice = $db->fetchOne(
+            "SELECT * FROM vn_invoices
              WHERE service_id = ? AND due_date = ? AND type = 'renewal' AND status IN ('unpaid', 'paid')
                ORDER BY id DESC LIMIT 1",
             [$serviceId, $termService['next_due_date']]
         );
-        if (!$renewal || $renewal['status'] === 'paid') {
+        if (!$lastInvoice || $lastInvoice['status'] === 'paid' || !$renewal->safeToClose($lastInvoice)) {
             $db->commit();
             continue;
         }
-        if ($renewal['core_invoice_num']) {
-            $gateway = $coreBridge->getInvoiceStatus($renewal['core_invoice_num']);
-            if (($gateway['success'] ?? false) !== true
-                || !in_array($gateway['invoice']['status'] ?? '', ['cancelled', 'failed'], true)) {
-                error_log("Termination deferred while renewal payment is unresolved for service {$serviceId}");
-                $db->commit();
-                continue;
-            }
-        }
-        $moduleKey = $termService['module'];
-        $termService['module_data'] = json_decode($termService['module_data'] ?? '{}', true) ?: [];
-
-        $module = (new \VnServer\Core\ModuleRegistry($db))->forService($termService);
-        if (!$module || empty($module->onTerminate($termService)['success'])) {
-            ++$errors;
-            error_log("Infrastructure operation not confirmed for service {$serviceId}");
-            $db->commit();
-            continue;
-        }
-
-        $db->update('vn_services', [
-            'status'        => 'terminated',
-            'terminated_at' => $nowTime
-        ], 'id = ?', [$serviceId]);
+        \VnServer\Core\ServiceOperation::lifecycle($db, $termService, 'onTerminate', [
+            'status' => 'terminated', 'terminated_at' => date('Y-m-d H:i:s'),
+        ]);
 
         echo "-> سرور #{$serviceId} به طور کامل پاکسازی و آزاد شد.\n";
         $db->commit();
     } catch (\Throwable $error) {
         ++$errors;
-        $db->rollBack();
+        if ($db->getPdo()->inTransaction()) $db->rollBack();
         error_log("Infrastructure state update failed: " . $error->getMessage());
     }
 }

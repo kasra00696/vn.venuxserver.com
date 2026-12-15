@@ -22,6 +22,9 @@ $serviceStatuses = [
     <?php
     $serviceId = (int)$svc['id'];
     [$statusLabel, $statusClass] = $serviceStatuses[$svc['status']] ?? ['نامشخص', 'bg-[var(--bg-card)] text-[var(--text-secondary)]'];
+    if (!empty($svc['pending_operation'])) {
+        [$statusLabel, $statusClass] = ['در دست بررسی', 'bg-amber-500/10 service-card-warning'];
+    }
     $ip = trim($svc['ip_address'] ?? '');
     $hostname = trim($svc['hostname'] ?? '');
     $name = trim($svc['server_name'] ?? '');

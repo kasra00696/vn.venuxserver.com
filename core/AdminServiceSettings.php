@@ -48,6 +48,7 @@ final class AdminServiceSettings
             if (!$service) {
                 throw new DomainException('سرویس یافت نشد.');
             }
+            ServiceOperation::guard($service);
             if ($section !== 'note' && !in_array($service['status'], ['active', 'suspended'], true)) {
                 throw new DomainException('تنظیمات فقط برای سرویس فعال یا معلق قابل ویرایش است.');
             }
@@ -61,7 +62,7 @@ final class AdminServiceSettings
             $patch = match ($section) {
                 'profile' => ['server_name' => self::field($input, 'server_name', 150, true)],
                 'connection' => $this->connection($service, $input),
-                'resources' => $this->resources($service, $input),
+                'resources' => $this->resources($service, $input, $staffId),
                 'display_resources' => $this->displayResources($service, $input),
                 'billing' => $this->billing($service, $input),
                 'note' => ['staff_note' => self::note($input)],
@@ -87,7 +88,7 @@ final class AdminServiceSettings
             }
             return $patch ? 'تنظیمات سرویس ذخیره شد.' : 'مقادیر از قبل ثبت شده‌اند.';
         } catch (\Throwable $error) {
-            $this->db->rollBack();
+            if ($this->db->getPdo()->inTransaction()) $this->db->rollBack();
             throw $error;
         }
     }
@@ -125,7 +126,7 @@ final class AdminServiceSettings
         return $patch;
     }
 
-    private function resources(array $service, array $input): array
+    private function resources(array $service, array $input, int $staffId): array
     {
         $specs = self::decode($service['specs']);
         $manual = $service['module'] === 'manual';
@@ -160,7 +161,11 @@ final class AdminServiceSettings
             if (!$driver || !$driver->canResizeResources($service)) {
                 throw new DomainException('تغییر منابع به سرویس فعال و اتصال معتبر به پنل مقصد نیاز دارد.');
             }
-            $driver->resizeResources($service, $requested);
+            ServiceOperation::run($this->db, $service, 'resize', $patch, static function () use ($driver, $service, $requested) {
+                $driver->resizeResources($service, $requested);
+                return true;
+            }, $staffId);
+            return [];
         }
         return $patch;
     }

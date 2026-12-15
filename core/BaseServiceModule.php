@@ -16,6 +16,16 @@ abstract class BaseServiceModule
         return new static($config);
     }
 
+    public function confirmsAbsence(array $service): bool
+    {
+        return false;
+    }
+
+    public function confirmsLifecycle(array $service, string $method): bool
+    {
+        return false;
+    }
+
     public function onPendingReadiness(array $service, array $ready): ?string
     {
         return null;

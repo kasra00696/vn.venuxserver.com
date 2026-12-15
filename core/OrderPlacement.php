@@ -19,6 +19,9 @@ final class OrderPlacement
         $hostname = $specs['hostname'] ?? '';
         $cycle = $calc['billing_cycle'];
         $osExtra = $amount - $calc['total_irr'];
+        if (!PricingEngine::payable($amount, $free)) {
+            throw new \DomainException('مبلغ این سفارش قابل پرداخت نیست.');
+        }
         $this->db->beginTransaction();
         try {
             $this->db->query('INSERT INTO vn_users (id) VALUES (?) ON DUPLICATE KEY UPDATE id = VALUES(id)', [$userId]);
@@ -76,6 +79,9 @@ final class OrderPlacement
                 'total_amount_irr' => $amount,
                 'payment_method' => $free ? 'free' : 'gateway',
             ]);
+            if (!$free) {
+                $this->db->query('UPDATE vn_orders SET reservation_until = DATE_ADD(NOW(), INTERVAL 30 MINUTE) WHERE id = ?', [$id]);
+            }
             $this->db->commit();
             return $id;
         } catch (\Throwable $error) {

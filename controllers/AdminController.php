@@ -142,9 +142,14 @@ class AdminController
             return;
         }
 
+        $operations = $this->db->fetchAll("SELECT id FROM vn_services WHERE pending_operation IS NOT NULL ORDER BY id");
+        $paymentReviews = $this->db->fetchAll("SELECT a.reference, i.service_id, i.invoice_number,
+            (i.status <> 'paid' OR BINARY i.core_invoice_num <> BINARY a.reference) AS extra_payment
+            FROM vn_renewal_attempts a
+            JOIN vn_invoices i ON i.id = a.invoice_id WHERE a.state = 'review' ORDER BY a.checked_at");
         $totalServices     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services`");
         $activeServices    = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` WHERE `status` = 'active'");
-        $pendingOrders     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_orders` WHERE `status` = 'pending_payment'");
+        $pendingOrders     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_orders` WHERE `status` = 'pending_payment' AND COALESCE(delivery_state, '') <> 'payment_expired'");
         $openTickets       = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_tickets` WHERE `status` IN ('open', 'customer_reply')");
         $monthlyRevenueIrr = (int)$this->db->fetchColumn("SELECT SUM(`current_monthly_rate_irr`) FROM `vn_services` WHERE `status` = 'active'");
 
@@ -500,9 +505,10 @@ class AdminController
                     $costIp   = $extraIps * $rateExtraIpIrr;
 
                     $m = $baseFeeIrr + $costCpu + $costRam + $costDisk + $costIp;
-                    $q = (int)floor($m * 3 * 0.95);
-                    $s = (int)floor($m * 6 * 0.90);
-                    $a = (int)floor($m * 12 * 0.85);
+                    $m = \VnServer\Core\PricingEngine::wholeToman($m);
+                    $q = $m * 3 - \VnServer\Core\PricingEngine::cycleDiscount($m * 3, 5);
+                    $s = $m * 6 - \VnServer\Core\PricingEngine::cycleDiscount($m * 6, 10);
+                    $a = $m * 12 - \VnServer\Core\PricingEngine::cycleDiscount($m * 12, 15);
 
                     $this->db->update('vn_products', [
                         'is_free'              => 0,
@@ -955,7 +961,9 @@ class AdminController
             ));
         }
         $openOrders = "WHERE (o.status IN ('processing', 'failed')
-            OR (o.status = 'pending_payment' AND o.core_invoice_num IS NOT NULL))";
+            OR (o.delivery_state = 'refunded' AND EXISTS (
+                SELECT 1 FROM vn_services rs WHERE rs.order_id = o.id AND rs.status = 'pending'))
+            OR (o.status = 'pending_payment' AND (o.core_invoice_num IS NOT NULL OR COALESCE(o.delivery_state, '') <> 'payment_expired')))";
         $orderFilters = $customerId ? [$customerId] : [];
         if ($orderFilters) {
             $openOrders .= ' AND o.user_id = ?';
@@ -1053,6 +1061,13 @@ class AdminController
             );
             $invoice = $this->db->fetchOne("SELECT * FROM vn_invoices WHERE order_id = ? AND type = 'new_service' FOR UPDATE", [$id]);
             $service = $this->db->fetchOne('SELECT * FROM vn_services WHERE order_id = ? FOR UPDATE', [$id]);
+            if ($action === 'close-refunded' && ($order['status'] ?? '') === 'cancelled'
+                && $order['delivery_state'] === 'refunded' && ($invoice['status'] ?? '') === 'refunded') {
+                (new \VnServer\Core\OrderDelivery($this->db, $this->coreBridge))->closeRefundedServices($id);
+                $this->db->commit();
+                $_SESSION['flash_success'] = 'وضعیت سرویس بازپرداخت‌شده بررسی و ثبت شد.';
+                $this->returnToOrderQueue($id);
+            }
             if (!$order || !$invoice || $invoice['status'] !== 'paid' || $note === '' || strlen($note) > 500
                 || !($order['delivery_state'] === 'review' || ($order['delivery_state'] === 'creating' && $order['stale']))) {
                 throw new \DomainException('وضعیت سفارش یا مرجع بررسی معتبر نیست.');
@@ -1066,6 +1081,10 @@ class AdminController
                 if (!$handler) throw new \DomainException('ماژول برای بررسی مجدد در دسترس نیست.');
                 $handler->retry($product, $service, $order, $id, $patch);
             } elseif ($action === 'refund' && empty($service['server_identifier']) && (int)$invoice['amount_irr'] > 0) {
+                if ($order['delivery_state'] !== 'review') {
+                    throw new \DomainException('ابتدا منتظر پایان بررسی خودکار ساخت بمانید.');
+                }
+                (new \VnServer\Core\OrderDelivery($this->db, $this->coreBridge))->closeRefundedServices($id);
                 $this->db->update('vn_invoices', ['status' => 'refunded'], 'id = ?', [$invoice['id']]);
                 $patch = ['status' => 'cancelled', 'delivery_state' => 'refunded'];
             } else {
@@ -1106,6 +1125,34 @@ class AdminController
                 throw new \DomainException('سرویس یافت نشد.');
             }
             $status = $service['status'] ?? '';
+            if ($action === 'payment-review') {
+                $reference = trim((string)($_POST['reference'] ?? ''));
+                $evidence = trim((string)($_POST['evidence'] ?? ''));
+                if (!$reference || !$evidence || strlen($evidence) > 160 || $this->db->query(
+                    "UPDATE vn_renewal_attempts a JOIN vn_invoices i ON i.id = a.invoice_id
+                     SET a.state = 'resolved' WHERE i.service_id = ? AND a.reference = ? AND a.state = 'review'
+                     AND (i.status <> 'paid' OR BINARY i.core_invoice_num <> BINARY a.reference)",
+                    [$serviceId, $reference]
+                )->rowCount() !== 1) {
+                    throw new \DomainException('پرداخت اصلی تا اعمال تمدید باز می‌ماند. مرجع رسیدگی را بررسی کنید.');
+                }
+                $this->logAdminServiceAction($service, 'payment_review', $reference . ' / ' . $evidence);
+                $this->db->commit();
+                $_SESSION['flash_success'] = 'مرجع رسیدگی مالی ثبت شد.';
+                $this->returnToService($serviceId);
+            }
+            if ($action === 'reconcile') {
+                $resolution = $_POST['resolution'] ?? '';
+                if (!in_array($resolution, ['applied', 'unchanged'], true) || ($_POST['verified'] ?? '') !== '1') {
+                    throw new \DomainException('وضعیت مقصد را تأیید کنید.');
+                }
+                \VnServer\Core\ServiceOperation::resolve($this->db, $serviceId, (string)($_POST['key'] ?? ''),
+                    $resolution === 'applied', StaffAccess::userId(), trim((string)($_POST['reference'] ?? '')));
+                $this->db->commit();
+                $_SESSION['flash_success'] = 'نتیجهٔ تطبیق ثبت شد.';
+                $this->returnToService($serviceId);
+            }
+            \VnServer\Core\ServiceOperation::guard($service);
             if ($action === 'bind') {
                 $targetId = filter_var($_POST['module_server_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
                 $target = $targetId ? $this->db->fetchOne('SELECT id FROM vn_module_servers WHERE id = ? AND module = ?', [$targetId, $service['module']]) : null;
@@ -1148,7 +1195,7 @@ class AdminController
                     throw new \DomainException('حذف دائمی سرویس را تأیید کنید.');
                 }
                 $renewals = $this->db->fetchAll(
-                    "SELECT id, status, core_invoice_num, due_date FROM vn_invoices WHERE service_id = ?
+                    "SELECT * FROM vn_invoices WHERE service_id = ?
                      AND type = 'renewal' AND (status = 'unpaid' OR (status = 'paid' AND due_date >= ?)) FOR UPDATE",
                     [$serviceId, $service['next_due_date']]
                 );
@@ -1156,11 +1203,8 @@ class AdminController
                     if ($renewal['status'] === 'paid') {
                         throw new \DomainException('تمدید پرداخت‌شده در انتظار اعمال است. پیش از حذف، آن را بررسی کنید.');
                     }
-                    if ($renewal['core_invoice_num']) {
-                        $gateway = $this->coreBridge->getInvoiceStatus($renewal['core_invoice_num']);
-                        if (empty($gateway['success']) || !in_array($gateway['invoice']['status'] ?? '', ['failed', 'cancelled'], true)) {
-                            throw new \DomainException('وضعیت پرداخت تمدید هنوز قطعی نیست و سرویس حذف نشد.');
-                        }
+                    if (!(new \VnServer\Core\RenewalPayment($this->db, $this->coreBridge))->safeToClose($renewal)) {
+                        throw new \DomainException('وضعیت پرداخت تمدید هنوز قطعی نیست و سرویس حذف نشد.');
                     }
                 }
             }
@@ -1168,22 +1212,19 @@ class AdminController
                 if (($_POST['external_confirmed'] ?? null) !== '1') {
                     throw new \DomainException('ابتدا تغییر را روی سرور دستی انجام دهید و سپس تأیید کنید.');
                 }
-            } else {
-                $driver = (new \VnServer\Core\ModuleRegistry($this->db))->forService($service);
-                if (!$driver || empty($driver->$method($service)['success'])) {
-                    throw new \DomainException('کنترل‌پنل تغییر وضعیت را تأیید نکرد.');
+                $this->db->update('vn_services', $patch, 'id = ?', [$serviceId]);
+                if ($action === 'terminate') {
+                    $this->db->update('vn_invoices', ['status' => 'cancelled'],
+                        "service_id = ? AND type = 'renewal' AND status = 'unpaid'", [$serviceId]);
                 }
+                $this->logAdminServiceAction($service, $action, $patch['status']);
+            } else {
+                \VnServer\Core\ServiceOperation::lifecycle($this->db, $service, $method, $patch, StaffAccess::userId());
             }
-            $this->db->update('vn_services', $patch, 'id = ?', [$serviceId]);
-            if ($action === 'terminate') {
-                $this->db->update('vn_invoices', ['status' => 'cancelled'],
-                    "service_id = ? AND type = 'renewal' AND status = 'unpaid'", [$serviceId]);
-            }
-            $this->logAdminServiceAction($service, $action, $patch['status']);
             $this->db->commit();
             $_SESSION['flash_success'] = 'وضعیت سرویس به‌روز شد.';
         } catch (\Throwable $error) {
-            $this->db->rollBack();
+            if ($this->db->getPdo()->inTransaction()) $this->db->rollBack();
             if (!$error instanceof \DomainException) {
                 throw $error;
             }
@@ -1794,7 +1835,7 @@ class AdminController
             $usedInServices = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` s JOIN `vn_products` p ON s.product_id = p.id WHERE s.module_server_id = ? OR (s.module_server_id IS NULL AND p.server_id = ?)", [$serverId, $serverId]);
 
             $usedInOrders = (int)$this->db->fetchColumn(
-                "SELECT COUNT(*) FROM vn_orders WHERE status IN ('pending_payment', 'processing') AND JSON_UNQUOTE(JSON_EXTRACT(product_snapshot, '$.server_id')) = ?",
+                "SELECT COUNT(*) FROM vn_orders WHERE status IN ('pending_payment', 'processing') AND COALESCE(delivery_state, '') <> 'payment_expired' AND JSON_UNQUOTE(JSON_EXTRACT(product_snapshot, '$.server_id')) = ?",
                 [(string)$serverId]
             );
             if ($usedInProducts > 0 || $usedInServices > 0 || $usedInOrders > 0) {

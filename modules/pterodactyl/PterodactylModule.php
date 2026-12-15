@@ -471,6 +471,26 @@ class PterodactylModule extends BaseServiceModule
         }
     }
 
+    public function confirmsAbsence(array $service): bool
+    {
+        return !$this->lookupProvision($service, $http) && $http === 404;
+    }
+
+    public function confirmsLifecycle(array $service, string $method): bool
+    {
+        $data = json_decode($service['module_data'] ?? '', true);
+        $id = (int)($data['pterodactyl_server_id'] ?? 0);
+        if (!$id) return false;
+        $server = $this->callPanelApi('GET', $this->panelUrl . "/api/application/servers/$id", [
+            'Authorization: Bearer ' . $this->apiKey, 'Accept: application/json',
+        ], null, 8, $diagnostic)['attributes'] ?? [];
+        if ($method === 'onTerminate') {
+            return ($diagnostic['http'] ?? 0) === 404;
+        }
+        return ($server['identifier'] ?? '') === $service['server_identifier']
+            && is_bool($server['suspended'] ?? null) && $server['suspended'] === ($method === 'onSuspend');
+    }
+
     public function onSuspend(array $serviceData): array
     {
         $moduleData = is_array($serviceData['module_data']) ? $serviceData['module_data'] : (json_decode($serviceData['module_data'] ?? '{}', true) ?: []);

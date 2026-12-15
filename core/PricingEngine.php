@@ -20,6 +20,22 @@ class PricingEngine
         'annually'      => ['months' => 12, 'discount_percent' => 15, 'label' => 'سالانه (۱۵٪ تخفیف)']
     ];
 
+    /** Round positive charges to the nearest whole toman without floats. */
+    public static function wholeToman(int $irr): int
+    {
+        return intdiv($irr + 5, 10) * 10;
+    }
+
+    public static function cycleDiscount(int $subtotal, int $percent): int
+    {
+        return self::wholeToman(intdiv($subtotal * $percent, 100));
+    }
+
+    public static function payable(int $irr, bool $free): bool
+    {
+        return ($irr === 0 && $free) || ($irr >= 10000 && $irr % 10 === 0);
+    }
+
     public function __construct()
     {
         $this->db = Database::getInstance();
@@ -244,12 +260,12 @@ class PricingEngine
         }
 
         if ($hasCustomCyclePrice) {
-            $subtotalBeforeCycleDiscount = $customCyclePriceIrr;
+            $subtotalBeforeCycleDiscount = self::wholeToman($customCyclePriceIrr);
             $cycleDiscountAmount = 0;
-            $subtotalIrr = $customCyclePriceIrr;
+            $subtotalIrr = $subtotalBeforeCycleDiscount;
         } else {
-            $subtotalBeforeCycleDiscount = $monthlyTotalIrr * $months;
-            $cycleDiscountAmount = (int)floor($subtotalBeforeCycleDiscount * ($cycleDiscountPercent / 100));
+            $subtotalBeforeCycleDiscount = self::wholeToman($monthlyTotalIrr * $months);
+            $cycleDiscountAmount = self::cycleDiscount($subtotalBeforeCycleDiscount, $cycleDiscountPercent);
             $subtotalIrr = $subtotalBeforeCycleDiscount - $cycleDiscountAmount;
         }
 
@@ -410,7 +426,7 @@ class PricingEngine
         // محاسبه مبلغ کسر تخفیف
         $discountAmount = 0;
         if ($coupon['type'] === 'percent') {
-            $discountAmount = (int)floor($subtotalIrr * ((int)$coupon['value'] / 100));
+            $discountAmount = intdiv($subtotalIrr * (int)$coupon['value'], 100);
             if (!empty($coupon['max_discount_irr']) && $discountAmount > (int)$coupon['max_discount_irr']) {
                 $discountAmount = (int)$coupon['max_discount_irr'];
             }
@@ -418,7 +434,8 @@ class PricingEngine
             $discountAmount = (int)$coupon['value'];
         }
 
-        $discountAmount = min($subtotalIrr, $discountAmount);
+        // Never exceed a coupon cap or turn a partial discount into a free order.
+        $discountAmount = intdiv(min($subtotalIrr, $discountAmount), 10) * 10;
 
         return [
             'valid'               => true,

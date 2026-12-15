@@ -12,6 +12,28 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
 ?>
 
 <div class="max-w-7xl mx-auto w-full space-y-6">
+  <?php if ($operations || $paymentReviews): ?>
+    <section class="rounded-xl border p-4 space-y-2">
+      <h2 class="font-bold">موارد نیازمند بررسی</h2>
+      <?php foreach ($operations as $row): ?>
+        <p><a href="/<?= htmlspecialchars($adminSlug) ?>/services/<?= (int)$row['id'] ?>">تطبیق عملیات سرویس #<?= (int)$row['id'] ?></a></p>
+      <?php endforeach; ?>
+      <?php foreach ($paymentReviews as $row): ?>
+        <p><a href="/<?= htmlspecialchars($adminSlug) ?>/services/<?= (int)$row['service_id'] ?>">بررسی مالی تمدید سرویس #<?= (int)$row['service_id'] ?></a>
+          <bdi><?= htmlspecialchars($row['invoice_number'] . ' / ' . $row['reference']) ?></bdi></p>
+        <?php if ($row['extra_payment']): ?>
+        <form method="post" action="/<?= htmlspecialchars($adminSlug) ?>/services/<?= (int)$row['service_id'] ?>/action/payment-review">
+          <?= \VnServer\Core\Csrf::field() ?>
+          <input type="hidden" name="reference" value="<?= htmlspecialchars($row['reference']) ?>">
+          <input required maxlength="160" name="evidence" placeholder="مرجع رسیدگی به پرداخت اضافی">
+          <button type="submit">ثبت رسیدگی خارج از پنل</button>
+        </form>
+        <?php else: ?>
+          <p>تا زمان اعمال تمدید، علت تعلیق و وضعیت سرویس را بررسی کنید.</p>
+        <?php endif; ?>
+      <?php endforeach; ?>
+    </section>
+  <?php endif; ?>
   
   <!-- Section Header -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">

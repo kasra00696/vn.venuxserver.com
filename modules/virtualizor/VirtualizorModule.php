@@ -409,6 +409,26 @@ class VirtualizorModule extends BaseServiceModule
         return is_numeric($space) && (float)$space > 0 ? (float)$space : null;
     }
 
+    public function confirmsAbsence(array $service): bool
+    {
+        return !empty($service['hostname']) && $this->hostnameExists($service['hostname']) === false;
+    }
+
+    public function confirmsLifecycle(array $service, string $method): bool
+    {
+        $id = (int)$service['server_identifier'];
+        $servers = $this->findServers(['vpsid' => $id]);
+        if ($method === 'onTerminate') {
+            return $id > 0 && $servers === [];
+        }
+        foreach ($servers ?? [] as $server) {
+            if ((int)($server['vpsid'] ?? 0) === $id && isset($server['suspended'])) {
+                return (string)$server['suspended'] === ($method === 'onSuspend' ? '1' : '0');
+            }
+        }
+        return false;
+    }
+
     public function onSuspend(array $serviceData): array
     {
         $moduleData = is_array($serviceData['module_data']) ? $serviceData['module_data'] : (json_decode($serviceData['module_data'] ?? '{}', true) ?: []);
@@ -538,7 +558,7 @@ class VirtualizorModule extends BaseServiceModule
     {
         $url = $this->panelUrl . '/index.php?act=vs&api=json&' . http_build_query($filters);
         $response = $this->callVirtualizorApi($url);
-        return is_array($response['vs'] ?? null) ? $response['vs'] : null;
+        return empty($response['error']) && is_array($response['vs'] ?? null) ? $response['vs'] : null;
     }
 
     public function hostnameExists(string $hostname): ?bool

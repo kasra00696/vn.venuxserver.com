@@ -28,7 +28,7 @@ final class Checkout extends \VnServer\Core\ModuleCheckout
         }
         foreach ($osTemplates as $template) {
             if ($template['slug'] === $selectedOs) {
-                $priceData['total_irr'] += (int)$template['price_extra_irr'];
+                $priceData['total_irr'] += \VnServer\Core\PricingEngine::wholeToman((int)$template['price_extra_irr']);
                 $priceData['total_toman'] = intdiv($priceData['total_irr'], 10);
                 $priceData['is_free'] = $priceData['total_irr'] === 0 && $priceData['is_free'];
                 break;

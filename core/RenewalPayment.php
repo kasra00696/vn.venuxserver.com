@@ -6,23 +6,119 @@ final class RenewalPayment
 {
     public function __construct(private Database $db, private VenuxCoreBridge $bridge) {}
 
-    public function recordGatewayPayment(array $invoice): bool
+    public static function eligible(array $row): bool
     {
-        $reference = $invoice['core_invoice_num'];
-        if (!$reference) {
-            return false;
+        return !empty($row['is_recurring']) && empty($row['pending_operation'])
+            && ($row['service_status'] === 'active'
+                || ($row['service_status'] === 'suspended' && $row['suspend_reason'] === 'billing_overdue'))
+            && $row['due_date'] === $row['next_due_date'];
+    }
+
+    public function status(array $invoice, bool $verifyExpired = false): ?string
+    {
+        $ref = $invoice['core_invoice_num'];
+        if (!$ref) return null;
+        $result = $this->bridge->getInvoiceStatus($ref);
+        if ($verifyExpired && ($result['invoice']['status'] ?? '') === 'expired') {
+            $result = $this->bridge->verifyInvoice($ref);
         }
-        $result = $this->bridge->getInvoiceStatus($reference);
-        $paid = $result['invoice'] ?? [];
-        if (empty($result['success']) || ($paid['status'] ?? '') !== 'paid'
-            || ($paid['invoice_num'] ?? '') !== $reference
-            || ($paid['client_order_id'] ?? '') !== $invoice['invoice_number']
-            || (string)($paid['amount_irr'] ?? '') !== (string)$invoice['amount_irr']) {
-            return false;
+        $row = $result['invoice'] ?? [];
+        if (($result['success'] ?? false) !== true || ($row['invoice_num'] ?? '') !== $ref
+            || ($row['client_order_id'] ?? '') !== $invoice['invoice_number']
+            || (string)($row['amount_irr'] ?? '') !== (string)$invoice['amount_irr']) {
+            return null;
         }
-        $this->db->update('vn_invoices', ['status' => 'paid', 'paid_at' => date('Y-m-d H:i:s')],
-            "id = ? AND status = 'unpaid' AND core_invoice_num = ?", [$invoice['id'], $reference]);
+        if (($row['status'] ?? '') === 'expired') {
+            return $verifyExpired && ($row['verification_status'] ?? null) === 'not_confirmed'
+                ? 'expired_unpaid' : null;
+        }
+        return in_array($row['status'] ?? '', ['paid', 'cancelled', 'failed', 'pending'], true) ? $row['status'] : null;
+    }
+
+    public function safeToClose(array $invoice): bool
+    {
+        return (!$invoice['core_invoice_num'] || in_array($this->status($invoice, true), ['cancelled', 'failed', 'expired_unpaid'], true))
+            && $this->previousAttemptsClear($invoice);
+    }
+
+    public function previousAttemptsClear(array $invoice): bool
+    {
+        $refs = array_column($this->db->fetchAll("SELECT reference FROM vn_renewal_attempts
+            WHERE invoice_id = ? AND state = 'watch'", [$invoice['id']]), 'reference');
+        foreach (array_unique($refs) as $ref) {
+            $invoice['core_invoice_num'] = $ref;
+            if (!in_array($this->status($invoice, true), ['cancelled', 'failed', 'expired_unpaid'], true)) {
+                return false;
+            }
+        }
         return true;
+    }
+
+    public function remember(int $id, string $ref, string $state): void
+    {
+        $this->db->query("INSERT INTO vn_renewal_attempts (invoice_id, reference, state, checked_at)
+            VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE checked_at = NOW(), state = VALUES(state)",
+            [$id, $ref, $state]);
+    }
+
+    public function recordGatewayPayment(array $invoice, ?string $reference = null): bool
+    {
+        $reference ??= $invoice['core_invoice_num'];
+        if (!$reference) return false;
+        if ($reference !== $invoice['core_invoice_num'] && !$this->db->fetchColumn(
+            'SELECT 1 FROM vn_renewal_attempts WHERE invoice_id = ? AND reference = ?', [$invoice['id'], $reference]
+        )) {
+            return false;
+        }
+        $invoice['core_invoice_num'] = $reference;
+        if ($this->status($invoice) !== 'paid') return false;
+        $id = (int)$invoice['id'];
+        $this->db->beginTransaction();
+        try {
+            $service = $this->db->fetchOne('SELECT * FROM vn_services WHERE id = ? FOR UPDATE', [$invoice['service_id']]);
+            $current = $this->db->fetchOne("SELECT * FROM vn_invoices WHERE id = ? AND type = 'renewal' FOR UPDATE", [$id]);
+            $attempt = $this->db->fetchColumn('SELECT state FROM vn_renewal_attempts WHERE invoice_id = ? AND reference = ?', [$id, $reference]);
+            if (!$current || ($current['core_invoice_num'] !== $reference && !$attempt)
+                || $current['invoice_number'] !== $invoice['invoice_number'] || $current['amount_irr'] != $invoice['amount_irr']) {
+                $this->db->commit();
+                return false;
+            }
+            if ($attempt === 'resolved' || ($current['status'] === 'paid' && $current['core_invoice_num'] === $reference)) {
+                $this->db->commit();
+                return true;
+            }
+            $accept = $current['status'] === 'unpaid';
+            if ($accept) {
+                if ($current['core_invoice_num'] && $current['core_invoice_num'] !== $reference) {
+                    $this->remember($id, $current['core_invoice_num'], 'watch');
+                }
+                $this->db->update('vn_invoices', ['status' => 'paid', 'paid_at' => date('Y-m-d H:i:s'),
+                    'core_invoice_num' => $reference], 'id = ?', [$id]);
+            }
+            $review = !$accept || !$service || !self::eligible(['service_status' => $service['status'],
+                'due_date' => $current['due_date']] + $service);
+            if ($review && $attempt !== 'review') {
+                $this->db->insert('vn_system_logs', ['channel' => 'billing', 'level' => 'error',
+                    'message' => "پرداخت تمدید نیازمند بررسی مالی است. فاکتور #$id / $reference",
+                    'user_id' => $current['user_id']]);
+            }
+            $this->remember($id, $reference, $review ? 'review' : 'paid');
+            $this->db->commit();
+            return $accept;
+        } catch (\Throwable $error) {
+            if ($this->db->getPdo()->inTransaction()) $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    public function checkOldAttempts(): void
+    {
+        foreach ($this->db->fetchAll("SELECT i.*, a.reference FROM vn_renewal_attempts a
+            JOIN vn_invoices i ON i.id = a.invoice_id WHERE a.state = 'watch'
+            AND a.checked_at < NOW() - INTERVAL 10 MINUTE ORDER BY a.checked_at LIMIT 20") as $item) {
+            $this->db->query('UPDATE vn_renewal_attempts SET checked_at = NOW() WHERE reference = ?', [$item['reference']]);
+            $this->recordGatewayPayment($item, $item['reference']);
+        }
     }
 
     public function apply(array $invoice): bool
@@ -38,7 +134,7 @@ final class RenewalPayment
                  AND service_id = ? AND user_id = ? AND due_date = ? AND amount_irr = ? FOR UPDATE",
                 [$invoice['id'], $invoice['service_id'], $invoice['user_id'], $invoice['due_date'], $invoice['amount_irr']]
             );
-            if (!$confirmed || !$service || !$service['is_recurring'] || $service['next_due_date'] !== $invoice['due_date']
+            if (!$confirmed || !$service || !empty($service['pending_operation']) || !$service['is_recurring'] || $service['next_due_date'] !== $invoice['due_date']
                 || !in_array($service['status'], ['active', 'suspended'], true)
                 || ($service['status'] === 'suspended' && $service['suspend_reason'] !== 'billing_overdue')) {
                 $this->db->commit();
@@ -48,18 +144,17 @@ final class RenewalPayment
             $nextDate = BillingDates::advance(max(date('Y-m-d'), $service['next_due_date']), $months);
             $patch = ['next_due_date' => $nextDate, 'current_monthly_rate_irr' => intdiv((int)$invoice['amount_irr'], $months)];
             if ($service['status'] === 'suspended') {
-                $driver = (new ModuleRegistry($this->db))->forService($service);
-                if (!$driver || empty($driver->onUnsuspend($service)['success'])) {
-                    $this->db->commit();
-                    return false;
-                }
                 $patch += ['status' => 'active', 'suspended_at' => null, 'suspend_reason' => null, 'billing_notice_sent_at' => null];
+                ServiceOperation::lifecycle($this->db, $service, 'onUnsuspend', $patch);
+            } else {
+                $this->db->update('vn_services', $patch, 'id = ?', [$service['id']]);
             }
-            $this->db->update('vn_services', $patch, 'id = ?', [$service['id']]);
+            $this->db->query("UPDATE vn_renewal_attempts SET state = 'paid'
+                WHERE invoice_id = ? AND reference = ? AND state = 'review'", [$invoice['id'], $invoice['core_invoice_num']]);
             $this->db->commit();
             return true;
         } catch (\Throwable $error) {
-            $this->db->rollBack();
+            if ($this->db->getPdo()->inTransaction()) $this->db->rollBack();
             throw $error;
         }
     }

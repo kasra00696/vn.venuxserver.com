@@ -6,6 +6,63 @@ final class OrderDelivery
 {
     public function __construct(private Database $db, private VenuxCoreBridge $bridge) {}
 
+    // The caller holds the order and invoice locks throughout external refund recording.
+    public function closeRefundedServices(int $orderId): void
+    {
+        $services = $this->db->fetchAll('SELECT * FROM vn_services WHERE order_id = ? FOR UPDATE', [$orderId]);
+        foreach ($services as $service) {
+            if ($service['status'] === 'terminated') continue;
+            $driver = (new ModuleRegistry($this->db))->forService($service);
+            if ($service['status'] !== 'pending' || $service['server_identifier'] || !$driver?->confirmsAbsence($service)) {
+                throw new \DomainException('نبود سرور در پنل مقصد تأیید نشد. سفارش برای بررسی باز ماند.');
+            }
+        }
+        $this->db->query("UPDATE vn_services SET status = 'terminated', terminated_at = NOW()
+            WHERE order_id = ? AND status = 'pending' AND COALESCE(server_identifier, '') = ''", [$orderId]);
+    }
+
+    public function expireReservations(): void
+    {
+        // A checkout link is only returned after the reference has been persisted.
+        $this->db->query("UPDATE vn_orders SET delivery_state = 'payment_expired'
+            WHERE status = 'pending_payment' AND payment_method = 'gateway' AND core_invoice_num IS NULL
+              AND COALESCE(reservation_until, DATE_ADD(created_at, INTERVAL 30 MINUTE)) <= NOW() AND (delivery_state IS NULL OR delivery_state = 'issuing')");
+    }
+
+    public function beginIssuance(int $id): bool
+    {
+        $this->db->query("UPDATE vn_orders SET delivery_state = 'issuing'
+            WHERE id = ? AND status = 'pending_payment' AND payment_method = 'gateway'
+              AND core_invoice_num IS NULL AND reservation_until > NOW() AND delivery_state IS NULL", [$id]);
+        return (bool)$this->db->fetchColumn("SELECT 1 FROM vn_orders WHERE id = ? AND status = 'pending_payment'
+            AND payment_method = 'gateway' AND core_invoice_num IS NULL AND delivery_state = 'issuing' AND reservation_until > NOW()", [$id]);
+    }
+
+    public function attachInvoice(int $id, string $reference): bool
+    {
+        $this->db->query("UPDATE vn_orders SET core_invoice_num = ?, delivery_state = NULL
+            WHERE id = ? AND status = 'pending_payment' AND delivery_state = 'issuing'
+              AND core_invoice_num IS NULL AND reservation_until > NOW()", [$reference, $id]);
+        return (bool)$this->db->fetchColumn("SELECT 1 FROM vn_orders WHERE id = ? AND status = 'pending_payment'
+            AND core_invoice_num = ? AND delivery_state IS NULL", [$id, $reference]);
+    }
+
+    public function confirmCallback(array $order, string $reference): bool
+    {
+        if ($order['core_invoice_num'] === null) {
+            // Recover a lost create response only after Core verifies order, amount and payment.
+            $order['core_invoice_num'] = $reference;
+            if (!$this->gatewayPaid($order)) {
+                return false;
+            }
+            $this->db->query("UPDATE vn_orders SET core_invoice_num = ?,
+                delivery_state = IF(reservation_until IS NULL OR reservation_until <= NOW(), 'payment_expired', NULL)
+                WHERE id = ? AND status = 'pending_payment' AND core_invoice_num IS NULL", [$reference, $order['id']]);
+            return $this->db->fetchColumn('SELECT core_invoice_num FROM vn_orders WHERE id = ?', [$order['id']]) === $reference;
+        }
+        return $order['core_invoice_num'] === $reference && $this->gatewayPaid($order);
+    }
+
     public function gatewayPaid(array $order): bool
     {
         return $this->gatewayStatus($order) === 'paid';

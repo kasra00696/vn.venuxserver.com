@@ -193,7 +193,7 @@ class VenuxCoreBridge
      */
     public function createInvoice(int $amountIrr, string $description, string $callbackUrl, ?string $clientOrderId = null, ?string $userToken = null, ?int $userId = null, ?string $idempotencyKey = null, string $paymentKind = 'order'): array
     {
-        if ($amountIrr < 10000 || $amountIrr % 10 !== 0) {
+        if (!PricingEngine::payable($amountIrr, false)) {
             return ['success' => false, 'message' => 'مبلغ درگاه باید حداقل ۱٬۰۰۰ تومان و به تومان کامل باشد.'];
         }
         $endpoint = '/api/invoices.php?action=create';
@@ -227,6 +227,12 @@ class VenuxCoreBridge
     /**
      * استعلام وضعیت پرداخت فاکتور درگاه بانکی (Invoice Status Inquiry)
      */
+    public function verifyInvoice(string $reference): array
+    {
+        $response = $this->callApi('POST', '/api/invoices.php?action=verify', ['invoice_num' => $reference]);
+        return ['success' => $response['success'] ?? false, 'invoice' => $response['invoice'] ?? $response ?? []];
+    }
+
     public function getInvoiceStatus(string $invoiceNum, ?string $userToken = null): array
     {
         $endpoint = '/api/invoices.php?action=status&invoice_num=' . urlencode($invoiceNum);

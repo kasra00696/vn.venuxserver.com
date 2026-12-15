@@ -9,6 +9,8 @@ $orderContext = '<input type="hidden" name="return_customer" value="' . $custome
   <?php foreach ($deliveryOrders as $order): ?>
     <?php
     [$label, $tone] = match ($order['delivery_state']) {
+        'refunded' => ['بازپرداخت ثبت شده، سرویس باز مانده است', 'warning'],
+        'issuing' => ['در انتظار تأیید صدور فاکتور', 'warning'],
         'queued' => ['در صف ساخت', 'info'],
         'creating' => $order['stale'] ? ['ساخت نیازمند بررسی', 'warning'] : ['در حال ساخت', 'info'],
         'verifying' => ['در انتظار تأیید سرور', 'info'],
@@ -47,7 +49,12 @@ $orderContext = '<input type="hidden" name="return_customer" value="' . $custome
         <?php if (!empty($order['delivery_error'])): ?>
           <p class="service-notice"><?= $escape($order['delivery_error']) ?></p>
         <?php endif; ?>
-        <?php if ($quickAction): ?>
+        <?php if ($order['delivery_state'] === 'refunded'): ?>
+          <form method="post" action="<?= $reviewPath ?>">
+            <?= \VnServer\Core\Csrf::field() . $orderContext ?>
+            <button class="panel-button" name="resolution" value="close-refunded">استعلام نبود سرور و بستن سرویس محلی</button>
+          </form>
+        <?php elseif ($quickAction): ?>
           <form method="post" action="<?= $deliverPath ?>">
             <?= \VnServer\Core\Csrf::field() . $orderContext ?>
             <button class="panel-button" name="action" value="<?= $quickAction[0] ?>"><?= $quickAction[1] ?></button>
@@ -77,7 +84,7 @@ $orderContext = '<input type="hidden" name="return_customer" value="' . $custome
                   <option value="recover">ادامهٔ تأیید سرور ثبت‌شده</option>
                 <?php else: ?>
                   <option value="retry">ساخت مجدد پس از تأیید نبودن سرور</option>
-                  <?php if ((int)$order['payment_amount'] > 0): ?><option value="refund">ثبت بازپرداخت انجام‌شده خارج از پنل</option><?php endif; ?>
+                  <?php if ($order['delivery_state'] === 'review' && (int)$order['payment_amount'] > 0): ?><option value="refund">ثبت بازپرداخت انجام‌شده خارج از پنل</option><?php endif; ?>
                 <?php endif; ?>
               </select>
             </label>

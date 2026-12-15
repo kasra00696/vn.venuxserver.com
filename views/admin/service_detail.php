@@ -50,6 +50,24 @@ require __DIR__ . '/layout/header.php';
 ?>
 
 <div class="service-workspace">
+  <?php if ($op = json_decode($service['pending_operation'] ?? '', true)): ?>
+    <form class="service-surface" method="post" action="<?= $actionPath ?>reconcile">
+      <?= Csrf::field() ?>
+      <h2>عملیات نیازمند تطبیق در مقصد</h2>
+      <p>تا تأیید نتیجه، عملیات جدید متوقف است. پنج دقیقه پس از شروع، نتیجه را با پنل مقصد تطبیق دهید.</p>
+      <p dir="ltr"><?= $escape($op['action'] . ' · ' . date('Y-m-d H:i:s', $op['started'])) ?></p>
+      <pre dir="ltr" style="white-space:pre-wrap"><?= $escape(json_encode($op['patch'], JSON_UNESCAPED_UNICODE)) ?></pre>
+      <input type="hidden" name="key" value="<?= $escape($op['key']) ?>">
+      <select class="panel-field" name="resolution" required>
+        <option value="">نتیجهٔ قطعی در مقصد</option>
+        <option value="applied">تغییر کامل انجام شده است</option>
+        <option value="unchanged">عملیات پایان یافته و هیچ تغییری انجام نشده است</option>
+      </select>
+      <input class="panel-field" name="reference" placeholder="مرجع استعلام" maxlength="160" required>
+      <label><input type="checkbox" name="verified" value="1" required>وضعیت نهایی را در مقصد بررسی کردم.</label>
+      <button class="service-text-link">ثبت تطبیق بدون ارسال مجدد فرمان</button>
+    </form>
+  <?php endif; ?>
   <header class="service-page-heading">
     <a class="service-text-link" href="<?= $escape($listPath) ?>">→ فهرست سرویس‌ها</a>
     <div class="service-title-line">

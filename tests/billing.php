@@ -1,0 +1,167 @@
+<?php
+// Start php -S 127.0.0.1:34928 tests/provider.php, then php tests/billing.php <local disposable MariaDB port>.
+use VnServer\Core\{AdminServiceSettings, Database, OrderDelivery, OrderPlacement, OrderQuote, PricingEngine,
+    RenewalPayment, SchemaMigrations, ServiceOperation, VenuxCoreBridge};
+
+if (PHP_SAPI !== 'cli' || empty($argv[1])) exit(2);
+spl_autoload_register(static function ($class) {
+    $parts = explode('\\', $class);
+    if ($parts[0] !== 'VnServer') return;
+    $name = array_pop($parts);
+    require dirname(__DIR__) . '/' . strtolower(implode('/', array_slice($parts, 1))) . "/$name.php";
+});
+function check(bool $ok, string $message): void
+{
+    if (!$ok) throw new RuntimeException($message);
+    echo "PASS $message\n";
+}
+function rejected(callable $fn): bool
+{
+    try { $fn(); } catch (DomainException) { return true; }
+    return false;
+}
+class TestBridge extends VenuxCoreBridge
+{
+    public array $responses = [];
+    public string $verification = 'not_confirmed';
+    public function __construct() {}
+    public function getInvoiceStatus(string $invoiceNum, ?string $userToken = null): array
+    {
+        return ['success' => true, 'invoice' => ['invoice_num' => $invoiceNum] + $this->responses[$invoiceNum]];
+    }
+    public function verifyInvoice(string $reference): array
+    {
+        $row = $this->getInvoiceStatus($reference);
+        $row['invoice']['verification_status'] = $this->verification;
+        return $row;
+    }
+}
+$port = (int)$argv[1];
+$pdo = new PDO("mysql:host=127.0.0.1;port=$port;charset=utf8mb4", getenv('TEST_USER') ?: 'root', getenv('TEST_PASSWORD') ?: '',
+    [PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
+$name = 'billing_test_' . bin2hex(random_bytes(6));
+$pdo->exec("CREATE DATABASE $name CHARACTER SET utf8mb4");
+register_shutdown_function(static function () use ($pdo, $name) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    $pdo->exec("DROP DATABASE $name");
+});
+$pdo->exec("USE $name");
+$migrations = new SchemaMigrations($pdo);
+check($migrations->run() === [1,2,3,4] && !$migrations->run(), 'install and rerun migrations');
+$reflection = new ReflectionClass(Database::class);
+$db = $reflection->newInstanceWithoutConstructor();
+$reflection->getProperty('pdo')->setValue($db, $pdo);
+$reflection->getProperty('instance')->setValue(null, $db);
+define('VENUX_CORE_URL', 'http://127.0.0.1:34928');
+define('VENUX_API_SECRET', 'fixture');
+$http = new VenuxCoreBridge();
+check((new RenewalPayment($db, $http))->status(['invoice_number'=>'INV-REN-LOCAL',
+    'amount_irr'=>100000, 'core_invoice_num'=>'expired'], true) === 'expired_unpaid', 'Core expiry verification HTTP contract');
+$bridge = new TestBridge();
+$engine = new PricingEngine();
+$product = ['name' => 'demo', 'slug' => 'demo', 'price_monthly_irr' => 100010];
+$product['id'] = $db->insert('vn_products', $product);
+$product['server_id'] = $db->insert('vn_module_servers', ['name' => 'test', 'module' => 'virtualizor',
+    'hostname' => '127.0.0.1', 'api_key' => 'fixture', 'max_accounts' => 1]);
+$db->insert('vn_discounts', ['code' => 'SAVE', 'value' => 7, 'usage_limit' => 1]);
+foreach ([100000,100010,100100,1000000] as $base) {
+    foreach (array_keys(PricingEngine::BILLING_CYCLES) as $cycle) {
+        foreach ([null,'SAVE'] as $coupon) {
+            $r = $engine->calculatePrice(['price_monthly_irr' => $base] + $product, [], $cycle, $coupon);
+            if (!PricingEngine::payable($r['total_irr'], false) || $r['total_irr'] !==
+                $r['subtotal_before_discount_irr'] - $r['cycle_discount_amount_irr'] - $r['coupon_discount_irr']) {
+                throw new RuntimeException('discount arithmetic');
+            }
+        }
+    }
+}
+check(true, '32 price, cycle and coupon combinations');
+check(rejected(fn() => (new OrderQuote($engine))->calculate(['price_monthly_irr' => 9900] + $product, []))
+    && PricingEngine::payable(0, true) && !PricingEngine::payable(0, false), 'minimum and explicit free checkout');
+$r = $engine->calculatePrice($product, [], 'quarterly', 'SAVE');
+$place = fn() => (new OrderPlacement($db, $engine))->place(bin2hex(random_bytes(32)), 7, $product,
+    ['hostname' => 'example.test'], $r, $r['total_irr'], false);
+$delivery = new OrderDelivery($db, $bridge);
+$id = $place();
+check($delivery->beginIssuance($id) && $delivery->beginIssuance($id) && rejected($place), 'retry shares reservation');
+$db->query("UPDATE vn_orders SET reservation_until = NOW() WHERE id = ?", [$id]);
+$delivery->expireReservations();
+check(!$delivery->attachInvoice($id, 'late') && !$delivery->beginIssuance($id), 'stale response cannot expose checkout');
+$next = $place();
+check($delivery->beginIssuance($next) && $delivery->attachInvoice($next, 'new') && !$delivery->attachInvoice($next, 'other'),
+    'capacity, hostname and coupon released, single reference retained');
+$order = $db->fetchOne('SELECT * FROM vn_orders WHERE id = ?', [$id]);
+$bridge->responses['late'] = ['status'=>'paid','client_order_id'=>$order['order_number'],'amount_irr'=>$r['total_irr']];
+check($delivery->confirmCallback($order, 'late') && $delivery->recordPayment($id) && !$delivery->recordPayment($id)
+    && $db->fetchColumn('SELECT delivery_state FROM vn_orders WHERE id = ?', [$id]) === 'review', 'late payment held for review once');
+$baseService = ['user_id'=>7, 'product_id'=>$product['id'], 'specs'=>'{"cpu":1}', 'hostname'=>'example.test',
+    'next_due_date'=>date('Y-m-d'), 'is_recurring'=>1, 'status'=>'active'];
+$serviceId = $db->insert('vn_services', ['module'=>'manual'] + $baseService);
+$service = fn($id) => $db->fetchOne('SELECT * FROM vn_services WHERE id = ?', [$id]);
+$invoiceId = $db->insert('vn_invoices', ['type'=>'renewal','invoice_number'=>'INV-REN-TEST','amount_irr'=>100000,
+    'description'=>'test','due_date'=>date('Y-m-d'),'user_id'=>7,'service_id'=>$serviceId,
+    'payment_method'=>'gateway','core_invoice_num'=>'old']);
+$invoice = fn() => $db->fetchOne('SELECT * FROM vn_invoices WHERE id = ?', [$invoiceId]);
+$renew = new RenewalPayment($db, $bridge);
+$fields = ['client_order_id'=>'INV-REN-TEST','amount_irr'=>100000];
+$bridge->responses['old'] = ['status'=>'expired'] + $fields;
+$bridge->verification = 'gateway_review';
+check(!$renew->safeToClose($invoice()), 'ambiguous expiry blocks termination');
+$bridge->verification = 'not_confirmed';
+check($renew->status($invoice(), true) === 'expired_unpaid', 'verified expiry permits replacement');
+$renew->remember($invoiceId, 'old', 'watch');
+$db->update('vn_invoices',['core_invoice_num'=>'replacement'],'id = ?',[$invoiceId]);
+$bridge->responses['old']['status'] = 'paid';
+$bridge->responses['replacement'] = ['status'=>'paid'] + $fields;
+$row = ['service_status'=>'suspended','suspend_reason'=>'manual'] + $invoice() + $baseService;
+check(!RenewalPayment::eligible($row) && RenewalPayment::eligible(['suspend_reason'=>'billing_overdue'] + $row),
+    'manual vs billing suspension');
+$db->update('vn_services',['status'=>'suspended','suspend_reason'=>'manual'],'id = ?',[$serviceId]);
+check($renew->recordGatewayPayment($invoice(),'old') && !$renew->apply($invoice())
+    && $service($serviceId)['status'] === 'suspended', 'late settlement never unlocks manual suspension');
+$db->update('vn_services',['status'=>'active','suspend_reason'=>null],'id = ?',[$serviceId]);
+check($renew->apply($invoice()) && !$renew->apply($invoice()) && !$renew->recordGatewayPayment($invoice(),'replacement')
+    && $db->fetchColumn("SELECT state FROM vn_renewal_attempts WHERE reference = 'replacement'") === 'review',
+    'one renewal only, second payment flagged');
+foreach (['pterodactyl', 'virtualizor'] as $module) {
+    file_get_contents('http://127.0.0.1:34928/reset');
+    $node = $db->insert('vn_module_servers', ['module'=>$module,'name'=>'fixture','hostname'=>'127.0.0.1',
+        'port'=>34928,'is_ssl'=>0,'api_key'=>'fixture','api_secret'=>'fixture']);
+    $binding = ['module_server_id'=>$node,'module'=>$module,'module_data'=>'{"pterodactyl_server_id":42,"virtualizor_vps_id":42}'];
+    $sid = $db->insert('vn_services', ['server_identifier'=>$module === 'virtualizor' ? '42' : 'demo'] + $binding + $baseService);
+    $pending = $db->insert('vn_services', ['status'=>'pending','order_id'=>$id] + $binding + $baseService);
+    $db->beginTransaction();
+    check(rejected(fn() => $delivery->closeRefundedServices($id)), "$module refund refused while server exists");
+    $db->rollBack();
+    (new AdminServiceSettings($db))->save($sid, 1, ['section'=>'resources','confirm_resize'=>'1','cpu'=>'2',
+        'version'=>AdminServiceSettings::version($service($sid), 'resources')]);
+    check(json_decode($service($sid)['specs'], true)['cpu'] === 2, "$module resize verified");
+    foreach (['onSuspend'=>'suspended','onUnsuspend'=>'active','onTerminate'=>'terminated'] as $method=>$status) {
+        $db->beginTransaction();
+        $locked = $db->fetchOne('SELECT * FROM vn_services WHERE id = ? FOR UPDATE', [$sid]);
+        $patch = ['status'=>$status];
+        if ($method === 'onUnsuspend') $patch['next_due_date'] = date('Y-m-d', strtotime('+1 month'));
+        ServiceOperation::lifecycle($db, $locked, $method, $patch);
+        $db->commit();
+        check($service($sid)['status'] === $status && !$service($sid)['pending_operation'], "$module $method");
+    }
+    $db->beginTransaction();
+    $delivery->closeRefundedServices($id);
+    $db->commit();
+    check($service($pending)['status'] === 'terminated', "$module refund releases hostname");
+}
+$db->beginTransaction();
+check(rejected(fn() => ServiceOperation::run($db, $service($serviceId), 'resize', ['specs'=>'{"cpu":4}'], fn() => false)),
+    'lost provider response');
+check(rejected(fn() => ServiceOperation::guard($service($serviceId))), 'no blind retry');
+$op = json_decode($service($serviceId)['pending_operation'], true);
+$op['started'] -= 301;
+$db->update('vn_services',['pending_operation'=>json_encode($op)],'id = ?',[$serviceId]);
+$db->beginTransaction();
+ServiceOperation::resolve($db, $serviceId, $op['key'], true, 1, 'verified');
+$db->rollBack();
+check((bool)$service($serviceId)['pending_operation'], 'intent survives local rollback');
+$db->beginTransaction();
+ServiceOperation::resolve($db, $serviceId, $op['key'], true, 1, 'verified');
+$db->commit();
+check(!$service($serviceId)['pending_operation'] && $service($serviceId)['specs'] === '{"cpu":4}', 'reconciled once');

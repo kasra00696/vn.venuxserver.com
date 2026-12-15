@@ -524,7 +524,16 @@ class ClientController
         }
 
         $catalog = new \VnServer\Core\SalesCatalog($this->db);
+        $prices = new PricingEngine();
         $products = array_values(array_filter($products, $catalog->isReady(...)));
+        foreach ($products as $index => $product) {
+            $price = $prices->calculatePrice($product);
+            if (!PricingEngine::payable($price['total_irr'], $price['is_free'])) {
+                unset($products[$index]);
+                continue;
+            }
+            $products[$index]['store_price'] = $price;
+        }
 
         // تمپلیت سرور اختصاصی گروه در صورت فعال بودن
         $customTemplate = null;
@@ -670,7 +679,7 @@ class ClientController
         // بارگذاری ماژول درایور جهت استخراج دکمه‌های کنترلی فرانت‌اند
         $moduleInstance = (new \VnServer\Core\ModuleRegistry($this->db))->forService($service);
         $clientActions = [];
-        if ($moduleInstance && $service['status'] === 'active') {
+        if ($moduleInstance && empty($service['pending_operation']) && $service['status'] === 'active') {
             $clientActions = $moduleInstance->getClientActions($service);
         }
 
@@ -695,6 +704,9 @@ class ClientController
             Router::json(['success' => false, 'message' => 'سرویس یافت نشد.'], 404);
         }
 
+        if (!empty($service['pending_operation'])) {
+            Router::json(['success' => false, 'message' => 'وضعیت سرویس در دست بررسی است.'], 409);
+        }
         if ($action === 'rename') {
             $input = $_POST['server_name'] ?? null;
             $name = is_string($input) ? preg_replace('/^\s+|\s+$/u', '', $input) : null;
@@ -955,7 +967,7 @@ class ClientController
         $status = is_string($_GET['status'] ?? null) && in_array($_GET['status'], ['paid', 'unpaid', 'cancelled', 'refunded'], true)
             ? $_GET['status'] : '';
         $invoices = $page->rows($this->db->fetchAll("
-            SELECT i.*, s.server_name, s.status AS service_status, s.next_due_date
+            SELECT i.*, s.server_name, s.status AS service_status, s.next_due_date, s.suspend_reason, s.is_recurring, s.pending_operation
             FROM vn_invoices i
             LEFT JOIN vn_services s ON i.service_id = s.id
             WHERE i.user_id = ? AND (? = '' OR i.status = ?)
@@ -988,43 +1000,55 @@ class ClientController
         $this->db->beginTransaction();
         try {
             $invoice = $this->db->fetchOne(
-                "SELECT i.* FROM vn_invoices i JOIN vn_services s ON s.id = i.service_id
+                "SELECT i.*, s.status AS service_status, s.suspend_reason, s.next_due_date, s.is_recurring, s.pending_operation FROM vn_invoices i JOIN vn_services s ON s.id = i.service_id
                  WHERE i.id = ? AND i.user_id = ? AND i.type = 'renewal' AND i.status = 'unpaid'
                    AND s.user_id = i.user_id AND s.next_due_date = i.due_date
                    AND s.status IN ('active', 'suspended') FOR UPDATE",
                 [(int)($params['id'] ?? 0), $userId]
             );
+            if ($invoice && !\VnServer\Core\RenewalPayment::eligible($invoice)) {
+                throw new \DomainException('تمدید این سرویس در وضعیت فعلی ممکن نیست.');
+            }
             if ($invoice) {
+                $renewal = new \VnServer\Core\RenewalPayment($this->db, $this->coreBridge);
                 $amount = (int)$invoice['amount_irr'];
                 $previous = $invoice['core_invoice_num'];
                 $idempotencyKey = null;
                 if ($previous) {
-                    $status = $this->coreBridge->getInvoiceStatus($previous);
-                    $gatewayStatus = $status['invoice']['status'] ?? '';
-                    if (($status['success'] ?? false) === true && $gatewayStatus === 'paid') {
+                    $gatewayStatus = $renewal->status($invoice, true);
+                    if ($gatewayStatus === 'paid') {
                         $this->db->commit();
                         $this->confirmRenewal($invoice['invoice_number'], $previous);
                     }
-                    if (($status['success'] ?? false) === true && $gatewayStatus === 'pending') {
+                    if ($gatewayStatus === 'pending') {
                         $this->db->commit();
                         header('Location: ' . VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $previous]), true, 303);
                         exit;
                     }
-                    if (($status['success'] ?? false) !== true || !in_array($gatewayStatus, ['cancelled', 'failed'], true)) {
+                    if (!in_array($gatewayStatus, ['cancelled', 'failed', 'expired_unpaid'], true)) {
                         $_SESSION['flash_error'] = 'وضعیت فاکتور قبلی درگاه مشخص نیست. پرداخت را با پشتیبانی پیگیری کنید.';
+                        $this->db->commit();
+                        header('Location: /client/invoices', true, 303);
+                        exit;
+                    }
+                    if (!$renewal->previousAttemptsClear($invoice)) {
+                        $_SESSION['flash_error'] = 'یک پرداخت پیشین نیازمند بررسی است. لطفاً از پرداخت دوباره خودداری کنید.';
                         $this->db->commit();
                         header('Location: /client/invoices', true, 303);
                         exit;
                     }
                     $idempotencyKey = hash('sha256', $invoice['invoice_number'] . ':' . $previous);
                 }
-                if ($amount >= 10000 && $amount % 10 === 0) {
+                if (PricingEngine::payable($amount, false)) {
                     $response = $this->coreBridge->createInvoice(
                         $amount, $invoice['description'], VNSERVER_BASE_URL . '/order/callback',
                         $invoice['invoice_number'], $_SESSION['venux_token'] ?? null, $userId, $idempotencyKey
                     );
                     $gateway = $response['invoice'] ?? [];
                     if (($response['success'] ?? false) === true && !empty($gateway['invoice_num']) && !empty($gateway['payment_url'])) {
+                        if ($previous) {
+                            $renewal->remember((int)$invoice['id'], $previous, 'watch');
+                        }
                         $updated = $this->db->update('vn_invoices', [
                             'core_invoice_num' => $gateway['invoice_num'],
                             'payment_method' => 'gateway'
@@ -1048,7 +1072,8 @@ class ClientController
             error_log('Could not start renewal payment: ' . $error->getMessage());
         }
 
-        $_SESSION['flash_error'] = 'درگاه پرداخت این فاکتور در دسترس نیست.';
+        $_SESSION['flash_error'] = ($error ?? null) instanceof \DomainException
+            ? $error->getMessage() : 'درگاه پرداخت این فاکتور در دسترس نیست.';
         header('Location: /client/invoices', true, 303);
         exit;
     }
@@ -1060,7 +1085,7 @@ class ClientController
             [$orderNumber]
         );
         $renewal = new \VnServer\Core\RenewalPayment($this->db, $this->coreBridge);
-        if (!$invoice || $invoice['core_invoice_num'] !== $invoiceNumber || !$renewal->recordGatewayPayment($invoice)) {
+        if (!$invoice || !$renewal->recordGatewayPayment($invoice, $invoiceNumber)) {
             $_SESSION['flash_error'] = 'پرداخت تمدید هنوز تأیید نشده است.';
         } else {
             $_SESSION['flash_success'] = 'پرداخت تمدید تأیید شد. وضعیت سرویس پس از پردازش به‌روزرسانی می‌شود.';

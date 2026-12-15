@@ -17,6 +17,9 @@
         default => 'وضعیت پرداخت نامشخص',
     };
     $delivery = match ($order['delivery_state']) {
+        'payment_expired' => 'رزرو پایان یافته است',
+        'issuing' => 'در انتظار صدور فاکتور',
+        'refunded' => 'بازپرداخت ثبت شد',
         'queued' => 'در صف آماده‌سازی',
         'creating' => 'در حال ساخت',
         'verifying' => 'در انتظار تأیید سرویس',

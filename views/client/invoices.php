@@ -92,7 +92,7 @@ require_once __DIR__ . '/layout/header.php';
                     <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
                       پرداخت نشده
                     </span>
-                    <?php if ($inv['type'] === 'renewal' && in_array($inv['service_status'], ['active', 'suspended'], true) && $inv['due_date'] === $inv['next_due_date'] && (int)$inv['amount_irr'] >= 10000 && (int)$inv['amount_irr'] % 10 === 0): ?>
+                    <?php if ($inv['type'] === 'renewal' && \VnServer\Core\RenewalPayment::eligible($inv) && \VnServer\Core\PricingEngine::payable((int)$inv['amount_irr'], false)): ?>
                       <form method="post" action="/client/invoices/<?= (int)$inv['id'] ?>/pay" class="mt-2">
                         <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['renewal_csrf']) ?>">
                         <button type="submit" class="font-bold text-[var(--accent-vivid)]">پرداخت تمدید</button>

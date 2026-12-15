@@ -75,6 +75,9 @@ class OrderController
         try {
             $priceData = $this->quotes->calculate($product, $selection, $userId);
             extract($checkout->quote($product, $priceData), EXTR_SKIP);
+            if (!PricingEngine::payable($priceData['total_irr'], $priceData['is_free'])) {
+                throw new \DomainException('مبلغ نهایی با این سیستم‌عامل قابل پرداخت نیست.');
+            }
             if ($preview && !isset($_GET['coupon']) && !isset($_GET['os_template']) && $preview['amount'] !== $priceData['total_irr']) {
                 $_SESSION['flash_error'] = 'قیمت پیش‌فاکتور تغییر کرده است. قبل از ثبت سفارش مبلغ جدید را بررسی کنید.';
             }
@@ -197,7 +200,7 @@ class OrderController
         if ($providerError !== null) {
             $this->result(false, $providerError, '/client/store', 503);
         }
-        $amount = $calc['total_irr'] + (int)($os['price_extra_irr'] ?? 0);
+        $amount = $calc['total_irr'] + PricingEngine::wholeToman((int)($os['price_extra_irr'] ?? 0));
         if ($amount !== (int)$quote['amount']) {
             $this->result(false, 'قیمت سفارش تغییر کرده است. قیمت جدید را تأیید کنید.', '/order/checkout?' . http_build_query([
                 'product_id' => $productId, 'os_template' => $os['slug'] ?? '',
@@ -205,7 +208,7 @@ class OrderController
             ] + array_intersect_key($_POST, array_flip(['is_custom', 'cpu', 'ram_gb', 'disk_gb', 'ips', 'disk_type']))), 409);
         }
         $free = $amount === 0 && (!empty($calc['is_free']) || $calc['coupon_discount_irr'] > 0);
-        if (!$free && ($amount < 10000 || $amount % 10 !== 0)) {
+        if (!PricingEngine::payable($amount, $free)) {
             $this->result(false, 'مبلغ سفارش برای درگاه معتبر نیست. قیمت را با پشتیبانی بررسی کنید.', '/client/store', 400);
         }
 
@@ -256,6 +259,10 @@ class OrderController
         if ($order['core_invoice_num']) {
             $this->result(true, "فاکتور سفارش $reference صادر شده است.", $this->paymentUrl($order['core_invoice_num']));
         }
+        $delivery = new OrderDelivery($this->db, $this->coreBridge);
+        if (!$delivery->beginIssuance((int)$order['id'])) {
+            $this->result(false, 'مهلت رزرو یا وضعیت سفارش تغییر کرده است.', '/client/invoices', 409);
+        }
         $response = $this->coreBridge->createInvoice(
             (int)$order['total_amount_irr'],
             "Order $reference",
@@ -269,7 +276,9 @@ class OrderController
         if (empty($response['success']) || empty($invoice['invoice_num'])) {
             $this->result(false, "صدور فاکتور سفارش $reference تأیید نشد. از «ادامه پرداخت» در صفحهٔ فاکتورها برای تلاش دوباره روی همین سفارش استفاده کنید.", '/client/invoices', 503);
         }
-        $this->db->update('vn_orders', ['core_invoice_num' => $invoice['invoice_num']], 'id = ? AND core_invoice_num IS NULL', [$order['id']]);
+        if (!$delivery->attachInvoice((int)$order['id'], $invoice['invoice_num'])) {
+            $this->result(false, 'وضعیت رزرو تغییر کرده است. سفارش را در فاکتورها بررسی کنید.', '/client/invoices', 409);
+        }
         $this->result(true, "فاکتور سفارش $reference صادر شد.", $this->paymentUrl($invoice['invoice_num']));
     }
 
@@ -293,11 +302,11 @@ class OrderController
             return;
         }
         $order = $this->db->fetchOne(
-            "SELECT * FROM vn_orders WHERE order_number = ? AND core_invoice_num = ? AND payment_method = 'gateway'",
+            "SELECT * FROM vn_orders WHERE order_number = ? AND (core_invoice_num = ? OR core_invoice_num IS NULL) AND payment_method = 'gateway'",
             [$number, $invoice]
         );
         $delivery = new OrderDelivery($this->db, $this->coreBridge);
-        if (!$order || !$delivery->gatewayPaid($order)) {
+        if (!$order || !$delivery->confirmCallback($order, $invoice)) {
             $this->result(false, 'پرداخت هنوز تأیید نشده است.', '/client/invoices', 409);
         }
         $delivery->recordPayment((int)$order['id']);
