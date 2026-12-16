@@ -28,3 +28,4 @@
 | [`docs/panel-pages.md`](../../docs/panel-pages.md) | راهنمای مسیرهای پنل | `docs/README.md و خوانندهٔ مستندات` |
 | [`docs/public-site.md`](../../docs/public-site.md) | راهنمای سایت عمومی | `docs/README.md و خوانندهٔ مستندات` |
 | [`docs/testing.md`](../../docs/testing.md) | راهنمای آزمون‌ها | `docs/README.md و خوانندهٔ مستندات` |
+| [`docs/urls.md`](../../docs/urls.md) | فهرست دسته‌بندی‌شدهٔ URLها و روش‌های HTTP | `docs/README.md و خوانندهٔ مستندات` |

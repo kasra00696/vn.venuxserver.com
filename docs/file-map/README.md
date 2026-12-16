@@ -14,7 +14,7 @@
 | [قالب‌های عمومی و مشترک](public-views.md) | 41 |
 | [دارایی‌های رابط](assets.md) | 37 |
 | [استقرار و آزمون](operations.md) | 7 |
-| [مستندات](documentation.md) | 24 |
+| [مستندات](documentation.md) | 25 |
 
 [فهرست راهنماهای پروژه](../README.md)
 
