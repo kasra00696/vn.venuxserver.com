@@ -4,10 +4,8 @@ use VnServer\Controllers\Client;
 use VnServer\Controllers\OrderController;
 
 $router->get('/client', [Client\DashboardController::class, 'dashboard']);
-$router->get('/client/dashboard', [Client\DashboardController::class, 'dashboard']);
 $router->get('/client/store', [Client\StoreController::class, 'store']);
 $router->get('/client/store/custom', [Client\StoreController::class, 'customStore']);
-$router->post('/client/store/checkout', [Client\StoreController::class, 'storeCheckout']);
 $router->get('/client/services', [Client\ServiceController::class, 'services']);
 $router->get('/client/services/{id}', [Client\ServiceController::class, 'serviceDetail']);
 $router->post('/client/services/{id}/action/{action}', [Client\ServiceController::class, 'performServiceAction']);

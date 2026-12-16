@@ -7,9 +7,6 @@ $router->get('/admin/login', [Admin\AccountController::class, 'loginGate']);
 $router->post('/admin/login', [Admin\AccountController::class, 'loginGate']);
 $router->get('/admin/accounts', [Admin\AccountController::class, 'accounts']);
 $router->post('/admin/accounts', [Admin\AccountController::class, 'accounts']);
-$router->get('/vx-manage-x79/login', static function (): void {
-    header('Location: /admin/login', true, 302);
-});
 $router->post('/admin/logout', [Admin\AccountController::class, 'logout']);
 
 // مسیرهای اختصاصی مدیریت زیرساخت vnserver
@@ -24,7 +21,6 @@ $router->get('/admin/logs', [Admin\SystemController::class, 'logs']);
 $router->post('/admin/logs/clear', [Admin\SystemController::class, 'clearLogs']);
 $router->get('/admin/health', [Admin\SystemController::class, 'health']);
 $router->get('/admin/rates', [Admin\PricingController::class, 'rates']);
-$router->post('/admin/rates/update', [Admin\PricingController::class, 'updateRates']);
 $router->post('/admin/pricing-templates/save', [Admin\PricingController::class, 'savePricingTemplate']);
 $router->post('/admin/pricing-templates/delete', [Admin\PricingController::class, 'deletePricingTemplate']);
 $router->get('/admin/products', [Admin\ProductController::class, 'products']);

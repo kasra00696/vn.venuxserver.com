@@ -68,11 +68,23 @@ check(str_contains($older,'message-1.') && !str_contains($older,'message-51.'), 
 $router = new \VnServer\Core\Router();
 require dirname(__DIR__) . '/routes/public.php';
 require dirname(__DIR__) . '/routes/auth.php';
+require dirname(__DIR__) . '/routes/client.php';
+require dirname(__DIR__) . '/routes/admin.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
-foreach (['/configure', '/configure/vps', '/configure/minecraft'] as $retired) {
+foreach ([
+    '/configure' => 'GET',
+    '/configure/vps' => 'GET',
+    '/configure/minecraft' => 'GET',
+    '/client/dashboard' => 'GET',
+    '/vx-manage-x79/login' => 'GET',
+    '/client/store/checkout' => 'POST',
+    '/admin/rates/update' => 'POST',
+] as $retired => $method) {
+    $_SERVER['REQUEST_METHOD'] = $method;
     $page = renderPage($retired, $router->dispatch(...));
     check(http_response_code() === 404 && str_contains($page, 'status-card'), "retired page $retired");
 }
+$_SERVER['REQUEST_METHOD'] = 'GET';
 http_response_code(200);
 $landingViews = [];
 foreach (\VnServer\Core\PublicSite::paths() as $path) {

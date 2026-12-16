@@ -47,7 +47,6 @@
 |---|---|---|
 | `/client/store` | `GET` | فهرست محصولات فروشگاه |
 | `/client/store/custom` | `GET` | ساخت سرویس سفارشی با انتخاب منابع |
-| `/client/store/checkout` | `POST` | ارسال انتخاب فروشگاه به مرحلهٔ تسویه |
 | `/order/checkout` | `GET` | نمایش تسویه و اطلاعات سفارش |
 | `/order/process` | `POST` | ثبت سفارش و شروع جریان پرداخت یا تحویل |
 | `/order/callback` | `GET` | بازگشت از درگاه و بررسی نتیجهٔ پرداخت |
@@ -61,7 +60,6 @@
 | URL | روش HTTP | کاربرد |
 |---|---|---|
 | `/client` | `GET` | پیشخوان مشتری |
-| `/client/dashboard` | `GET` | آدرس دوم پیشخوان مشتری |
 | `/client/services` | `GET` | فهرست سرویس‌های مشتری |
 | `/client/services/{id}` | `GET` | جزئیات یک سرویس |
 | `/client/services/{id}/action/{action}` | `POST` | درخواست اجرای عملیات روی سرویس |
@@ -82,7 +80,6 @@
 | `/admin/login` | `GET`، `POST` | فرم و پردازش ورود کارکنان |
 | `/admin/accounts` | `GET`، `POST` | نمایش و مدیریت حساب‌های کارکنان |
 | `/admin/logout` | `POST` | پایان نشست مدیریت |
-| `/vx-manage-x79/login` | `GET` | تغییر مسیر قدیمی به ورود مدیریت |
 | `/admin/config` | `GET` | صفحهٔ تنظیمات |
 | `/admin/config/save` | `POST` | ذخیرهٔ تنظیمات |
 | `/admin/logs` | `GET` | مشاهدهٔ گزارش‌ها |
@@ -113,7 +110,6 @@
 | URL | روش HTTP | کاربرد |
 |---|---|---|
 | `/admin/rates` | `GET` | نرخ منابع و الگوهای قیمت |
-| `/admin/rates/update` | `POST` | به‌روزرسانی نرخ منابع |
 | `/admin/pricing-templates/save` | `POST` | ثبت یا ویرایش الگوی قیمت |
 | `/admin/pricing-templates/delete` | `POST` | حذف الگوی قیمت |
 | `/admin/products` | `GET` | فهرست محصول‌ها و گروه‌ها |

@@ -19,35 +19,6 @@ final class PricingController extends AdminController
         require_once dirname(__DIR__, 2) . '/views/admin/rates.php';
     }
 
-    public function updateRates(): void
-    {
-        $this->requireAdminAuth();
-        $rates = $_POST['rates'] ?? [];
-        foreach (is_array($rates) ? $rates : [] as $key => $rateData) {
-            $monthlyIrr = (int)($rateData['rate_monthly_irr'] ?? 0);
-            $minVal     = (int)($rateData['min_value'] ?? 1);
-            $maxVal     = (int)($rateData['max_value'] ?? 128);
-            $stepVal    = (int)($rateData['step_value'] ?? 1);
-
-            if ($monthlyIrr < 0 || $minVal < 0 || $maxVal < $minVal || $stepVal < 1) {
-                $_SESSION['flash_error'] = 'نرخ، محدوده یا گام منبع معتبر نیست.';
-                header('Location: /' . $this->adminSlug . '/rates', true, 303);
-                exit;
-            }
-            $this->db->update('vn_resource_rates', [
-                'rate_monthly_irr' => $monthlyIrr,
-                'min_value'        => $minVal,
-                'max_value'        => $maxVal,
-                'step_value'       => $stepVal
-            ], '`resource_key` = ?', [$key]);
-        }
-
-        $_SESSION['flash_success'] = 'نرخ‌های روز منابع با موفقیت به‌روزرسانی شدند.';
-        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=rates' : '/' . $this->adminSlug . '/rates';
-        header('Location: ' . $redirectUrl);
-        exit;
-    }
-
     /**
      * ثبت و ویرایش تمپلیت قیمت‌گذاری و نرخ منابع (Pricing Template)
      */

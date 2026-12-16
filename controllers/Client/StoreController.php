@@ -117,19 +117,4 @@ final class StoreController extends ClientController
         require_once dirname(__DIR__, 2) . '/views/client/store_custom.php';
     }
 
-    /**
-     * پردازش یا هدایت سفارش از پرتال فروشگاهی
-     */
-
-    public function storeCheckout(): void
-    {
-        $this->requireAuth();
-        $params = $_POST ?: $_GET;
-        header('Location: /order/checkout?' . http_build_query($params));
-        exit;
-    }
-
-    /**
-     * پیشخوان و داشبورد پرتال مشتری
-     */
 }
