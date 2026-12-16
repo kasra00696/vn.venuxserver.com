@@ -1,0 +1,293 @@
+const productDefaultModule = document.getElementById('product-form').dataset.defaultModule;
+
+(() => {
+  const form = document.getElementById('product-form');
+  const alertBox = document.getElementById('product-save-error');
+  const button = document.getElementById('product-submit-btn');
+  form.addEventListener('reset', () => { alertBox.hidden = true; });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    alertBox.hidden = true;
+    button.disabled = true;
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST', body: new FormData(form), headers: {Accept: 'application/json'}
+      });
+      if (response.redirected) throw new Error('پاسخ ذخیره معتبر نبود. وضعیت ورود خود را بررسی کنید.');
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'ذخیرهٔ پلن انجام نشد.');
+      window.location.assign(result.redirect);
+    } catch (error) {
+      alertBox.textContent = error instanceof SyntaxError ? 'سرور پاسخ معتبر برای ذخیرهٔ پلن برنگرداند.' : error.message;
+      alertBox.hidden = false;
+      alertBox.focus();
+      alertBox.scrollIntoView({block: 'nearest'});
+    } finally {
+      button.disabled = false;
+    }
+  });
+})();
+
+function openNewGroupModal() {
+  document.getElementById('group_id').value = '';
+  document.getElementById('group_name').value = '';
+  document.getElementById('group_slug').value = '';
+  document.getElementById('group_headline').value = '';
+  document.getElementById('group_allow_custom_specs').checked = false;
+  toggleGroupCustomSpecs(false);
+  document.getElementById('group_custom_pricing_template_id').value = '';
+  document.getElementById('group_module').value = productDefaultModule;
+  document.getElementById('group_sort_order').value = '0';
+  document.getElementById('group_is_active').checked = true;
+  document.getElementById('group-modal-title').innerText = 'ایجاد گروه محصول جدید';
+  document.getElementById('modal-group').classList.remove('hidden');
+}
+
+function closeGroupModal() {
+  document.getElementById('modal-group').classList.add('hidden');
+}
+
+function editGroup(g) {
+  document.getElementById('group_id').value = g.id || '';
+  document.getElementById('group_name').value = g.name || '';
+  document.getElementById('group_slug').value = g.slug || '';
+  document.getElementById('group_headline').value = g.headline || '';
+
+  const allowCustom = !!parseInt(g.allow_custom_specs);
+  document.getElementById('group_allow_custom_specs').checked = allowCustom;
+  toggleGroupCustomSpecs(allowCustom);
+
+  document.getElementById('group_custom_pricing_template_id').value = g.custom_pricing_template_id || '';
+  document.getElementById('group_module').value = g.module || productDefaultModule;
+  document.getElementById('group_sort_order').value = g.sort_order || 0;
+  document.getElementById('group_is_active').checked = !!parseInt(g.is_active);
+
+  document.getElementById('group-modal-title').innerText = 'ویرایش گروه: ' + g.name;
+  document.getElementById('modal-group').classList.remove('hidden');
+}
+
+function toggleGroupCustomSpecs(allowed) {
+  const box = document.getElementById('group-custom-template-box');
+  if (box) {
+    box.style.display = allowed ? 'block' : 'none';
+  }
+}
+
+function autoSlugifyGroup(text) {
+  const slugInput = document.getElementById('group_slug');
+  if (slugInput && !slugInput.dataset.manualEdited) {
+    slugInput.value = text.trim().toLowerCase().replace(/[\s\-_]+/g, '-').replace(/[^a-z0-9\-]/g, '');
+  }
+}
+
+function autoSlugifyProduct(text) {
+  const slugInput = document.getElementById('prod_slug');
+  if (slugInput && !slugInput.dataset.manualEdited) {
+    slugInput.value = text.trim().toLowerCase().replace(/[\s\-_]+/g, '-').replace(/[^a-z0-9\-]/g, '');
+  }
+}
+
+function openNewProductModal() {
+  document.getElementById('product-form').reset();
+  document.getElementById('prod_id').value = '';
+  document.getElementById('prod_is_free').checked = false;
+  toggleProductFreeSwitch(false);
+
+  document.getElementById('radio_template').checked = true;
+  switchPricingType('template');
+  document.getElementById('prod_pricing_template_id').value = '';
+  document.getElementById('prod-template-preview-box').classList.add('hidden');
+
+  updateAllManualTomanLabels();
+  document.getElementById('product-modal-title').innerText = 'تعریف محصول و پلن جدید';
+  document.getElementById('product-submit-btn').innerText = 'ذخیره پلن';
+
+  // ریست فیلدهای پتروداکتیل
+  onModuleChange(document.getElementById('prod_module').value || productDefaultModule);
+
+  document.getElementById('modal-product').classList.remove('hidden');
+}
+
+function closeProductModal() {
+  document.getElementById('modal-product').classList.add('hidden');
+}
+
+function editProduct(p) {
+  document.getElementById('prod_id').value = p.id;
+  document.getElementById('prod_name').value = p.name;
+  document.getElementById('prod_slug').value = p.slug;
+  document.getElementById('prod_group_id').value = p.group_id || '';
+  document.getElementById('prod_module').value = p.module || productDefaultModule;
+  document.getElementById('prod_server_id').value = p.server_id || '';
+
+  // سخت‌افزار
+  document.getElementById('prod_cpu').value = p.default_cpu || 2;
+  document.getElementById('prod_ram').value = p.default_ram_gb || 4;
+  document.getElementById('prod_disk').value = p.default_disk_gb || 40;
+  document.getElementById('prod_disk_type').value = p.disk_type || 'nvme';
+  document.getElementById('prod_ips').value = p.default_ips || 1;
+  document.getElementById('prod_sort_order').value = p.sort_order || 0;
+  document.getElementById('prod_is_active').checked = !!parseInt(p.is_active);
+
+  // سوئیچ پلن رایگان
+  const isFree = !!parseInt(p.is_free);
+  document.getElementById('prod_is_free').checked = isFree;
+  toggleProductFreeSwitch(isFree);
+
+  // قیمت‌گذاری
+  const isTemplate = (p.pricing_type === 'template' && p.pricing_template_id);
+  if (isTemplate) {
+    document.getElementById('radio_template').checked = true;
+    document.getElementById('prod_pricing_template_id').value = p.pricing_template_id;
+    switchPricingType('template');
+    previewTemplatePricesProd(p.pricing_template_id);
+  } else {
+    document.getElementById('radio_manual').checked = true;
+    document.getElementById('prod_price_monthly').value = p.price_monthly_irr || p.base_price_irr || 0;
+    document.getElementById('prod_price_quarterly').value = p.price_quarterly_irr || 0;
+    document.getElementById('prod_price_semiannual').value = p.price_semiannual_irr || 0;
+    document.getElementById('prod_price_annual').value = p.price_annual_irr || 0;
+    switchPricingType('manual');
+    updateAllManualTomanLabels();
+  }
+
+  // ویژگی‌ها
+  try {
+    const feat = typeof p.features === 'string' ? JSON.parse(p.features) : (p.features || []);
+    document.getElementById('prod_features_raw').value = Array.isArray(feat) ? feat.join('\n') : '';
+  } catch(e) {
+    document.getElementById('prod_features_raw').value = '';
+  }
+
+  // بارگذاری تنظیمات ماژول مربوطه
+  onModuleChange(p.module || productDefaultModule);
+  try {
+    const mcfg = typeof p.module_config === 'string' ? JSON.parse(p.module_config) : (p.module_config || {});
+    document.getElementById('module-config-' + p.module)?.dispatchEvent(new CustomEvent('module-config', { detail: mcfg }));
+  } catch(e) {
+    console.warn('Error parsing module config', e);
+  }
+
+  document.getElementById('product-modal-title').innerText = 'ویرایش پلن: ' + p.name;
+  document.getElementById('product-submit-btn').innerText = 'بروزرسانی پلن';
+  document.getElementById('modal-product').classList.remove('hidden');
+}
+
+function toggleProductFreeSwitch(isFree) {
+  const box = document.getElementById('pricing-options-box');
+  if (box) {
+    if (isFree) {
+      box.style.opacity = '0.35';
+      box.style.pointerEvents = 'none';
+    } else {
+      box.style.opacity = '1';
+      box.style.pointerEvents = 'auto';
+    }
+  }
+}
+
+function switchPricingType(type) {
+  const tplBox = document.getElementById('pricing-template-container');
+  const manBox = document.getElementById('pricing-manual-container');
+  const radTpl = document.getElementById('pricing-type-box-template');
+  const radMan = document.getElementById('pricing-type-box-manual');
+
+  if (type === 'template') {
+    tplBox.classList.remove('hidden');
+    manBox.classList.add('hidden');
+    radTpl.classList.add('border-[var(--accent-vivid)]');
+    radTpl.classList.remove('border-[var(--border-subtle)]');
+    radMan.classList.remove('border-[var(--accent-vivid)]');
+    radMan.classList.add('border-[var(--border-subtle)]');
+    const sel = document.getElementById('prod_pricing_template_id');
+    if (sel && sel.value) previewTemplatePricesProd(sel.value);
+  } else {
+    tplBox.classList.add('hidden');
+    manBox.classList.remove('hidden');
+    radMan.classList.add('border-[var(--accent-vivid)]');
+    radMan.classList.remove('border-[var(--border-subtle)]');
+    radTpl.classList.remove('border-[var(--accent-vivid)]');
+    radTpl.classList.add('border-[var(--border-subtle)]');
+    updateAllManualTomanLabels();
+  }
+}
+
+function previewTemplatePricesProd(tmplId) {
+  const pBox = document.getElementById('prod-template-preview-box');
+  const pText = document.getElementById('prod-template-preview-text');
+  if (!pBox || !pText) return;
+  if (!tmplId) {
+    pBox.classList.add('hidden');
+    return;
+  }
+  const select = document.getElementById('prod_pricing_template_id');
+  const opt = select.querySelector('option[value="' + tmplId + '"]');
+  if (!opt) return;
+
+  const isFree = opt.getAttribute('data-is-free') === '1';
+  if (isFree) {
+    pText.innerHTML = '<span class="text-emerald-400 font-bold">✓ این تمپلیت کاملاً رایگان است. تمامی منابع این پلن با ۰ تومان محاسبه خواهند شد.</span>';
+    pBox.classList.remove('hidden');
+    return;
+  }
+
+  const rateCpu = parseInt(opt.getAttribute('data-rate-cpu')) || 0;
+  const rateRam = parseInt(opt.getAttribute('data-rate-ram')) || 0;
+  const rateNvme = parseInt(opt.getAttribute('data-rate-nvme')) || 0;
+  const rateSsd = parseInt(opt.getAttribute('data-rate-ssd')) || 0;
+  const baseFee = parseInt(opt.getAttribute('data-base-fee')) || 0;
+
+  const cpu = parseInt(document.getElementById('prod_cpu')?.value || 2);
+  const ram = parseInt(document.getElementById('prod_ram')?.value || 4);
+  const disk = parseInt(document.getElementById('prod_disk')?.value || 40);
+  const diskType = document.getElementById('prod_disk_type')?.value || 'nvme';
+  const diskRate = (diskType === 'ssd') ? rateSsd : rateNvme;
+
+  const monthlyIrr = baseFee + (cpu * rateCpu) + (ram * rateRam) + (disk * diskRate);
+  const monthlyToman = Math.floor(monthlyIrr / 10);
+  const quarterlyToman = Math.floor((monthlyIrr * 3 * 0.95) / 10);
+
+  pText.innerHTML = `
+    <div class="flex items-center gap-3 flex-wrap">
+      <span>هسته CPU: <strong>${Number(Math.floor(rateCpu/10)).toLocaleString('fa-IR')} ت</strong></span>
+      <span>هر گیگ رم: <strong>${Number(Math.floor(rateRam/10)).toLocaleString('fa-IR')} ت</strong></span>
+      <span>دیسک: <strong>${Number(Math.floor(diskRate/10)).toLocaleString('fa-IR')} ت</strong></span>
+      <span class="text-emerald-400 font-bold">برآورد ماهانه (${cpu} هسته، ${ram}GB رم): ${Number(monthlyToman).toLocaleString('fa-IR')} تومان</span>
+    </div>
+  `;
+  pBox.classList.remove('hidden');
+}
+
+function updateLivePricePreview() {
+  const sel = document.getElementById('prod_pricing_template_id');
+  if (sel && sel.value) previewTemplatePricesProd(sel.value);
+}
+
+function updateAllManualTomanLabels() {
+  document.querySelectorAll('.manual-price-input').forEach(input => {
+    const targetId = input.getAttribute('data-target');
+    const irr = parseInt(input.value) || 0;
+    const toman = Math.floor(irr / 10);
+    const el = document.getElementById(targetId);
+    if (el) el.innerText = Number(toman).toLocaleString('fa-IR') + ' ت';
+  });
+}
+
+document.querySelectorAll('.manual-price-input').forEach(input => {
+  input.addEventListener('input', function() {
+    const targetId = this.getAttribute('data-target');
+    const irr = parseInt(this.value) || 0;
+    const toman = Math.floor(irr / 10);
+    const el = document.getElementById(targetId);
+    if (el) el.innerText = Number(toman).toLocaleString('fa-IR') + ' ت';
+  });
+});
+
+function onModuleChange(mod) {
+  document.querySelectorAll('.module-config-box').forEach(el => el.style.display = 'none');
+  const target = document.getElementById('module-config-' + mod);
+  if (target) {
+    target.style.display = 'block';
+  }
+}

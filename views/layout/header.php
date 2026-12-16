@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/icons.php';
-$catalog ??= require dirname(__DIR__) . '/landing/catalog.php';
+$catalog ??= \VnServer\Core\PublicSite::catalog();
 $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $currentPath = '/' . trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
 $accountUrl = empty($_SESSION['venux_user']) ? '/auth/login' : '/client';
@@ -45,7 +45,7 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261212">
   <script src="/assets/landing-navigation.js?v=20261211" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
-  <?php if ($canonical && \VnServer\Controllers\ClientController::shouldCheckPublicSession()): ?>
+  <?php if ($canonical && \VnServer\Controllers\Client\AuthController::shouldCheckPublicSession()): ?>
     <script src="/assets/core-session.js" defer></script>
   <?php endif; ?>
 </head>

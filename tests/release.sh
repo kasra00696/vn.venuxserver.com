@@ -8,6 +8,11 @@ export VNSERVER_DEPLOY_STATE="$root/state"
 mkdir -p "$root/site/config" "$root/bin"
 printf 'private marker' > "$root/site/config/database_credentials.php"
 printf 'previous release' > "$root/site/index.php"
+printf 'retired page' > "$root/site/index.html"
+dest=$(realpath -e -- "$root/site")
+state="$VNSERVER_DEPLOY_STATE/$(printf '%s' "$dest" | sha256sum | cut -d ' ' -f 1)"
+mkdir -p "$state"
+printf '%s\0' index.php index.html > "$state/manifest"
 export VNSERVER_PHP_BIN="$root/bin/php-test"
 printf '#!/bin/bash\nexit 0\n' > "$VNSERVER_PHP_BIN"
 chmod +x "$VNSERVER_PHP_BIN"
@@ -17,8 +22,11 @@ chmod +x "$root/bin/cmp"
 if PATH="$root/bin:$PATH" bash deploy/release.sh "$root/site" 2>"$root/error"; then exit 1; fi
 grep -q 'Restoring managed files' "$root/error" || { cat "$root/error"; exit 1; }
 [[ $(cat "$root/site/index.php") == 'previous release' && ! -f "$root/site/core/Database.php" ]]
+[[ $(cat "$root/site/index.html") == 'retired page' ]]
 bash deploy/release.sh "$root/site"
 cmp index.php "$root/site/index.php"
 [[ $(cat "$root/site/config/database_credentials.php") == 'private marker' ]]
 [[ ! -e "$root/site/tests" && -f "$root/site/assets/venux-controls.css" ]]
+[[ ! -e "$root/site/index.html" && -f "$root/site/routes/public.php" ]]
+[[ -f "$root/site/database/schema.sql" && -f "$root/site/catalog/plans.json" ]]
 echo 'PASS publication, rollback and config isolation'

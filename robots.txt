@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://new.venuxserver.com/sitemap.xml

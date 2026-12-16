@@ -1,0 +1,142 @@
+<?php
+
+namespace VnServer\Controllers\Admin;
+
+final class SystemController extends AdminController
+{
+    public function config(): void
+    {
+        $this->requireAdminAuth();
+        $adminSlug = $this->adminSlug;
+
+        $serversCount      = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_module_servers`");
+        $productsCount     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_products`");
+        $discountsCount    = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_discounts`");
+        $departmentsCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_ticket_departments`");
+        $osTemplatesCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_os_templates`");
+        $newsCount         = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_news`");
+
+        // بارگذاری داده‌های کلیه بخش‌های پیکربندی جهت مدیریت یکپارچه
+        $servers   = $this->db->fetchAll("SELECT * FROM `vn_module_servers` ORDER BY `id` DESC");
+        $groups    = $this->db->fetchAll("
+            SELECT g.*, (SELECT COUNT(*) FROM `vn_products` p WHERE p.group_id = g.id) as products_count
+            FROM `vn_product_groups` g
+            ORDER BY g.sort_order ASC, g.id ASC
+        ");
+        $products  = $this->db->fetchAll("
+            SELECT p.*, g.name as group_name, g.slug as group_slug, s.name as server_name, t.name as template_name
+            FROM `vn_products` p
+            LEFT JOIN `vn_product_groups` g ON p.group_id = g.id
+            LEFT JOIN `vn_module_servers` s ON p.server_id = s.id
+            LEFT JOIN `vn_pricing_templates` t ON p.pricing_template_id = t.id
+            ORDER BY p.sort_order ASC, p.id ASC
+        ");
+        $pricingTemplates = $this->db->fetchAll("
+            SELECT t.*, (SELECT COUNT(*) FROM `vn_products` p WHERE p.pricing_template_id = t.id) as products_count
+            FROM `vn_pricing_templates` t
+            ORDER BY t.sort_order ASC, t.id ASC
+        ");
+        $rates     = $this->db->fetchAll("SELECT * FROM `vn_resource_rates` ORDER BY `id` ASC");
+        $discounts = $this->db->fetchAll("SELECT * FROM `vn_discounts` ORDER BY `id` DESC");
+
+        $rawSettings = $this->db->fetchAll("SELECT * FROM `vn_settings`");
+        $settings = [];
+        foreach ($rawSettings as $row) {
+            $settings[$row['setting_key']] = $row['setting_value'];
+        }
+
+        $systemLogs = $this->db->fetchAll("SELECT * FROM `vn_system_logs` ORDER BY `id` DESC LIMIT 50");
+        $activeTab  = (!empty($_GET['tab']) && $_GET['tab'] !== 'overview') ? $_GET['tab'] : '';
+
+        require_once dirname(__DIR__, 2) . '/views/admin/config.php';
+    }
+
+    public function saveConfig(): void
+    {
+        $this->requireAdminAuth();
+        $submitted = $_POST['settings'] ?? [];
+        $redirectTab = $_POST['redirect_tab'] ?? 'automation';
+
+        if (array_key_exists('enamad_url', $submitted)) {
+            $url = is_string($submitted['enamad_url']) ? trim($submitted['enamad_url']) : null;
+            if ($url === null || ($url !== '' && !\VnServer\Core\PublicSite::validEnamadUrl($url))) {
+                $_SESSION['flash_error'] = 'لینک اینماد باید یک آدرس HTTPS از دامنه enamad.ir باشد.';
+                header('Location: /' . $this->adminSlug . '/config?tab=general');
+                exit;
+            }
+            $submitted['enamad_url'] = $url;
+        }
+
+        foreach ($submitted as $k => $v) {
+            $this->db->query("
+                INSERT INTO `vn_settings` (`setting_key`, `setting_value`)
+                VALUES (?, ?)
+                ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`)
+            ", [$k, $v]);
+        }
+
+        $_SESSION['flash_success'] = 'تنظیمات پیکربندی پلتفرم با موفقیت ذخیره شدند.';
+        header('Location: /' . $this->adminSlug . '/config?tab=' . urlencode($redirectTab));
+        exit;
+    }
+
+    /**
+     * مدیریت سرورها و نودهای متصل به ماژول‌ها
+     */
+
+    public function logs(): void
+    {
+        $this->requireAdminAuth();
+        $adminSlug = $this->adminSlug;
+        $filter = $_GET['filter'] ?? 'all';
+
+        $sql = "SELECT * FROM `vn_system_logs`";
+        $params = [];
+        if ($filter === 'modules') {
+            $params = array_merge(['module'], array_keys(\VnServer\Core\ModuleRegistry::classes()));
+            $sql .= ' WHERE channel IN (' . implode(',', array_fill(0, count($params), '?')) . ')';
+        } elseif ($filter === 'cron') {
+            $sql .= " WHERE `channel` = 'cron'";
+        } elseif ($filter === 'errors') {
+            $sql .= " WHERE `level` = 'error'";
+        }
+        $sql .= " ORDER BY `id` DESC LIMIT 100";
+        try {
+            $logs = $this->db->fetchAll($sql, $params);
+        } catch (\Throwable $t) {
+            $logs = [];
+            $logFailed = true;
+            error_log('System log listing failed: ' . $t->getMessage());
+        }
+
+        require_once dirname(__DIR__, 2) . '/views/admin/logs.php';
+    }
+
+    public function clearLogs(): void
+    {
+        $this->requireAdminAuth();
+        $this->db->query("TRUNCATE TABLE `vn_service_logs`");
+        try {
+            $this->db->query("TRUNCATE TABLE `vn_system_logs`");
+        } catch (\Throwable $t) {}
+
+        $_SESSION['flash_success'] = 'کلیه لاگ‌های سیستمی با موفقیت پاکسازی شدند.';
+        header('Location: /' . $this->adminSlug . '/logs');
+        exit;
+    }
+
+    /**
+     * سلامت، دیاگنوستیک و پایش سیستم
+     */
+
+    public function health(): void
+    {
+        $this->requireAdminAuth();
+        $adminSlug = $this->adminSlug;
+
+        $checks = (new \VnServer\Core\SystemHealth($this->db))->checks();
+        $checkedAt = gmdate('Y-m-d H:i:s');
+
+        require_once dirname(__DIR__, 2) . '/views/admin/health.php';
+    }
+}

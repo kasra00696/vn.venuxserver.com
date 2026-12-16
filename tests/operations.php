@@ -1,6 +1,6 @@
 <?php
 use VnServer\Core\{StaffAccess, BillingDates, Capacity, PlanFinder, PageWindow, SystemHealth};
-use VnServer\Controllers\{AdminController, ClientController, LandingController};
+use VnServer\Controllers\{Admin, Client, LandingController};
 if (PHP_SAPI !== 'cli' || !isset($db, $engine)) exit(2);
 check(StaffAccess::otpStep('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', '287082', 59) === 1
     && StaffAccess::otpStep('bad', '123456', 59) === null, 'TOTP test vector');
@@ -32,8 +32,6 @@ for ($i=1; $i<=51; ++$i) $db->insert('vn_ticket_replies',['ticket_id'=>$ticketId
 $_SESSION['venux_user'] = ['id'=>7, 'username'=>'sample'];
 $_SESSION['venux_core_sso_confirmed_at'] = time();
 $db->insert('vn_system_logs', ['channel'=>'cron','level'=>'error','message'=>'test']);
-$admin = new AdminController();
-$client = new ClientController();
 $landing = new LandingController();
 function renderPage(string $url, callable $render): string
 {
@@ -45,23 +43,26 @@ function renderPage(string $url, callable $render): string
     check(strlen($html)>100, "render $url");
     return $html;
 }
-renderPage('/admin/tickets', $admin->tickets(...));
-renderPage('/admin', $admin->dashboard(...));
-renderPage('/admin/services?q=demo', $admin->services(...));
-$messages = renderPage('/admin/tickets/1',fn()=>$admin->ticketDetail(['id'=>$ticketId]));
+renderPage('/admin/tickets', (new Admin\TicketController())->tickets(...));
+renderPage('/admin', (new Admin\DashboardController())->dashboard(...));
+$products = renderPage('/admin/products', (new Admin\ProductController())->products(...));
+check(str_contains($products, 'id="modal-group"') && str_contains($products, 'id="modal-product"')
+    && str_contains($products, '/assets/js/admin-products.js'), 'product forms and script rendered');
+renderPage('/admin/services?q=demo', (new Admin\ServiceController())->services(...));
+$messages = renderPage('/admin/tickets/1',fn()=>(new Admin\TicketController())->ticketDetail(['id'=>$ticketId]));
 check(str_contains($messages,'message-51.') && !str_contains($messages,'message-1.'), 'latest messages first page');
-$logs = renderPage('/admin/logs?filter=errors', $admin->logs(...));
+$logs = renderPage('/admin/logs?filter=errors', (new Admin\SystemController())->logs(...));
 check(str_contains($logs,'vn-level-rose'), 'error level label');
-renderPage('/admin/services/' . $serviceId, fn()=>$admin->serviceDetail(['id'=>$serviceId]));
-renderPage('/admin/health', $admin->health(...));
-renderPage('/client/invoices', $client->invoices(...));
-renderPage('/client', $client->dashboard(...));
+renderPage('/admin/services/' . $serviceId, fn()=>(new Admin\ServiceController())->serviceDetail(['id'=>$serviceId]));
+renderPage('/admin/health', (new Admin\SystemController())->health(...));
+renderPage('/client/invoices', (new Client\BillingController())->invoices(...));
+renderPage('/client', (new Client\DashboardController())->dashboard(...));
 $oneTime = $db->insert('vn_services', ['module'=>'manual','is_recurring'=>0] + $baseService);
-$info = renderPage('/client/services/' . $oneTime, fn()=>$client->serviceDetail(['id'=>$oneTime]));
+$info = renderPage('/client/services/' . $oneTime, fn()=>(new Client\ServiceController())->serviceDetail(['id'=>$oneTime]));
 check(str_contains($info, 'این سرویس تمدید دوره‌ای ندارد') && !str_contains($info,'تمدید خودکار از کیف پول'), 'one-time details');
-renderPage('/client/services', $client->services(...));
-renderPage('/client/tickets', $client->tickets(...));
-$older = renderPage('/client/tickets/1?page=2',fn()=>$client->ticketDetail(['id'=>$ticketId]));
+renderPage('/client/services', (new Client\ServiceController())->services(...));
+renderPage('/client/tickets', (new Client\TicketController())->tickets(...));
+$older = renderPage('/client/tickets/1?page=2',fn()=>(new Client\TicketController())->ticketDetail(['id'=>$ticketId]));
 check(str_contains($older,'message-1.') && !str_contains($older,'message-51.'), 'earlier replies on second page');
 $html = renderPage('/configure/minecraft?cpu=5', $landing->minecraft(...));
 check(str_contains($html, 'Plan-6') && !str_contains($html,'Plan-2'), 'resource filters rendered');

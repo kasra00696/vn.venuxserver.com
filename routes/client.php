@@ -1,0 +1,36 @@
+<?php
+
+use VnServer\Controllers\Client;
+use VnServer\Controllers\OrderController;
+
+$router->get('/client', [Client\DashboardController::class, 'dashboard']);
+$router->get('/client/dashboard', [Client\DashboardController::class, 'dashboard']);
+$router->get('/client/store', [Client\StoreController::class, 'store']);
+$router->get('/client/store/custom', [Client\StoreController::class, 'customStore']);
+$router->post('/client/store/checkout', [Client\StoreController::class, 'storeCheckout']);
+$router->get('/client/services', [Client\ServiceController::class, 'services']);
+$router->get('/client/services/{id}', [Client\ServiceController::class, 'serviceDetail']);
+$router->post('/client/services/{id}/action/{action}', [Client\ServiceController::class, 'performServiceAction']);
+
+// تیکتینگ مشتری
+$router->get('/ticket-attachments/{id}', [Client\TicketController::class, 'downloadTicketAttachment']);
+$router->get('/client/tickets', [Client\TicketController::class, 'tickets']);
+$router->get('/client/tickets/new', [Client\TicketController::class, 'newTicketForm']);
+$router->post('/client/tickets/new', [Client\TicketController::class, 'submitNewTicket']);
+$router->get('/client/tickets/{id}', [Client\TicketController::class, 'ticketDetail']);
+$router->post('/client/tickets/{id}/reply', [Client\TicketController::class, 'replyTicket']);
+
+// فاکتورهای مشتری
+$router->post('/client/orders/{id}/pay', [OrderController::class, 'resumePayment']);
+$router->get('/client/invoices', [Client\BillingController::class, 'invoices']);
+$router->get('/client/wallet/topup', [Client\BillingController::class, 'walletTopup']);
+$router->post('/client/wallet/topup', [Client\BillingController::class, 'walletTopup']);
+$router->post('/client/invoices/{id}/pay', [Client\BillingController::class, 'payRenewal']);
+
+// اخبار و اطلاعیه‌های مشتری
+$router->get('/client/news', [Client\NewsController::class, 'news']);
+$router->get('/client/news/{id}', [Client\NewsController::class, 'newsDetail']);
+
+// مشخصات و پروفایل کاربر (مشخصات من)
+$router->get('/client/profile', [Client\ProfileController::class, 'profile']);
+$router->post('/client/profile', [Client\ProfileController::class, 'updateProfile']);

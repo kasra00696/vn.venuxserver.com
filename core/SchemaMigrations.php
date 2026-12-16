@@ -86,7 +86,7 @@ final class SchemaMigrations
     private function upgradeLegacySchema(): void
     {
         // Fresh installations use the same schema; existing tables are preserved.
-        $schema = file_get_contents(__DIR__ . '/schema.sql');
+        $schema = file_get_contents(dirname(__DIR__) . '/database/schema.sql');
         if ($schema === false) {
             throw new \RuntimeException('Base schema could not be read.');
         }

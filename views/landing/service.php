@@ -1,5 +1,5 @@
 <?php
-$catalog = require __DIR__ . '/catalog.php';
+$catalog = \VnServer\Core\PublicSite::catalog();
 $slug = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
 $home = $slug === '';
 $category = $catalog[$slug] ?? null;
@@ -16,7 +16,7 @@ if (!$home && !$category && !$product) {
     return;
 }
 
-$allPlans = json_decode(file_get_contents(__DIR__ . '/plans.json'), true);
+$allPlans = json_decode(file_get_contents(dirname(__DIR__, 2) . '/catalog/plans.json'), true);
 $plans = $allPlans[$slug] ?? [];
 $family = $parent ?? $slug;
 $publicPath = '/' . $slug;

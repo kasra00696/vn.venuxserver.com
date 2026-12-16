@@ -5,11 +5,15 @@ final class PublicSite
 {
     public const DEFAULT_ENAMAD_URL = 'https://trustseal.enamad.ir/?id=645375&Code=2TRBYhwukDUrKTybgpdtk0MrPTKFyM6P';
 
+    public static function catalog(): array
+    {
+        return require dirname(__DIR__) . '/catalog/services.php';
+    }
+
     public static function paths(): array
     {
-        $catalog = require dirname(__DIR__) . '/views/landing/catalog.php';
         $paths = ['/'];
-        foreach ($catalog as $slug => $group) {
+        foreach (self::catalog() as $slug => $group) {
             $paths[] = '/' . $slug;
             foreach (array_keys($group[3]) as $product) {
                 $paths[] = '/' . $product;

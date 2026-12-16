@@ -11,9 +11,10 @@ exec 9>"$state/lock"
 flock -w 30 9
 
 allowed() {
+    # Keep retired paths allowed here so earlier manifests can be cleaned up.
     case "$1" in
         .htaccess|index.php|index.html|robots.txt|sitemap.xml|setup.php|config/database.php|config/core_config.php) return 0 ;;
-        assets/*|controllers/*|core/*|cron/*|modules/*|views/*)
+        assets/*|catalog/*|controllers/*|core/*|cron/*|database/*|modules/*|routes/*|views/*)
             case "/$1/" in
                 *'/../'*|*'/./'*|*'//'*|*'/.env'*|*'.local.php/'*|*'/database_credentials.php/'*|*'/installed.lock/'*) return 1 ;;
             esac
@@ -24,8 +25,8 @@ allowed() {
 
 manifest=$(mktemp "$state/manifest.XXXXXX")
 trap 'rm -f -- "$manifest"' EXIT
-git ls-files -z -- .htaccess index.php index.html robots.txt sitemap.xml setup.php \
-    assets/ controllers/ core/ cron/ modules/ views/ config/database.php config/core_config.php \
+git ls-files -z -- .htaccess index.php setup.php \
+    assets/ catalog/ controllers/ core/ cron/ database/ modules/ routes/ views/ config/database.php config/core_config.php \
     | while IFS= read -r -d '' path; do
         if ! allowed "$path" || [[ ! -f "$path" || -L "$path" ]]; then
             printf 'Unexpected release file: %s\n' "$path" >&2

@@ -1,0 +1,199 @@
+<?php
+
+namespace VnServer\Controllers\Admin;
+
+use VnServer\Core\PageWindow;
+use VnServer\Core\StaffAccess;
+
+final class TicketController extends AdminController
+{
+    public function tickets(): void
+    {
+        $account = $this->requireAdminAuth(true);
+        $statusFilter = is_string($_GET['status'] ?? null) ? trim($_GET['status']) : '';
+        $deptFilter = is_string($_GET['department'] ?? null) ? trim($_GET['department']) : '';
+
+        $sql = "SELECT t.*, s.server_name FROM `vn_tickets` t LEFT JOIN `vn_services` s ON t.service_id = s.id";
+        [$scope, $params] = StaffAccess::ticketScope($account, 't.department');
+        $where = [$scope];
+
+        if (!empty($statusFilter)) {
+            $where[] = "t.status = ?";
+            $params[] = $statusFilter;
+        }
+
+        if (!empty($deptFilter)) {
+            $where[] = "t.department = ?";
+            $params[] = $deptFilter;
+        }
+
+        $sql .= " WHERE " . implode(' AND ', $where);
+        $window = new PageWindow($_GET['page'] ?? null);
+        $sql .= " ORDER BY t.updated_at DESC, t.id DESC " . $window->limitSql();
+
+        $tickets = $window->rows($this->db->fetchAll($sql, $params));
+        [$departmentScope, $departmentParams] = StaffAccess::ticketScope($account, 'd.slug');
+        $departments = $this->db->fetchAll("
+            SELECT d.*,
+                   (SELECT COUNT(*) FROM `vn_tickets` t WHERE t.department = d.slug AND t.status IN ('open', 'customer_reply')) as active_count,
+                   (SELECT COUNT(*) FROM `vn_tickets` t WHERE t.department = d.slug) as total_count
+            FROM `vn_ticket_departments` d
+            WHERE $departmentScope
+            ORDER BY d.sort_order ASC, d.id ASC
+        ", $departmentParams);
+
+        $adminSlug = $this->adminSlug;
+        require_once dirname(__DIR__, 2) . '/views/admin/tickets.php';
+    }
+
+    public function ticketDetail(array $params): void
+    {
+        $account = $this->requireAdminAuth(true);
+        [$scope, $scopeParams] = StaffAccess::ticketScope($account, 't.department');
+        $ticketId = (int)($params['id'] ?? 0);
+        $ticket = $this->db->fetchOne("
+            SELECT t.*, s.server_name, s.ip_address
+            FROM `vn_tickets` t
+            LEFT JOIN `vn_services` s ON t.service_id = s.id
+            WHERE t.id = ? AND $scope
+        ", [$ticketId, ...$scopeParams]);
+
+        if (!$ticket) {
+            header('Location: /' . $this->adminSlug . '/tickets');
+            exit;
+        }
+
+        $window = new PageWindow($_GET['page'] ?? null);
+        $replies = array_reverse($window->rows($this->db->fetchAll(
+            "SELECT * FROM vn_ticket_replies WHERE ticket_id = ? ORDER BY id DESC " . $window->limitSql(), [$ticketId])));
+        $adminSlug = $this->adminSlug;
+        require_once dirname(__DIR__, 2) . '/views/admin/ticket_detail.php';
+    }
+
+    public function replyTicket(array $params): void
+    {
+        $account = $this->requireAdminAuth(true);
+        [$scope, $scopeParams] = StaffAccess::ticketScope($account, 'department');
+        $ticketId = (int)($params['id'] ?? 0);
+        $message = is_string($_POST['message'] ?? null) ? trim($_POST['message']) : '';
+        $status = $_POST['status'] ?? 'answered';
+        $ticketUrl = '/' . $this->adminSlug . '/tickets/' . $ticketId;
+
+        if ($message === '' || strlen($message) > 16000 || !in_array($status, ['open', 'answered', 'closed'], true)) {
+            $_SESSION['flash_error'] = 'متن یا وضعیت پاسخ معتبر نیست.';
+            header('Location: ' . $ticketUrl, true, 303);
+            exit;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $ticket = $this->db->fetchOne("SELECT * FROM vn_tickets WHERE id = ? AND $scope FOR UPDATE", [$ticketId, ...$scopeParams]);
+            if (!$ticket) {
+                $this->db->commit();
+                http_response_code(404);
+                return;
+            }
+            $this->db->insert('vn_ticket_replies', [
+                'ticket_id' => $ticketId,
+                'user_id' => (int)$account['id'],
+                'is_admin' => 1,
+                'message' => $message,
+            ]);
+            $this->db->update('vn_tickets', ['status' => $status, 'updated_at' => date('Y-m-d H:i:s')], 'id = ?', [$ticketId]);
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+
+        // ارسال خودکار پیامک اطلاع‌رسانی به موبایل مشتری
+        $customerUser = $this->db->fetchOne("SELECT phone FROM `vn_users` WHERE `id` = ?", [$ticket['user_id']]);
+        $userPhone = $customerUser['phone'] ?? null;
+        $sent = false;
+        if ($userPhone) {
+            $result = $this->coreBridge->sendSms(
+                $userPhone,
+                "پاسخ جدیدی برای تیکت {$ticket['ticket_number']} در پرتال ونوکس سرور ارسال گردید.\nمشاهده: " . VNSERVER_BASE_URL . "/client/tickets/{$ticketId}",
+                (int)$ticket['user_id']
+            );
+            $sent = ($result['success'] ?? false) === true;
+        }
+
+        $_SESSION['flash_success'] = $sent ? 'پاسخ ثبت شد و پیامک ارسال شد.' : 'پاسخ ثبت شد.';
+        header('Location: /' . $this->adminSlug . '/tickets/' . $ticketId);
+        exit;
+    }
+
+    /**
+     * مدیریت دپارتمان‌های تیکتینگ
+     */
+
+    public function departments(): void
+    {
+        $this->requireAdminAuth();
+        $adminSlug = $this->adminSlug;
+        $departments = $this->db->fetchAll("
+            SELECT d.*,
+                   (SELECT COUNT(*) FROM `vn_tickets` t WHERE t.department = d.slug) as total_tickets_count,
+                   (SELECT COUNT(*) FROM `vn_tickets` t WHERE t.department = d.slug AND t.status IN ('open', 'customer_reply')) as active_tickets_count
+            FROM `vn_ticket_departments` d
+            ORDER BY d.sort_order ASC, d.id ASC
+        ");
+        require_once dirname(__DIR__, 2) . '/views/admin/departments.php';
+    }
+
+    public function saveDepartment(): void
+    {
+        $this->requireAdminAuth();
+        $id          = !empty($_POST['id']) ? (int)$_POST['id'] : null;
+        $name        = trim($_POST['name'] ?? '');
+        $slug        = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-zA-Z0-9_-]/', '-', $name));
+        $slug        = trim($slug, '-');
+        $description = trim($_POST['description'] ?? '');
+        $icon        = trim($_POST['icon'] ?? 'life-buoy');
+        $sortOrder   = (int)($_POST['sort_order'] ?? 0);
+        $isActive    = isset($_POST['is_active']) ? 1 : 0;
+
+        $data = [
+            'name'        => $name,
+            'slug'        => $slug,
+            'description' => $description,
+            'icon'        => $icon,
+            'sort_order'  => $sortOrder,
+            'is_active'   => $isActive
+        ];
+
+        if ($id) {
+            $this->db->update('vn_ticket_departments', $data, 'id = ?', [$id]);
+            $_SESSION['flash_success'] = "دپارتمان '{$name}' با موفقیت ویرایش شد.";
+        } else {
+            $this->db->insert('vn_ticket_departments', $data);
+            $_SESSION['flash_success'] = "دپارتمان جدید '{$name}' ایجاد گردید.";
+        }
+
+        header('Location: /' . $this->adminSlug . '/departments');
+        exit;
+    }
+
+    public function deleteDepartment(): void
+    {
+        $this->requireAdminAuth();
+        $id = (int)($_POST['id'] ?? 0);
+        $dept = $this->db->fetchOne("SELECT * FROM `vn_ticket_departments` WHERE id = ?", [$id]);
+        if ($dept) {
+            $ticketCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_tickets` WHERE `department` = ?", [$dept['slug']]);
+            if ($ticketCount > 0) {
+                $_SESSION['flash_error'] = "امکان حذف این دپارتمان وجود ندارد؛ زیرا تعداد {$ticketCount} تیکت در این دپارتمان ثبت شده است.";
+            } else {
+                $this->db->delete('vn_ticket_departments', 'id = ?', [$id]);
+                $_SESSION['flash_success'] = "دپارتمان '{$dept['name']}' حذف گردید.";
+            }
+        }
+        header('Location: /' . $this->adminSlug . '/departments');
+        exit;
+    }
+
+    /**
+     * مدیریت سیستم‌عامل‌ها و تمپلیت‌ها
+     */
+}

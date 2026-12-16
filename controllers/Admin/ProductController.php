@@ -1,0 +1,303 @@
+<?php
+
+namespace VnServer\Controllers\Admin;
+
+use VnServer\Core\Router;
+
+final class ProductController extends AdminController
+{
+    public function products(): void
+    {
+        $this->requireAdminAuth();
+        $adminSlug = $this->adminSlug;
+
+        $products = $this->db->fetchAll("
+            SELECT p.*, g.name as group_name, g.slug as group_slug, s.name as server_name, t.name as template_name
+            FROM `vn_products` p
+            LEFT JOIN `vn_product_groups` g ON p.group_id = g.id
+            LEFT JOIN `vn_module_servers` s ON p.server_id = s.id
+            LEFT JOIN `vn_pricing_templates` t ON p.pricing_template_id = t.id
+            ORDER BY p.sort_order ASC, p.id ASC
+        ");
+
+        $groups = $this->db->fetchAll("
+            SELECT g.*,
+                   (SELECT COUNT(*) FROM `vn_products` p WHERE p.group_id = g.id) as products_count,
+                   t.name as custom_template_name
+            FROM `vn_product_groups` g
+            LEFT JOIN `vn_pricing_templates` t ON g.custom_pricing_template_id = t.id
+            ORDER BY g.sort_order ASC, g.id ASC
+        ");
+
+        $pricingTemplates = $this->db->fetchAll("
+            SELECT t.*, (SELECT COUNT(*) FROM `vn_products` p WHERE p.pricing_template_id = t.id) as products_count
+            FROM `vn_pricing_templates` t
+            ORDER BY t.sort_order ASC, t.id ASC
+        ");
+
+        $servers = $this->db->fetchAll("
+            SELECT id, name, module, hostname, status
+            FROM `vn_module_servers`
+            ORDER BY id ASC
+        ");
+
+        $rates = $this->db->fetchAll("SELECT * FROM `vn_resource_rates` ORDER BY `id` ASC");
+
+        require_once dirname(__DIR__, 2) . '/views/admin/products.php';
+    }
+
+    public function saveProduct(): void
+    {
+        $this->requireAdminAuth();
+        $fail = function (string $message, int $status = 422): never {
+            if (Router::isJsonRequest()) {
+                Router::json(['success' => false, 'message' => $message], $status);
+            }
+            $_SESSION['flash_error'] = $message;
+            header('Location: /' . $this->adminSlug . '/products', true, 303);
+            exit;
+        };
+        $id          = !empty($_POST['id']) ? (int)$_POST['id'] : null;
+        $name        = trim($_POST['name'] ?? '');
+        $slug        = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-zA-Z0-9_-]/', '-', $name));
+        $slug        = trim($slug, '-');
+        $groupId     = !empty($_POST['group_id']) ? (int)$_POST['group_id'] : null;
+        $category    = $_POST['category'] ?? 'cloudvps';
+        $module      = $_POST['module'] ?? \VnServer\Core\ModuleRegistry::DEFAULT_MODULE;
+        $serverId    = !empty($_POST['server_id']) ? (int)$_POST['server_id'] : null;
+        $pricingType = $_POST['pricing_type'] ?? 'manual'; // template vs manual
+        $pricingTemplateId = !empty($_POST['pricing_template_id']) ? (int)$_POST['pricing_template_id'] : null;
+        $isFree = !empty($_POST['is_free']) ? 1 : 0;
+        if ($isFree) {
+            $pricingType = 'manual';
+            $pricingTemplateId = null;
+        }
+
+        $cpu         = (int)($_POST['default_cpu'] ?? 2);
+        $ram         = (int)($_POST['default_ram_gb'] ?? 4);
+        $disk        = (int)($_POST['default_disk_gb'] ?? 40);
+        $ips         = (int)($_POST['default_ips'] ?? 1);
+        $diskType    = $_POST['disk_type'] ?? 'nvme';
+        $description = trim($_POST['description'] ?? '');
+
+        // قیمت‌گذاری
+        $priceMonthly    = (int)($_POST['price_monthly_irr'] ?? 0);
+        $priceQuarterly  = (int)($_POST['price_quarterly_irr'] ?? 0);
+        $priceSemiannual = (int)($_POST['price_semiannual_irr'] ?? 0);
+        $priceAnnual     = (int)($_POST['price_annual_irr'] ?? 0);
+        $priceOnetime    = (int)($_POST['price_onetime_irr'] ?? 0);
+        $isOnetime       = !empty($_POST['is_onetime']) ? 1 : 0;
+        $basePrice       = (int)($_POST['base_price_irr'] ?? 0);
+
+        if ($isFree) {
+            $priceMonthly = $priceQuarterly = $priceSemiannual = $priceAnnual = $priceOnetime = $basePrice = 0;
+        } elseif ($pricingType === 'template' && $pricingTemplateId > 0) {
+            $tmpl = $this->db->fetchOne("SELECT * FROM `vn_pricing_templates` WHERE `id` = ?", [$pricingTemplateId]);
+            if ($tmpl) {
+                if (!empty($tmpl['is_free'])) {
+                    $isFree = 1;
+                    $priceMonthly = $priceQuarterly = $priceSemiannual = $priceAnnual = $priceOnetime = $basePrice = 0;
+                } else {
+                    $rateCpu  = (int)($tmpl['rate_cpu_core_irr'] ?? 0);
+                    $rateRam  = (int)($tmpl['rate_ram_gb_irr'] ?? 0);
+                    $diskRate = ($diskType === 'ssd') ? (int)($tmpl['rate_disk_ssd_irr'] ?? 0) : (int)($tmpl['rate_disk_nvme_irr'] ?? 0);
+                    $rateIp   = (int)($tmpl['rate_extra_ip_irr'] ?? 0);
+                    $baseFee  = (int)($tmpl['base_fee_irr'] ?? 0);
+
+                    $costCpu  = $cpu * $rateCpu;
+                    $costRam  = $ram * $rateRam;
+                    $costDisk = $disk * $diskRate;
+                    $extraIps = max(0, $ips - 1);
+                    $costIp   = $extraIps * $rateIp;
+
+                    $priceMonthly    = $baseFee + $costCpu + $costRam + $costDisk + $costIp;
+                    $priceQuarterly  = (int)floor($priceMonthly * 3 * 0.95);
+                    $priceSemiannual = (int)floor($priceMonthly * 6 * 0.90);
+                    $priceAnnual     = (int)floor($priceMonthly * 12 * 0.85);
+                    $basePrice       = $priceMonthly;
+                }
+            }
+        } else {
+            $pricingTemplateId = null;
+            $basePrice = $isOnetime ? $priceOnetime : $priceMonthly;
+        }
+
+        $pricingMode = ($pricingType === 'template') ? 'resource_formula' : 'fixed';
+
+        // تنظیمات اختصاصی ماژول
+        $registry = new \VnServer\Core\ModuleRegistry($this->db);
+        $moduleAdmin = $registry->admin($module);
+        if (!$moduleAdmin) $fail('ماژول محصول معتبر نیست.');
+        $moduleConfig = $moduleAdmin->config($fail);
+
+        $targetProduct = ['module' => $module, 'server_id' => $serverId];
+        $target = $registry->target($targetProduct);
+        if ($name === '' || strlen($name) > 150) {
+            $fail('نام محصول الزامی است و نباید از ۱۵۰ بایت بیشتر باشد.');
+        }
+        if (!preg_match('/^[a-z0-9_-]{1,100}$/iD', $slug)) {
+            $fail('شناسهٔ یکتا باید شامل حروف انگلیسی، عدد، خط تیره یا زیرخط باشد.');
+        }
+        if ($this->db->fetchOne('SELECT id FROM vn_products WHERE slug = ? AND id <> ?', [$slug, $id ?? 0])) {
+            $fail('این شناسهٔ یکتا قبلاً برای محصول دیگری ثبت شده است.');
+        }
+        if (!in_array($diskType, ['nvme', 'ssd'], true) || min($cpu, $ram, $disk, $ips) < 1) {
+            $fail('نوع دیسک و مقادیر پردازنده، حافظه، دیسک و تعداد IP را بررسی کنید.');
+        }
+        if ($groupId && !$this->db->fetchOne('SELECT id FROM vn_product_groups WHERE id = ?', [$groupId])) {
+            $fail('گروه انتخاب‌شده دیگر وجود ندارد.');
+        }
+        if (isset($_POST['is_active'])) {
+            if (!$target || !$registry->driver($target)) {
+                $fail('برای پلن فعال، یک نود معتبر و سازگار با ماژول انتخاب کنید.');
+            }
+            if (!$isFree && $pricingType === 'template' && !$this->db->fetchOne(
+                'SELECT id FROM vn_pricing_templates WHERE id = ? AND is_active = 1', [$pricingTemplateId]
+            )) {
+                $fail('یک تمپلیت قیمت‌گذاری فعال انتخاب کنید.');
+            }
+            if (!$isFree && ($isOnetime ? $priceOnetime : $priceMonthly) < 10000) {
+                $fail('قیمت پایهٔ پلن فعال باید حداقل ۱٬۰۰۰ تومان باشد یا پلن را رایگان کنید.');
+            }
+            try {
+                $moduleConfig = $moduleAdmin->activate($moduleConfig, $registry->driver($target), $fail);
+            } catch (\DomainException $error) {
+                $fail($error->getMessage());
+            }
+        }
+
+        $featuresRaw = $_POST['features_raw'] ?? '';
+        $features = array_filter(array_map('trim', explode("\n", $featuresRaw)));
+
+        $data = [
+            'name'                 => $name,
+            'slug'                 => $slug,
+            'group_id'             => $groupId,
+            'pricing_template_id'  => $pricingTemplateId,
+            'is_free'              => $isFree,
+            'category'             => $category,
+            'module'               => $module,
+            'server_id'            => $serverId,
+            'pricing_type'         => $pricingType,
+            'pricing_mode'         => $pricingMode,
+            'base_price_irr'       => $basePrice,
+            'price_monthly_irr'    => $priceMonthly,
+            'price_quarterly_irr'  => $priceQuarterly,
+            'price_semiannual_irr' => $priceSemiannual,
+            'price_annual_irr'     => $priceAnnual,
+            'price_onetime_irr'    => $priceOnetime,
+            'is_onetime'           => $isOnetime,
+            'default_cpu'          => $cpu,
+            'default_ram_gb'       => $ram,
+            'default_disk_gb'      => $disk,
+            'default_ips'          => $ips,
+            'disk_type'            => $diskType,
+            'module_config'        => !empty($moduleConfig) ? json_encode($moduleConfig, JSON_UNESCAPED_UNICODE) : null,
+            'features'             => !empty($features) ? json_encode(array_values($features), JSON_UNESCAPED_UNICODE) : null,
+            'description'          => $description,
+            'sort_order'           => (int)($_POST['sort_order'] ?? 0),
+            'is_active'            => isset($_POST['is_active']) ? 1 : 0
+        ];
+
+        try {
+            if ($id) {
+                $this->db->update('vn_products', $data, 'id = ?', [$id]);
+                $_SESSION['flash_success'] = "پلن '{$name}' با موفقیت ویرایش شد.";
+            } else {
+                $this->db->insert('vn_products', $data);
+                $_SESSION['flash_success'] = "پلن جدید '{$name}' با موفقیت ایجاد گردید.";
+            }
+        } catch (\PDOException $error) {
+            if ((int)($error->errorInfo[1] ?? 0) === 1062) {
+                $fail('این شناسهٔ یکتا قبلاً ثبت شده است.', 409);
+            }
+            error_log('Product save failed: SQLSTATE ' . $error->getCode());
+            $fail('ذخیرهٔ محصول در دیتابیس انجام نشد.', 500);
+        }
+
+        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
+        if (Router::isJsonRequest()) {
+            Router::json(['success' => true, 'redirect' => $redirectUrl]);
+        }
+        header('Location: ' . $redirectUrl, true, 303);
+        exit;
+    }
+
+    public function deleteProduct(): void
+    {
+        $this->requireAdminAuth();
+        $id = (int)($_POST['id'] ?? 0);
+
+        $activeServices = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` WHERE `product_id` = ?", [$id]);
+        if ($activeServices > 0) {
+            $_SESSION['flash_error'] = "امکان حذف این محصول وجود ندارد؛ زیرا تعداد {$activeServices} سرور فعال متصل به آن در دیتابیس ثبت شده است.";
+        } else {
+            $this->db->delete('vn_products', 'id = ?', [$id]);
+            $_SESSION['flash_success'] = 'پلن با موفقیت حذف شد.';
+        }
+
+        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
+        header('Location: ' . $redirectUrl);
+        exit;
+    }
+
+    public function saveGroup(): void
+    {
+        $this->requireAdminAuth();
+        $id          = !empty($_POST['id']) ? (int)$_POST['id'] : null;
+        $name        = trim($_POST['name'] ?? '');
+        $slug        = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-zA-Z0-9_-]/', '-', $name));
+        $slug        = trim($slug, '-');
+        $headline    = trim($_POST['headline'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $icon        = trim($_POST['icon'] ?? 'server');
+        $sortOrder   = (int)($_POST['sort_order'] ?? 0);
+        $isActive    = isset($_POST['is_active']) ? 1 : 0;
+
+        $data = [
+            'name'                       => $name,
+            'slug'                       => $slug,
+            'headline'                   => $headline,
+            'description'                => $description,
+            'allow_custom_specs'         => !empty($_POST['allow_custom_specs']) ? 1 : 0,
+            'custom_pricing_template_id' => !empty($_POST['custom_pricing_template_id']) ? (int)$_POST['custom_pricing_template_id'] : null,
+            'module'                     => trim($_POST['module'] ?? \VnServer\Core\ModuleRegistry::DEFAULT_MODULE),
+            'server_id'                  => !empty($_POST['server_id']) ? (int)$_POST['server_id'] : null,
+            'icon'                       => $icon,
+            'sort_order'                 => $sortOrder,
+            'is_active'                  => $isActive
+        ];
+
+        if ($id) {
+            $this->db->update('vn_product_groups', $data, 'id = ?', [$id]);
+            $_SESSION['flash_success'] = "گروه محصول '{$name}' ویرایش شد.";
+        } else {
+            $this->db->insert('vn_product_groups', $data);
+            $_SESSION['flash_success'] = "گروه محصول جدید '{$name}' ایجاد گردید.";
+        }
+
+        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
+        header('Location: ' . $redirectUrl);
+        exit;
+    }
+
+    public function deleteGroup(): void
+    {
+        $this->requireAdminAuth();
+        $id = (int)($_POST['id'] ?? 0);
+
+        // جدا کردن اتصال محصولات از این گروه بدون حذف خود محصولات
+        $this->db->query("UPDATE `vn_products` SET `group_id` = NULL WHERE `group_id` = ?", [$id]);
+        $this->db->delete('vn_product_groups', 'id = ?', [$id]);
+
+        $_SESSION['flash_success'] = 'گروه محصول با موفقیت حذف شد و محصولات زیرمجموعه از حالت گروه خارج شدند.';
+
+        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
+        header('Location: ' . $redirectUrl);
+        exit;
+    }
+
+    /**
+     * مدیریت سرورهای کاربران
+     */
+}
