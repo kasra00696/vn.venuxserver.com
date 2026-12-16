@@ -1,5 +1,5 @@
 <?php
-use VnServer\Core\{StaffAccess, BillingDates, Capacity, PlanFinder, PageWindow, SystemHealth};
+use VnServer\Core\{StaffAccess, BillingDates, Capacity, PageWindow, SystemHealth};
 use VnServer\Controllers\{Admin, Client};
 if (PHP_SAPI !== 'cli' || !isset($db, $engine)) exit(2);
 check(StaffAccess::otpStep('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', '287082', 59) === 1
@@ -16,17 +16,6 @@ check(Capacity::remaining($db, ['id'=>$product['server_id'],'max_accounts'=>1]) 
 check(count((new SystemHealth($db))->stalled()) >= 1, 'review queue visible');
 $window = new PageWindow('2');
 check(count($window->rows(range(1,51))) === 50 && $window->hasNext && $window->limitSql() === 'LIMIT 51 OFFSET 50', 'page boundaries');
-$nodeId = $db->insert('vn_module_servers', ['name'=>'Plans','module'=>'pterodactyl','hostname'=>'127.0.0.1',
-    'port'=>34928,'is_ssl'=>0,'api_key'=>'fixture']);
-$plans = [];
-foreach ([2,6] as $cpu) {
-    $row = ['name'=>'Plan-'.$cpu,'slug'=>'minecraft-'.$cpu,'module'=>'pterodactyl','server_id'=>$nodeId,
-        'category'=>'gameserver','default_cpu'=>$cpu,'price_monthly_irr'=>$cpu*100000,'is_onetime'=>0];
-    $row['id'] = $db->insert('vn_products',$row);
-    $plans[] = $row;
-}
-$ranked = PlanFinder::select(array_reverse($plans), PlanFinder::filters([]), $engine);
-check(reset($ranked)[0]['amount'] === 20000 && !PlanFinder::select($plans, PlanFinder::filters(['budget'=>'0']), $engine), 'comparable pricing and zero budget');
 $ticketId = $db->insert('vn_tickets',['ticket_number'=>'FIXTURE','subject'=>'help','user_id'=>7]);
 for ($i=1; $i<=51; ++$i) $db->insert('vn_ticket_replies',['ticket_id'=>$ticketId,'user_id'=>7,'message'=>"message-$i."]);
 $_SESSION['venux_user'] = ['id'=>7, 'username'=>'sample'];
@@ -80,8 +69,11 @@ $router = new \VnServer\Core\Router();
 require dirname(__DIR__) . '/routes/public.php';
 require dirname(__DIR__) . '/routes/auth.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
-$html = renderPage('/configure/minecraft?cpu=5', $router->dispatch(...));
-check(str_contains($html, 'Plan-6') && !str_contains($html,'Plan-2'), 'resource filters rendered');
+foreach (['/configure', '/configure/vps', '/configure/minecraft'] as $retired) {
+    $page = renderPage($retired, $router->dispatch(...));
+    check(http_response_code() === 404 && str_contains($page, 'status-card'), "retired page $retired");
+}
+http_response_code(200);
 $landingViews = [];
 foreach (\VnServer\Core\PublicSite::paths() as $path) {
     $filesBefore = get_included_files();

@@ -6,12 +6,12 @@
 |---|---:|
 | [ورودی، پیکربندی و مسیرها](project.md) | 12 |
 | [کنترلرهای عمومی و پنل‌ها](controllers.md) | 22 |
-| [کلاس‌ها و منطق مشترک](core.md) | 28 |
+| [کلاس‌ها و منطق مشترک](core.md) | 27 |
 | [کاتالوگ، دیتابیس و کارهای دوره‌ای](data.md) | 6 |
 | [ماژول‌های زیرساخت](modules.md) | 19 |
 | [قالب‌های مدیریت](admin-views.md) | 25 |
 | [قالب‌های مشتری](client-views.md) | 28 |
-| [قالب‌های عمومی و مشترک](public-views.md) | 41 |
+| [قالب‌های عمومی و مشترک](public-views.md) | 36 |
 | [دارایی‌های رابط](assets.md) | 37 |
 | [استقرار و آزمون](operations.md) | 7 |
 | [مستندات](documentation.md) | 25 |
@@ -52,8 +52,6 @@ views/
       products/
   client/
     layout/
-    partials/
-  configure/
     partials/
   errors/
   landing/

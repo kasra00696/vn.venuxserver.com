@@ -46,7 +46,7 @@ if ($baseProduct) {
 ?>
 <?php if (!$fields): ?>
   <p class="text-[var(--text-secondary)]">سفارش سفارشی در حال حاضر در دسترس نیست.</p>
-  <a class="font-bold text-[var(--accent-vivid)]" href="/configure#servers">مشاهدهٔ پلن‌های فعال</a>
+  <a class="font-bold text-[var(--accent-vivid)]" href="/client/store">مشاهدهٔ پلن‌های فعال</a>
 <?php else: ?>
   <form data-resource-quote method="get" action="/order/checkout" class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 space-y-5">
     <input type="hidden" name="product" value="<?= htmlspecialchars($baseProduct['slug']) ?>">

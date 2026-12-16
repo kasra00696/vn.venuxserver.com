@@ -31,6 +31,6 @@ cmp index.php "$root/site/index.php"
 [[ ! -e "$root/site/tests" && -f "$root/site/assets/venux-controls.css" ]]
 [[ ! -e "$root/site/index.html" && -f "$root/site/routes/public.php" ]]
 [[ ! -e "$root/site/views/landing/checkout.php" && -f "$root/site/views/client/checkout.php" ]]
-[[ -f "$root/site/views/landing/minecraft.php" && -f "$root/site/views/configure/minecraft.php" ]]
+[[ -f "$root/site/views/landing/minecraft.php" && ! -e "$root/site/views/configure/minecraft.php" ]]
 [[ -f "$root/site/database/schema.sql" && -f "$root/site/catalog/plans.json" ]]
 echo 'PASS publication, rollback and config isolation'

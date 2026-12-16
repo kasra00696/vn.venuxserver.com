@@ -40,7 +40,7 @@ class OrderController
 
         $preview = OrderQuote::recall($_GET['quote'] ?? null);
         if (isset($_GET['quote']) && !$preview) {
-            $this->result(false, 'اعتبار پیش‌فاکتور پایان یافته است. دوباره قیمت را استعلام کنید.', '/configure#pricing-slider', 409);
+            $this->result(false, 'اعتبار پیش‌فاکتور پایان یافته است. دوباره قیمت را استعلام کنید.', '/client/store/custom', 409);
         }
         $selection = $preview ? $preview['selection'] : $_GET;
         $selection['coupon'] = $_GET['coupon'] ?? $selection['coupon'] ?? '';

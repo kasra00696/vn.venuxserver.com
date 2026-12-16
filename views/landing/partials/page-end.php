@@ -9,7 +9,7 @@
   <aside class="vn-focus">
     <h2>پلن‌های آمادهٔ خرید در پنل جدید</h2>
     <p>پلن‌هایی که با برچسب «پنل قبلی» مشخص شده‌اند همچنان در همان پنل سفارش و پشتیبانی می‌شوند.</p>
-    <a href="<?= $configurePath ?? '/configure' ?>#<?= $configurePath ? 'config-plans' : 'servers' ?>">مقایسه بر اساس منابع و هزینه</a>
+    <a href="/client/store">مشاهدهٔ فروشگاه</a>
   </aside>
 
   <section class="vn-faq vn-section" aria-labelledby="faq-title">

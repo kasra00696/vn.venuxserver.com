@@ -4,11 +4,6 @@
 
 | فایل | نقش | فراخوانی یا مصرف |
 |---|---|---|
-| [`views/configure/index.php`](../../views/configure/index.php) | صفحهٔ پیکربندی عمومی | `controllers/LandingController.php` |
-| [`views/configure/minecraft.php`](../../views/configure/minecraft.php) | صفحهٔ پیکربندی minecraft | `controllers/LandingController.php`، `tests/release.sh` |
-| [`views/configure/partials/hero.php`](../../views/configure/partials/hero.php) | بنر اصلی صفحهٔ پیکربندی | `views/configure/index.php`، `views/configure/minecraft.php`، `views/configure/vps.php` |
-| [`views/configure/partials/live-catalog.php`](../../views/configure/partials/live-catalog.php) | نتایج زندهٔ پلن‌های قابل سفارش | `views/configure/index.php`، `views/configure/minecraft.php`، `views/configure/vps.php` |
-| [`views/configure/vps.php`](../../views/configure/vps.php) | صفحهٔ پیکربندی vps | `controllers/LandingController.php` |
 | [`views/errors/404.php`](../../views/errors/404.php) | صفحهٔ مسیر پیدا نشده | `core/Router.php` |
 | [`views/errors/500.php`](../../views/errors/500.php) | صفحهٔ خطای پردازش | `index.php` |
 | [`views/landing/cs-1.6.php`](../../views/landing/cs-1.6.php) | صفحهٔ عمومی cs-1.6 | `controllers/LandingController.php از مسیر routes/public.php` |
@@ -34,11 +29,11 @@
 | [`views/landing/vps-iran.php`](../../views/landing/vps-iran.php) | صفحهٔ عمومی vps-iran | `controllers/LandingController.php از مسیر routes/public.php` |
 | [`views/landing/vps.php`](../../views/landing/vps.php) | صفحهٔ عمومی vps | `controllers/LandingController.php از مسیر routes/public.php` |
 | [`views/layout/flash-messages.php`](../../views/layout/flash-messages.php) | پیام‌های یک‌بارمصرف موفقیت و خطا | `views/admin/layout/header.php`، `views/client/layout/header.php` |
-| [`views/layout/footer.php`](../../views/layout/footer.php) | پابرگ و پایان چیدمان | `views/configure/index.php`، `views/configure/minecraft.php`، `views/configure/vps.php`، `views/landing/partials/page-end.php` |
-| [`views/layout/header.php`](../../views/layout/header.php) | سربرگ و شروع چیدمان | `views/configure/index.php`، `views/configure/minecraft.php`، `views/configure/vps.php`، `views/landing/partials/page-start.php` |
+| [`views/layout/footer.php`](../../views/layout/footer.php) | پابرگ و پایان چیدمان | `views/landing/partials/page-end.php` |
+| [`views/layout/header.php`](../../views/layout/header.php) | سربرگ و شروع چیدمان | `views/landing/partials/page-start.php` |
 | [`views/layout/icons.php`](../../views/layout/icons.php) | آیکن‌های مشترک | `views/layout/header.php` |
 | [`views/layout/pagination.php`](../../views/layout/pagination.php) | پیوندهای صفحه‌بندی | `views/admin/partials/service_orders.php`، `views/admin/services.php`، `views/admin/ticket_detail.php`، `views/admin/tickets.php`، `views/client/invoices.php`، `views/client/partials/order-tracking.php`، `views/client/services.php`، `views/client/ticket_detail.php`، `views/client/tickets.php` |
-| [`views/layout/resource-quote.php`](../../views/layout/resource-quote.php) | فرم استعلام منابع | `views/client/store_custom.php`، `views/configure/index.php` |
+| [`views/layout/resource-quote.php`](../../views/layout/resource-quote.php) | فرم استعلام منابع | `views/client/store_custom.php` |
 | [`views/layout/standalone.php`](../../views/layout/standalone.php) | آغاز چیدمان صفحهٔ مستقل | `views/admin/login.php`، `views/client/forgot_password.php`، `views/client/partials/auth-form-start.php`، `views/client/wallet_topup.php`، `views/layout/status.php`، `views/setup/index.php` |
 | [`views/layout/status.php`](../../views/layout/status.php) | قالب پیام وضعیت و لینک‌های ادامه | `views/errors/404.php`، `views/errors/500.php`، `views/setup/already-configured.php` |
 | [`views/layout/theme-init.php`](../../views/layout/theme-init.php) | اعمال پوسته در شروع رندر | `views/admin/layout/header.php`، `views/client/layout/header.php`، `views/layout/header.php`، `views/layout/standalone.php` |

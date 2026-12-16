@@ -23,7 +23,7 @@
             <?php foreach ($catalog as $path => $group): ?>
               <a class="vn-btn vn-btn-neutral" href="/<?= $escape($path) ?>"><?= $icon($familyIcons[$path]) ?><?= $escape($group[0]) ?></a>
             <?php endforeach; ?>
-            <a class="vn-text-link" href="/configure"><?= $icon('cpu') ?> پیکربندی دلخواه</a>
+            <a class="vn-text-link" href="/client/store/custom"><?= $icon('cpu') ?> پیکربندی دلخواه</a>
           </nav>
         <?php endif; ?>
         <?php require __DIR__ . '/plan-cards.php'; ?>

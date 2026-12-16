@@ -30,27 +30,6 @@ class LandingController
         require dirname(__DIR__) . '/views/landing/' . $page . '.php';
     }
 
-    public function index(): void
-    {
-        $catalogProducts = (new SalesCatalog($this->db))->products();
-        $customProducts = array_filter($catalogProducts, static fn(array $p) => !empty($p['custom_template_id']) && $p['module'] === 'virtualizor');
-        $baseProduct = reset($customProducts) ?: null;
-        $rates = $this->pricingEngine->getActiveRates();
-        require dirname(__DIR__) . '/views/configure/index.php';
-    }
-
-    public function vps(): void
-    {
-        $catalogProducts = array_filter((new SalesCatalog($this->db))->products(), static fn(array $p) => $p['category'] === 'cloudvps' || $p['module'] === 'virtualizor');
-        require dirname(__DIR__) . '/views/configure/vps.php';
-    }
-
-    public function minecraft(): void
-    {
-        $catalogProducts = array_filter((new SalesCatalog($this->db))->products(), static fn(array $p) => str_contains($p['slug'], 'minecraft'));
-        require dirname(__DIR__) . '/views/configure/minecraft.php';
-    }
-
     public function calculateLivePrice(): void
     {
         header('Cache-Control: no-store');
@@ -86,16 +65,4 @@ class LandingController
         }
     }
 
-    /**
-     * استعلام زنده نرخ‌های سخت‌افزار
-     */
-    public function getRates(): void
-    {
-        $rates = $this->pricingEngine->getActiveRates(true);
-        Router::json([
-            'success' => true,
-            'rates'   => $rates
-        ]);
-    }
 }
-

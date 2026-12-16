@@ -6,6 +6,6 @@
 - هر دسته و خدمت فایل هم‌نام با بخش پایانی آدرس دارد. برای نمونه `/minecraft-ryzen` از `views/landing/minecraft-ryzen.php` رندر می‌شود.
 - عنوان و توضیح اختصاصی در فایل صفحه قرار دارد. راهنما، کارت‌ها و بخش‌های مشترک در `views/landing/partials/` هستند.
 - دادهٔ پلن نمایشی در [plans.json](../catalog/plans.json) است. انتخاب محصول، قیمت سفارش و موجودی در مسیر خرید بررسی می‌شوند.
-- سه صفحهٔ `/configure`، `/configure/vps` و `/configure/minecraft` در `views/configure/` هستند. استعلام قیمت زنده از `POST /api/pricing/calculate` انجام می‌شود.
+- ساخت سرویس سفارشی در `/client/store/custom` انجام می‌شود و استعلام قیمت آن از `POST /api/pricing/calculate` می‌گذرد.
 
 برای افزودن لندینگ، کاتالوگ و قالب هم‌نام را با هم به‌روز کنید و لینک‌ها، canonical و sitemap را بررسی کنید.

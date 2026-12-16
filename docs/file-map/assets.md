@@ -23,13 +23,13 @@
 | [`assets/resource-quote.js`](../../assets/resource-quote.js) | استعلام منابع و قیمت در مرورگر | `views/layout/resource-quote.php` |
 | [`assets/scroll-navigation.js`](../../assets/scroll-navigation.js) | رفتار ناوبری هنگام پیمایش | `views/client/layout/header.php`، `views/layout/header.php` |
 | [`assets/services/cs2.jpeg`](../../assets/services/cs2.jpeg) | تصویر cs2 برای صفحات خدمات | `catalog/services.php (نام فایل در دادهٔ دسته؛ نمایش فعلی از تصاویر landing استفاده می‌کند)` |
-| [`assets/services/landing-cloud-480.jpg`](../../assets/services/landing-cloud-480.jpg) | تصویر cloud-480 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)`، `views/configure/partials/hero.php (مسیر تصویر پویا)` |
+| [`assets/services/landing-cloud-480.jpg`](../../assets/services/landing-cloud-480.jpg) | تصویر cloud-480 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
 | [`assets/services/landing-cloud-960.jpg`](../../assets/services/landing-cloud-960.jpg) | تصویر cloud-960 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
 | [`assets/services/landing-cs16-480.jpg`](../../assets/services/landing-cs16-480.jpg) | تصویر cs16-480 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
 | [`assets/services/landing-cs16-960.jpg`](../../assets/services/landing-cs16-960.jpg) | تصویر cs16-960 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
 | [`assets/services/landing-cs2-480.jpg`](../../assets/services/landing-cs2-480.jpg) | تصویر cs2-480 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
 | [`assets/services/landing-cs2-960.jpg`](../../assets/services/landing-cs2-960.jpg) | تصویر cs2-960 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
-| [`assets/services/landing-minecraft-480.jpg`](../../assets/services/landing-minecraft-480.jpg) | تصویر minecraft-480 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)`، `views/configure/partials/hero.php (مسیر تصویر پویا)` |
+| [`assets/services/landing-minecraft-480.jpg`](../../assets/services/landing-minecraft-480.jpg) | تصویر minecraft-480 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
 | [`assets/services/landing-minecraft-960.jpg`](../../assets/services/landing-minecraft-960.jpg) | تصویر minecraft-960 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
 | [`assets/services/landing-ryzen-480.jpg`](../../assets/services/landing-ryzen-480.jpg) | تصویر ryzen-480 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |
 | [`assets/services/landing-ryzen-960.jpg`](../../assets/services/landing-ryzen-960.jpg) | تصویر ryzen-960 برای صفحات خدمات | `views/landing/partials/page-start.php (انتخاب تصویر بر اساس خانوادهٔ خدمت)` |

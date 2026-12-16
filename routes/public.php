@@ -9,11 +9,7 @@ foreach (PublicSite::paths() as $path) {
 }
 $router->get('/sitemap.xml', [PublicSite::class, 'sitemap']);
 $router->get('/robots.txt', [PublicSite::class, 'robots']);
-$router->get('/configure', [LandingController::class, 'index']);
-$router->get('/configure/vps', [LandingController::class, 'vps']);
-$router->get('/configure/minecraft', [LandingController::class, 'minecraft']);
 $router->post('/api/pricing/calculate', [LandingController::class, 'calculateLivePrice']);
-$router->get('/api/pricing/rates', [LandingController::class, 'getRates']);
 
 // مسیر مستقیم ویزارد نصب پایگاه داده
 $router->any('/setup', function () {

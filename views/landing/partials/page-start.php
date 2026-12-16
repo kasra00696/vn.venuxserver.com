@@ -17,7 +17,6 @@ $family = $parent ?? $slug;
 $publicPath = '/' . $slug;
 $displayName = $product[0] ?? $category[0] ?? 'ونوکس سرور';
 $pageTitle = ($searchTitle ?? $title) . ' | ونوکس سرور';
-$configurePath ??= null;
 $media = [
     '' => 'cloud', 'vps' => 'cloud', 'vps-iran' => 'cloud', 'vps-iran-ryzen' => 'ryzen',
     'games' => 'minecraft', 'minecraft' => 'minecraft', 'minecraft-ryzen' => 'minecraft',

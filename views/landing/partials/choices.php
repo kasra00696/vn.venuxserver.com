@@ -5,7 +5,6 @@
         <?php if ($plans): ?><p>منابع و امکانات هر پلن را مقایسه کنید. مبلغ نهایی و موجودی در صفحه سفارش تأیید می‌شود.</p>
         <?php endif; ?>
       </div>
-      <?php if ($configurePath): ?><a class="vn-text-link" href="<?= $configurePath ?>">پیکربندی سرور دلخواه <?= $icon('external') ?></a><?php endif; ?>
     </div>
 
     <?php if (!$product): ?>
