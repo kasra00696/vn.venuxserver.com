@@ -4,6 +4,7 @@ use VnServer\Core\{AdminServiceSettings, Database, OrderDelivery, OrderPlacement
     RenewalPayment, SchemaMigrations, ServiceOperation, VenuxCoreBridge};
 
 if (PHP_SAPI !== 'cli' || empty($argv[1])) exit(2);
+ini_set('display_errors', 'stderr');
 ob_start();
 session_start();
 set_error_handler(static function ($level, $message, $file, $line) {
@@ -14,13 +15,9 @@ putenv('VNSERVER_CONFIG_DIR=' . __DIR__ . '/no-local-config');
 putenv('VNSERVER_ADMIN_TOTP_1');
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_SERVER['REQUEST_URI'] = '/';
-spl_autoload_register(static function ($class) {
-    $parts = explode('\\', $class);
-    if ($parts[0] !== 'VnServer') return;
-    $name = array_pop($parts);
-    $path = dirname(__DIR__) . '/' . strtolower(implode('/', array_slice($parts, 1))) . "/$name.php";
-    if (is_file($path)) require $path;
-});
+define('VENUX_CORE_URL', 'http://127.0.0.1:34928');
+define('VENUX_API_SECRET', 'fixture');
+require dirname(__DIR__) . '/core/bootstrap.php';
 function check(bool $ok, string $message): void
 {
     if (!$ok) throw new RuntimeException($message);
@@ -63,8 +60,6 @@ $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
 $reflection->getProperty('instance')->setValue(null, $db);
-define('VENUX_CORE_URL', 'http://127.0.0.1:34928');
-define('VENUX_API_SECRET', 'fixture');
 $http = new VenuxCoreBridge();
 check((new RenewalPayment($db, $http))->status(['invoice_number'=>'INV-REN-LOCAL',
     'amount_irr'=>100000, 'core_invoice_num'=>'expired'], true) === 'expired_unpaid', 'Core expiry verification HTTP contract');
