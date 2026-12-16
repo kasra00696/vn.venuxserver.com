@@ -22,6 +22,7 @@ final class AuthController extends ClientController
         header('Cache-Control: no-store');
         $next = $this->accountNext();
         $captchaAction = $register ? 'register' : 'login';
+        $view = dirname(__DIR__, 2) . '/views/client/' . ($register ? 'register.php' : 'login.php');
         $browser = $_SESSION['venux_browser_check'] ?? [];
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && self::acceptsBrowserCallback()
             && ($browser['expires'] ?? 0) <= time()) {
@@ -51,7 +52,7 @@ final class AuthController extends ClientController
             );
             if ($this->formValue('refresh_captcha') === '1') {
                 $captcha = AccountCaptcha::issue($captchaAction);
-                require dirname(__DIR__, 2) . '/views/client/auth.php';
+                require $view;
                 return;
             }
             $state = bin2hex(random_bytes(32));
@@ -101,7 +102,7 @@ final class AuthController extends ClientController
                 : ($result['message'] ?? 'درخواست حساب انجام نشد.');
         }
         $captcha = AccountCaptcha::issue($captchaAction);
-        require dirname(__DIR__, 2) . '/views/client/auth.php';
+        require $view;
     }
 
     private function formValue(string $name): string

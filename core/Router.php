@@ -93,10 +93,7 @@ class Router
                 header('Content-Type: application/json; charset=utf-8');
                 echo json_encode(['success' => false, 'message' => 'مسیر درخواستی یافت نشد (404 Not Found).'], JSON_UNESCAPED_UNICODE);
             } else {
-                $standaloneTitle = 'صفحه پیدا نشد';
-                $statusMessage = 'آدرس صفحه تغییر کرده یا صفحه حذف شده است.';
-                $statusLinks = ['/' => 'بازگشت به سایت'];
-                require dirname(__DIR__) . '/views/layout/status.php';
+                require dirname(__DIR__) . '/views/errors/404.php';
             }
         }
     }

@@ -1,6 +1,6 @@
 <?php
 use VnServer\Core\{StaffAccess, BillingDates, Capacity, PlanFinder, PageWindow, SystemHealth};
-use VnServer\Controllers\{Admin, Client, LandingController};
+use VnServer\Controllers\{Admin, Client};
 if (PHP_SAPI !== 'cli' || !isset($db, $engine)) exit(2);
 check(StaffAccess::otpStep('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', '287082', 59) === 1
     && StaffAccess::otpStep('bad', '123456', 59) === null, 'TOTP test vector');
@@ -32,7 +32,6 @@ for ($i=1; $i<=51; ++$i) $db->insert('vn_ticket_replies',['ticket_id'=>$ticketId
 $_SESSION['venux_user'] = ['id'=>7, 'username'=>'sample'];
 $_SESSION['venux_core_sso_confirmed_at'] = time();
 $db->insert('vn_system_logs', ['channel'=>'cron','level'=>'error','message'=>'test']);
-$landing = new LandingController();
 function renderPage(string $url, callable $render): string
 {
     $_SERVER['REQUEST_URI'] = $url;
@@ -64,14 +63,33 @@ renderPage('/client/services', (new Client\ServiceController())->services(...));
 renderPage('/client/tickets', (new Client\TicketController())->tickets(...));
 $older = renderPage('/client/tickets/1?page=2',fn()=>(new Client\TicketController())->ticketDetail(['id'=>$ticketId]));
 check(str_contains($older,'message-1.') && !str_contains($older,'message-51.'), 'earlier replies on second page');
-$html = renderPage('/configure/minecraft?cpu=5', $landing->minecraft(...));
+$router = new \VnServer\Core\Router();
+require dirname(__DIR__) . '/routes/public.php';
+require dirname(__DIR__) . '/routes/auth.php';
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$html = renderPage('/configure/minecraft?cpu=5', $router->dispatch(...));
 check(str_contains($html, 'Plan-6') && !str_contains($html,'Plan-2'), 'resource filters rendered');
+$landingViews = [];
 foreach (\VnServer\Core\PublicSite::paths() as $path) {
-    $page = renderPage($path, $landing->service(...));
+    $filesBefore = get_included_files();
+    $page = renderPage($path, $router->dispatch(...));
+    $slug = ltrim($path, '/') ?: 'index';
+    $view = dirname(__DIR__) . '/views/landing/' . $slug . '.php';
+    check(in_array($view, array_diff(get_included_files(), $filesBefore), true), "dedicated template $path");
+    $landingViews[] = $view;
     preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $page, $json);
     json_decode($json[1], true, 512, JSON_THROW_ON_ERROR);
     check(substr_count($page, '<h1') === 1 && str_contains($page, 'rel="canonical"'), "SEO $path");
 }
+check(!array_diff(glob(dirname(__DIR__) . '/views/landing/*.php'), $landingViews), 'all landing templates have routes');
+$login = renderPage('/auth/login?next=%2Fclient', $router->dispatch(...));
+$register = renderPage('/auth/register?next=%2Fclient', $router->dispatch(...));
+check(str_contains($login, 'action="/auth/login?next=%2Fclient"') && str_contains($login, 'name="identifier"')
+    && str_contains($login, 'name="captcha_id"'), 'login form and shared captcha');
+check(str_contains($register, 'action="/auth/register?next=%2Fclient"') && str_contains($register, 'name="password_confirmation"')
+    && str_contains($register, 'name="captcha_id"'), 'registration form and shared captcha');
+$notFound = renderPage('/missing-page', $router->dispatch(...));
+check(http_response_code() === 404 && str_contains($notFound, 'status-card'), 'not found page');
 for ($i=0; $i<5; ++$i) $staff->authenticate('fixture','invalid');
 check(!$staff->authenticate('fixture',$password),'persistent login limit');
 session_destroy();

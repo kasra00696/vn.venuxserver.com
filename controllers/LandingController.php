@@ -24,12 +24,10 @@ class LandingController
         $this->pricingEngine = new PricingEngine();
     }
 
-    /**
-     * ۱. صفحه اصلی پلتفرم (Main Landing Page)
-     */
-    public static function service(): void
+    public static function show(string $slug): void
     {
-        require dirname(__DIR__) . '/views/landing/service.php';
+        $page = $slug === '' ? 'index' : $slug;
+        require dirname(__DIR__) . '/views/landing/' . $page . '.php';
     }
 
     public function index(): void
@@ -38,19 +36,19 @@ class LandingController
         $customProducts = array_filter($catalogProducts, static fn(array $p) => !empty($p['custom_template_id']) && $p['module'] === 'virtualizor');
         $baseProduct = reset($customProducts) ?: null;
         $rates = $this->pricingEngine->getActiveRates();
-        require dirname(__DIR__) . '/views/landing/index.php';
+        require dirname(__DIR__) . '/views/configure/index.php';
     }
 
     public function vps(): void
     {
         $catalogProducts = array_filter((new SalesCatalog($this->db))->products(), static fn(array $p) => $p['category'] === 'cloudvps' || $p['module'] === 'virtualizor');
-        require dirname(__DIR__) . '/views/landing/vps.php';
+        require dirname(__DIR__) . '/views/configure/vps.php';
     }
 
     public function minecraft(): void
     {
         $catalogProducts = array_filter((new SalesCatalog($this->db))->products(), static fn(array $p) => str_contains($p['slug'], 'minecraft'));
-        require dirname(__DIR__) . '/views/landing/minecraft.php';
+        require dirname(__DIR__) . '/views/configure/minecraft.php';
     }
 
     public function calculateLivePrice(): void

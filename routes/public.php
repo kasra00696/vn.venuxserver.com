@@ -3,8 +3,9 @@
 use VnServer\Controllers\LandingController;
 use VnServer\Core\PublicSite;
 
-foreach (\VnServer\Core\PublicSite::paths() as $path) {
-    $router->get($path, [LandingController::class, 'service']);
+foreach (PublicSite::paths() as $path) {
+    $slug = ltrim($path, '/');
+    $router->get($path, static fn() => LandingController::show($slug));
 }
 $router->get('/sitemap.xml', [PublicSite::class, 'sitemap']);
 $router->get('/robots.txt', [PublicSite::class, 'robots']);

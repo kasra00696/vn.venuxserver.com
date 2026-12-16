@@ -25,14 +25,7 @@ try {
     html { color-scheme: light; background-color: #EFE7DB; }
     html[data-theme="navy"] { color-scheme: dark; background-color: #070B16; }
   </style>
-  <script>
-    (() => {
-      let saved;
-      try { saved = localStorage.getItem('venux_theme'); } catch {}
-      const dark = saved === 'navy' || (saved !== 'cream' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.dataset.theme = dark ? 'navy' : 'cream';
-    })();
-  </script>
+  <?php require dirname(__DIR__, 2) . '/layout/theme-init.php'; ?>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= htmlspecialchars($pageTitle) ?></title>
   

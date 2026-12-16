@@ -61,12 +61,7 @@ try {
         strpos($e->getMessage(), 'Unknown database') !== false
     );
     error_log((string)$e);
-    $standaloneTitle = 'خطا در پردازش درخواست';
-    $statusMessage = $isDbNotInstalled
-        ? 'پایگاه داده هنوز راه‌اندازی نشده است.'
-        : 'درخواست انجام نشد. کمی بعد دوباره تلاش کنید.';
-    $statusLinks = $isDbNotInstalled ? ['/setup.php' => 'راه‌اندازی پایگاه داده'] : ['/' => 'بازگشت به سایت'];
-    require __DIR__ . '/views/layout/status.php';
+    require __DIR__ . '/views/errors/500.php';
 }
 
 ob_end_flush();
