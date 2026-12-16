@@ -31,23 +31,11 @@ require_once __DIR__ . '/layout/header.php';
       </div>
 
       <div>
-        <?php if ($ticket['status'] === 'answered'): ?>
-          <span class="px-3 py-1 vn-badge text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-            پاسخ کارشناس
-          </span>
-        <?php elseif ($ticket['status'] === 'open'): ?>
-          <span class="px-3 py-1 vn-badge text-xs font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
-            در انتظار پاسخ
-          </span>
-        <?php elseif ($ticket['status'] === 'customer_reply'): ?>
-          <span class="px-3 py-1 vn-badge text-xs font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">
-            پاسخ مشتری
-          </span>
-        <?php else: ?>
-          <span class="px-3 py-1 vn-badge text-xs font-bold bg-slate-500/10 text-slate-500 border border-slate-500/20">
-            بسته شده
-          </span>
-        <?php endif; ?>
+        <?php
+        $ticketStatus = $ticket['status'];
+        $ticketBadgeSize = 'px-3 py-1 text-xs';
+        require __DIR__ . '/partials/ticket-status.php';
+        ?>
       </div>
     </div>
   </div>

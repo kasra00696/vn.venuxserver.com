@@ -87,23 +87,11 @@ require_once __DIR__ . '/layout/header.php';
                 </td>
 
                 <td class="py-3.5">
-                  <?php if ($tk['status'] === 'answered'): ?>
-                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                      پاسخ کارشناس
-                    </span>
-                  <?php elseif ($tk['status'] === 'open'): ?>
-                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
-                      در انتظار پاسخ
-                    </span>
-                  <?php elseif ($tk['status'] === 'customer_reply'): ?>
-                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">
-                      پاسخ مشتری
-                    </span>
-                  <?php else: ?>
-                    <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-slate-500/10 text-slate-500 border border-slate-500/20">
-                      بسته شده
-                    </span>
-                  <?php endif; ?>
+                  <?php
+                  $ticketStatus = $tk['status'];
+                  $ticketBadgeSize = 'px-2.5 py-0.5 text-[10px]';
+                  require __DIR__ . '/partials/ticket-status.php';
+                  ?>
                 </td>
 
                 <td class="py-3.5 font-mono text-[var(--text-muted)] text-[11px]">

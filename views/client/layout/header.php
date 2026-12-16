@@ -133,39 +133,13 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
         </div>
 
         <!-- THEME TOGGLE: فقط یک آیکون واحد SVG بدون متن -->
-        <button onclick="toggleTheme()" id="themeToggleBtn" title="تغییر تم (کرمی لوکس / دارک سرمه‌ای)" class="w-10 h-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:scale-105 active:scale-95 flex items-center justify-center text-[var(--text-primary)] shadow-sm transition-transform cursor-pointer">
-          <svg id="iconSun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
-          <svg id="iconMoon" class="w-5 h-5 block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
-        </button>
+        <?php require dirname(__DIR__, 2) . '/layout/theme-toggle.php'; ?>
 
       </div>
 
     </header>
 
-    <!-- Flash Messages Container -->
-    <div class="px-4 sm:px-8 pt-4 w-full">
-      <?php if (!empty($_SESSION['flash_success'])): ?>
-        <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 text-xs font-semibold flex items-center justify-between mb-4">
-          <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
-            <span><?= htmlspecialchars($_SESSION['flash_success']) ?></span>
-          </div>
-          <button onclick="this.parentElement.remove()" class="text-xs cursor-pointer">&times;</button>
-        </div>
-        <?php unset($_SESSION['flash_success']); ?>
-      <?php endif; ?>
-
-      <?php if (!empty($_SESSION['flash_error'])): ?>
-        <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-700 text-xs font-semibold flex items-center justify-between mb-4">
-          <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-            <span><?= htmlspecialchars($_SESSION['flash_error']) ?></span>
-          </div>
-          <button onclick="this.parentElement.remove()" class="text-xs cursor-pointer">&times;</button>
-        </div>
-        <?php unset($_SESSION['flash_error']); ?>
-      <?php endif; ?>
-    </div>
+    <?php require dirname(__DIR__, 2) . '/layout/flash-messages.php'; ?>
 
     <!-- Client Page Main Container -->
     <main class="flex-1 w-full px-4 sm:px-8 py-6">

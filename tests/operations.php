@@ -42,7 +42,10 @@ function renderPage(string $url, callable $render): string
     check(strlen($html)>100, "render $url");
     return $html;
 }
-renderPage('/admin/tickets', (new Admin\TicketController())->tickets(...));
+$_SESSION['flash_success'] = '<admin notice>';
+$adminTickets = renderPage('/admin/tickets', (new Admin\TicketController())->tickets(...));
+check(str_contains($adminTickets, '&lt;admin notice&gt;') && !isset($_SESSION['flash_success'])
+    && str_contains($adminTickets, '/assets/js/panel-theme.js'), 'shared admin messages and theme');
 renderPage('/admin', (new Admin\DashboardController())->dashboard(...));
 $products = renderPage('/admin/products', (new Admin\ProductController())->products(...));
 check(str_contains($products, 'id="modal-group"') && str_contains($products, 'id="modal-product"')
@@ -54,7 +57,17 @@ $logs = renderPage('/admin/logs?filter=errors', (new Admin\SystemController())->
 check(str_contains($logs,'vn-level-rose'), 'error level label');
 renderPage('/admin/services/' . $serviceId, fn()=>(new Admin\ServiceController())->serviceDetail(['id'=>$serviceId]));
 renderPage('/admin/health', (new Admin\SystemController())->health(...));
-renderPage('/client/invoices', (new Client\BillingController())->invoices(...));
+$_SESSION['flash_error'] = '<client notice>';
+$invoices = renderPage('/client/invoices', (new Client\BillingController())->invoices(...));
+check(str_contains($invoices, '&lt;client notice&gt;') && !isset($_SESSION['flash_error'])
+    && str_contains($invoices, '/assets/js/panel-theme.js'), 'shared client messages and theme');
+foreach (['mobile', 'desktop'] as $menu) {
+    foreach (['services', 'categories'] as $section) {
+        $id = "$menu-$section-menu";
+        check(substr_count($invoices, "id=\"$id\"") === 1 && str_contains($invoices, "aria-controls=\"$id\""),
+            "unique $menu $section menu and control");
+    }
+}
 renderPage('/client', (new Client\DashboardController())->dashboard(...));
 $oneTime = $db->insert('vn_services', ['module'=>'manual','is_recurring'=>0] + $baseService);
 $info = renderPage('/client/services/' . $oneTime, fn()=>(new Client\ServiceController())->serviceDetail(['id'=>$oneTime]));
