@@ -297,17 +297,17 @@
 .vn-iran-intro h2 { margin:10px 0 0; font-size:1.05rem; }
 .vn-iran-intro p, .vn-iran-topics p { margin:5px 0 0; color:var(--text-secondary); line-height:1.85; }
 .vn-iran-intro + #choices { margin-block-start:clamp(28px, 4vw, 48px); }
-.vn-iran-features .vn-section-head { display:block; text-align:center; }
-.vn-iran-buying { padding:clamp(16px,3vw,36px); border:1px solid var(--border-subtle); border-radius:22px; background:var(--bg-surface); }
-.vn-iran-topics { display:grid; gap:8px; }
-.vn-iran-topics details { padding-inline:clamp(12px,2vw,20px); border:1px solid var(--border-subtle); border-radius:12px; background:var(--bg-card); }
-.vn-iran-topics details[open] { border-inline-start-color:var(--accent-vivid); }
+.vn-iran-features .vn-section-head, .vn-iran-buying .vn-section-head { display:block; text-align:center; }
+.vn-iran-features .vn-guide-tile { border:0; border-radius:0; border-block-start:1px solid var(--border-subtle); background:transparent; box-shadow:none; }
+.vn-iran-buying { max-inline-size:860px; margin-inline:auto; }
+.vn-iran-topics details { border-block-start:1px solid var(--border-subtle); }
+.vn-iran-topics details:last-child { border-block-end:1px solid var(--border-subtle); }
 .vn-iran-topics summary { padding-block:14px; cursor:pointer; font-weight:850; }
 .vn-iran-topics summary::marker { color:var(--accent-vivid); }
 .vn-iran-topics details > p { margin-block:0 14px; }
-.vn-iran-os { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-block:0 12px; }
-.vn-iran-os > div { padding:14px; border-radius:10px; background:var(--accent-vivid-soft); }
+.vn-iran-os { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 28px; margin-block:0 12px; }
 .vn-iran-os h3 { margin:0; font-size:1rem; }
+.vn-iran-buying + .vn-faq { padding-block-end:clamp(24px,4vw,48px); }
 @media (min-width:921px) { .vn-iran-features .vn-guide-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:640px) {
     .vn-iran-intro, .vn-iran-os { grid-template-columns:1fr; }
