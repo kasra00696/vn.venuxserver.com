@@ -54,6 +54,11 @@
 .vn-wrap { width: min(100% - 72px, 1280px); margin-inline: auto; }
 .vn-skip { position: fixed; inset-block-start: 10px; inset-inline-start: 10px; z-index: 20; padding: 10px 16px; background: var(--bg-card); border-radius: 10px; transform: translateY(-160%); }
 .vn-skip:focus { transform: none; }
+.vn-scroll-progress {
+    position: fixed; inset-block-start: 0; inset-inline: 0; z-index: 11; height: 3px;
+    pointer-events: none; background: var(--accent-vivid);
+    transform: scaleX(var(--vn-scroll-progress, 0)); transform-origin: right center;
+}
 
 .vn-nav { position: sticky; inset-block-start: 0; z-index: 10; background: var(--bg-surface); border-block-end: 1px solid var(--border-subtle); }
 .vn-nav-inner { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 20px; position: relative; }

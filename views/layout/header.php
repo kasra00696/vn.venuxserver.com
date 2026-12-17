@@ -50,11 +50,12 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <style><?php readfile(dirname(__DIR__, 2) . '/assets/fonts/vazirmatn.css'); ?></style>
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-10-account-1">
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-11">
   <script src="/assets/landing-navigation.js?v=20261211-account-1" defer></script>
-  <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
+  <script src="/assets/scroll-navigation.js?v=20261217" defer></script>
 </head>
 <body id="top" class="vn-site <?= !empty($configurator) ? 'vn-configurator' : '' ?>">
+<div class="vn-scroll-progress" data-scroll-progress aria-hidden="true"></div>
 <a class="vn-skip" href="#main-content">رفتن به محتوای اصلی</a>
 <header class="vn-nav" data-scroll-nav>
   <div class="vn-wrap vn-nav-inner">

@@ -4,8 +4,16 @@
     if (!bar) return;
 
     const backTop = document.querySelector('[data-back-top]');
+    const progress = document.querySelector('[data-scroll-progress]');
+    const scrollRoot = document.scrollingElement;
     const externalDrawer = bar.dataset.scrollDrawer ? document.querySelector(bar.dataset.scrollDrawer) : null;
     let previousScroll = Math.max(0, window.scrollY);
+
+    function syncProgress() {
+        const distance = scrollRoot.scrollHeight - scrollRoot.clientHeight;
+        const ratio = distance > 0 ? Math.min(1, Math.max(0, scrollRoot.scrollTop) / distance) : 0;
+        progress.style.setProperty('--vn-scroll-progress', ratio);
+    }
 
     function syncScroll() {
         const currentScroll = Math.max(0, window.scrollY);
@@ -20,9 +28,14 @@
         }
         if (Math.abs(delta) > 5 || currentScroll === 0) previousScroll = currentScroll;
         if (backTop) backTop.hidden = currentScroll < Math.max(420, window.innerHeight * .7);
+        if (progress) syncProgress();
     }
 
     window.addEventListener('scroll', syncScroll, {passive: true});
     window.addEventListener('pageshow', syncScroll);
+    if (progress) {
+        window.addEventListener('resize', syncProgress);
+        if ('ResizeObserver' in window) new ResizeObserver(syncProgress).observe(document.body);
+    }
     syncScroll();
 })();
