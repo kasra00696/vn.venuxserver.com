@@ -21,6 +21,16 @@
     </div>
   </section>
 
+  <?php if ($slug === 'vps-iran'): ?>
+    <aside class="vn-ryzen-promo" aria-labelledby="ryzen-promo-title">
+      <div>
+        <h2 id="ryzen-promo-title">سرور مجازی قوی‌تر می‌خواهید؟</h2>
+        <p>اگر برای پروژه‌تان سرعت هر هسته اهمیت دارد، پلن‌های سرور مجازی رایزن ایران را با گزینه‌های اقتصادی این صفحه مقایسه کنید.</p>
+        <a class="vn-btn vn-btn-primary" href="/vps-iran-ryzen#choices">مشاهدهٔ پلن‌های رایزن <?= $icon('arrow') ?></a>
+      </div>
+    </aside>
+  <?php endif; ?>
+
   <?php if ($showPurchaseGuidance ?? true): ?>
     <aside class="vn-help">
       <div><h2>برای انتخاب سرور راهنمایی می‌خواهید؟</h2><p>درباره منابع، پلن‌ها و شرایط سفارش با تیم ونوکس صحبت کنید.</p></div>
