@@ -2,6 +2,7 @@
 
 namespace VnServer\Controllers\Admin;
 
+use VnServer\Core\ProductRemoval;
 use VnServer\Core\Router;
 
 final class ProductController extends AdminController
@@ -17,6 +18,7 @@ final class ProductController extends AdminController
             LEFT JOIN `vn_product_groups` g ON p.group_id = g.id
             LEFT JOIN `vn_module_servers` s ON p.server_id = s.id
             LEFT JOIN `vn_pricing_templates` t ON p.pricing_template_id = t.id
+            WHERE p.archived_at IS NULL
             ORDER BY p.sort_order ASC, p.id ASC
         ");
 
@@ -206,7 +208,10 @@ final class ProductController extends AdminController
 
         try {
             if ($id) {
-                $this->db->update('vn_products', $data, 'id = ?', [$id]);
+                $updated = $this->db->update('vn_products', $data, 'id = ? AND archived_at IS NULL', [$id]);
+                if (!$updated && !$this->db->fetchOne('SELECT id FROM vn_products WHERE id = ? AND archived_at IS NULL', [$id])) {
+                    $fail('این محصول دیگر در فهرست محصولات نیست.', 404);
+                }
                 $_SESSION['flash_success'] = "پلن '{$name}' با موفقیت ویرایش شد.";
             } else {
                 $this->db->insert('vn_products', $data);
@@ -231,18 +236,23 @@ final class ProductController extends AdminController
     public function deleteProduct(): void
     {
         $this->requireAdminAuth();
-        $id = (int)($_POST['id'] ?? 0);
+        $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
-        $activeServices = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` WHERE `product_id` = ?", [$id]);
-        if ($activeServices > 0) {
-            $_SESSION['flash_error'] = "امکان حذف این محصول وجود ندارد؛ زیرا تعداد {$activeServices} سرور فعال متصل به آن در دیتابیس ثبت شده است.";
-        } else {
-            $this->db->delete('vn_products', 'id = ?', [$id]);
-            $_SESSION['flash_success'] = 'پلن با موفقیت حذف شد.';
+        try {
+            if ($id === false) {
+                throw new \DomainException('شناسهٔ محصول معتبر نیست.');
+            }
+            (new ProductRemoval($this->db))->remove($id);
+            $_SESSION['flash_success'] = 'پلن از فهرست محصولات حذف شد و سوابق سفارش‌ها و سرویس‌ها حفظ شدند.';
+        } catch (\DomainException $error) {
+            $_SESSION['flash_error'] = $error->getMessage();
+        } catch (\PDOException $error) {
+            error_log('Product removal failed: SQLSTATE ' . $error->getCode());
+            $_SESSION['flash_error'] = 'حذف محصول انجام نشد. دوباره تلاش کنید.';
         }
 
         $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
-        header('Location: ' . $redirectUrl);
+        header('Location: ' . $redirectUrl, true, 303);
         exit;
     }
 

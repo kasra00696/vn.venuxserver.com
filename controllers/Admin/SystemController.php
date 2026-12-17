@@ -10,7 +10,7 @@ final class SystemController extends AdminController
         $adminSlug = $this->adminSlug;
 
         $serversCount      = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_module_servers`");
-        $productsCount     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_products`");
+        $productsCount     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_products` WHERE archived_at IS NULL");
         $discountsCount    = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_discounts`");
         $departmentsCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_ticket_departments`");
         $osTemplatesCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_os_templates`");
@@ -29,6 +29,7 @@ final class SystemController extends AdminController
             LEFT JOIN `vn_product_groups` g ON p.group_id = g.id
             LEFT JOIN `vn_module_servers` s ON p.server_id = s.id
             LEFT JOIN `vn_pricing_templates` t ON p.pricing_template_id = t.id
+            WHERE p.archived_at IS NULL
             ORDER BY p.sort_order ASC, p.id ASC
         ");
         $pricingTemplates = $this->db->fetchAll("

@@ -1,5 +1,5 @@
 <?php
-use VnServer\Core\{StaffAccess, BillingDates, Capacity, PageWindow, SystemHealth};
+use VnServer\Core\{StaffAccess, BillingDates, Capacity, OrderPlacement, PageWindow, ProductRemoval, SalesCatalog, SystemHealth};
 use VnServer\Controllers\{Admin, Client};
 if (PHP_SAPI !== 'cli' || !isset($db, $engine)) exit(2);
 check(StaffAccess::otpStep('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', '287082', 59) === 1
@@ -36,7 +36,43 @@ $adminTickets = renderPage('/admin/tickets', (new Admin\TicketController())->tic
 check(str_contains($adminTickets, '&lt;admin notice&gt;') && !isset($_SESSION['flash_success'])
     && str_contains($adminTickets, '/assets/js/panel-theme.js'), 'shared admin messages and theme');
 renderPage('/admin', (new Admin\DashboardController())->dashboard(...));
+$productName = 'Archived history fixture';
+$retiredProduct = ['name' => $productName, 'slug' => 'history-fixture'];
+$retiredProduct['id'] = $db->insert('vn_products', $retiredProduct);
+$retiredProductId = $retiredProduct['id'];
+$historicalOrder = $db->insert('vn_orders', [
+    'order_number' => 'ORD-HISTORY', 'user_id' => 7, 'product_id' => $retiredProductId,
+    'specs' => '{}', 'subtotal_irr' => 10000, 'total_amount_irr' => 10000, 'status' => 'pending_payment',
+]);
+$historicalService = $db->insert('vn_services', [
+    'product_id' => $retiredProductId, 'order_id' => $historicalOrder, 'module' => 'manual', 'status' => 'suspended',
+] + $baseService);
+$removeProduct = fn() => (new ProductRemoval($db))->remove($retiredProductId);
+$db->update('vn_orders', ['status' => 'cancelled'], 'id = ?', [$historicalOrder]);
+check(rejected($removeProduct), 'suspended service prevents product removal even after order cancellation');
+$db->update('vn_services', ['status' => 'terminated'], 'id = ?', [$historicalService]);
+$db->update('vn_orders', ['status' => 'processing'], 'id = ?', [$historicalOrder]);
+check(rejected($removeProduct), 'order awaiting delivery prevents product removal');
+$db->update('vn_orders', ['status' => 'cancelled'], 'id = ?', [$historicalOrder]);
+$removeProduct();
+$removeProduct();
+check($db->fetchColumn('SELECT status FROM vn_orders WHERE id = ?', [$historicalOrder]) === 'cancelled'
+    && $db->fetchColumn('SELECT status FROM vn_services WHERE id = ?', [$historicalService]) === 'terminated',
+    'product removal preserves cancelled order and terminated service');
+check((new SalesCatalog($db))->find($retiredProductId) === null, 'archived product is unavailable in the sales catalog');
+$checkoutError = '';
+try {
+    (new OrderPlacement($db, $engine))->place(bin2hex(random_bytes(32)), 7,
+        $retiredProduct + ['server_id' => $product['server_id']], [], ['billing_cycle' => 'monthly', 'total_irr' => 10000,
+            'coupon_code' => null, 'subtotal_irr' => 10000], 10000, false);
+} catch (DomainException $error) {
+    $checkoutError = $error->getMessage();
+}
+check($checkoutError === 'این محصول دیگر برای سفارش در دسترس نیست.', 'archived product cannot be ordered from stale checkout');
+$db->insert('vn_products', ['name' => 'Replacement fixture', 'slug' => $retiredProduct['slug']]);
 $products = renderPage('/admin/products', (new Admin\ProductController())->products(...));
+check(!str_contains($products, $productName) && str_contains($products, 'Replacement fixture'),
+    'archive hides product in admin and releases its slug');
 check(str_contains($products, 'id="modal-group"') && str_contains($products, 'id="modal-product"')
     && str_contains($products, '/assets/js/admin-products.js'), 'product forms and script rendered');
 renderPage('/admin/services?q=demo', (new Admin\ServiceController())->services(...));
@@ -56,6 +92,7 @@ $db->update('vn_services', ['pending_operation' => null], 'id = ?', [$serviceId]
 renderPage('/admin/health', (new Admin\SystemController())->health(...));
 $_SESSION['flash_error'] = '<client notice>';
 $invoices = renderPage('/client/invoices', (new Client\BillingController())->invoices(...));
+check(str_contains($invoices, 'ORD-HISTORY') && str_contains($invoices, $productName), 'order history still shows archived product name');
 check(str_contains($invoices, 'client-billing.css') && str_contains($invoices, 'billing-order-status')
     && strpos($invoices, 'id="invoice-list"') < strpos($invoices, 'id="order-tracking"'), 'billing page and order history render');
 check(str_contains($invoices, '&lt;client notice&gt;') && !isset($_SESSION['flash_error'])

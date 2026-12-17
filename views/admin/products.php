@@ -264,7 +264,7 @@ $pricingTemplates = $pricingTemplates ?? [];
                     <button type="button" onclick='editProduct(<?= json_encode($p, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-bold hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
                       ویرایش
                     </button>
-                    <form action="/<?= $adminSlug ?>/products/delete" method="POST" onsubmit="return confirm('آیا از حذف این پلن اطمینان دارید؟');" class="inline">
+                    <form action="/<?= $adminSlug ?>/products/delete" method="POST" onsubmit="return confirm('این پلن از فروشگاه و فهرست محصولات حذف می‌شود. سوابق سفارش‌ها و سرویس‌ها حفظ می‌شوند. ادامه می‌دهید؟');" class="inline">
       <?= \VnServer\Core\Csrf::field() ?>
                       <input type="hidden" name="id" value="<?= $p['id'] ?>">
                       <button type="submit" class="px-2.5 py-1 rounded-xl border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500 text-rose-400 hover:text-white text-[11px] font-bold transition-colors cursor-pointer">

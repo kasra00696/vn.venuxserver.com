@@ -76,7 +76,7 @@ final class ServerController extends AdminController
 
         $servers = $this->db->fetchAll("
             SELECT s.*,
-                   (SELECT COUNT(*) FROM `vn_products` p WHERE p.server_id = s.id) as products_count,
+                   (SELECT COUNT(*) FROM `vn_products` p WHERE p.server_id = s.id AND p.archived_at IS NULL) as products_count,
                    (SELECT COUNT(*) FROM `vn_services` srv JOIN `vn_products` pr ON srv.product_id = pr.id WHERE pr.server_id = s.id) as services_count
             FROM `vn_module_servers` s
             ORDER BY s.id DESC
@@ -166,7 +166,7 @@ final class ServerController extends AdminController
         $serverId = (int)($_POST['server_id'] ?? 0);
         if ($serverId > 0) {
             // بررسی اتصال سرویس‌ها و محصولات
-            $usedInProducts = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_products` WHERE `server_id` = ?", [$serverId]);
+            $usedInProducts = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_products` WHERE `server_id` = ? AND archived_at IS NULL", [$serverId]);
             $usedInServices = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` s JOIN `vn_products` p ON s.product_id = p.id WHERE s.module_server_id = ? OR (s.module_server_id IS NULL AND p.server_id = ?)", [$serverId, $serverId]);
 
             $usedInOrders = (int)$this->db->fetchColumn(

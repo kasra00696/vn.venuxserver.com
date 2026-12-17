@@ -24,6 +24,9 @@ final class OrderPlacement
         }
         $this->db->beginTransaction();
         try {
+            if (!$this->db->fetchOne('SELECT id FROM vn_products WHERE id = ? AND is_active = 1 AND archived_at IS NULL FOR UPDATE', [$productId])) {
+                throw new \DomainException('این محصول دیگر برای سفارش در دسترس نیست.');
+            }
             $this->db->query('INSERT INTO vn_users (id) VALUES (?) ON DUPLICATE KEY UPDATE id = VALUES(id)', [$userId]);
             $this->db->fetchOne('SELECT id FROM vn_users WHERE id = ? FOR UPDATE', [$userId]);
             // Reserve capacity, hostname and coupon under the same transaction.

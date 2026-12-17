@@ -29,6 +29,7 @@ final class SchemaMigrations
                 4 => $this->addBillingRecovery(...),
                 5 => $this->operations(...),
                 6 => $this->cancellation(...),
+                7 => fn() => $this->ensureColumns('vn_products', ['archived_at' => 'DATETIME NULL']),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
