@@ -73,7 +73,7 @@ require dirname(__DIR__, 2) . '/layout/header.php';
     <div class="vn-hero-content">
       <?php if ($home): ?><p class="vn-eyebrow"><span aria-hidden="true"></span> زیرساخت و میزبانی ونوکس</p><?php endif; ?>
       <h1><?= $home ? 'سرور مجازی و <br><em>گیم‌سرور</em> ونوکس' : $escape($title) ?></h1>
-      <p class="vn-hero-text"><?= $escape($home ? 'برای اجرای پروژه‌هایتان سرور مجازی بگیرید، یا دنیای ماینکرافت و سرور بازی خودتان را راه بیندازید. پلن‌ها را کنار هم ببینید و سرویس مناسب را انتخاب کنید.' : ($product[1] ?? $category[1])) ?></p>
+      <p class="vn-hero-text"><?= $escape($home ? 'برای اجرای پروژه‌هایتان سرور مجازی بگیرید، یا دنیای ماینکرافت و سرور بازی خودتان را راه بیندازید. پلن‌ها را کنار هم ببینید و سرویس مناسب را انتخاب کنید.' : ($landingIntro ?? $product[1] ?? $category[1])) ?></p>
       <?php if ($monthlyPrices): ?>
         <p>شروع قیمت ماهانه از <strong><?= $fa(number_format(min($monthlyPrices), 0, '', '٬')) ?> تومان</strong></p>
       <?php endif; ?>

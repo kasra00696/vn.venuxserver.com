@@ -9,12 +9,12 @@ require __DIR__ . '/page-start.php';
 <ul class="vn-iran-intro" role="list" aria-label="معرفی پلن‌های سرور مجازی ایران">
   <li>
     <span class="vn-icon-chip"><?= $icon('server') ?></span>
-    <p class="vn-iran-intro-title"><strong>میزبانی روی زیرساخت ایران</strong></p>
-    <p>سایت، برنامه یا محیط آزمایشی خود را در ایران میزبانی کنید.</p>
+    <p class="vn-iran-intro-title"><strong>دیتاسنتر آسیاتک</strong></p>
+    <p>میزبانی در ایران با آپ‌تایم اعلام‌شدهٔ ۹۹ درصد.</p>
   </li>
   <li>
     <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
-    <p class="vn-iran-intro-title"><strong>پردازندهٔ Intel Xeon</strong></p>
+    <p class="vn-iran-intro-title"><strong><?= $escape($processorModel) ?></strong></p>
     <p>تعداد هسته، رم و فضای دیسک هر پلن را کنار هم مقایسه کنید.</p>
   </li>
   <li>
@@ -31,23 +31,23 @@ require __DIR__ . '/custom-build.php';
 
 <section class="vn-section vn-iran-features" aria-labelledby="iran-features-title">
   <div class="vn-section-head">
-    <h2 id="iran-features-title">ویژگی‌های سرور مجازی ایران ونوکس</h2>
+    <h2 id="iran-features-title">ویژگی‌های <?= $escape($displayName) ?> ونوکس</h2>
   </div>
   <div class="vn-guide-grid">
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('server') ?></span>
       <h3>میزبانی در ایران</h3>
-      <p>سایت یا برنامهٔ خود را برای مخاطبانی که عمدتاً داخل ایران هستند روی زیرساخت داخلی میزبانی کنید.</p>
+      <p>سرور در دیتاسنتر آسیاتک میزبانی می‌شود. برای پروژه‌ای با کاربران داخل ایران، زمان پاسخ را از شبکهٔ کاربران خود بسنجید.</p>
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
-      <h3>پردازندهٔ Intel Xeon</h3>
-      <p>تعداد هسته‌ها و رم پلن را براساس بار پردازشی و تعداد سرویس‌های هم‌زمان انتخاب کنید.</p>
+      <h3><?= $escape($processorModel) ?></h3>
+      <p><?= $escape($processorBenefit) ?></p>
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('shield') ?></span>
       <h3>فایروال و ترافیک نامحدود</h3>
-      <p>در مشخصات پلن‌های این صفحه، فایروال و ترافیک نامحدود درج شده است.</p>
+      <p>پلن‌ها با فایروال و ترافیک نامحدود ارائه می‌شوند.</p>
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
@@ -68,14 +68,14 @@ require __DIR__ . '/custom-build.php';
 </section>
 
 <section class="vn-section vn-iran-service" aria-labelledby="iran-service-title">
-  <div class="vn-section-head"><h2 id="iran-service-title">زیرساخت و مدیریت سرور مجازی ایران</h2></div>
+  <div class="vn-section-head"><h2 id="iran-service-title">زیرساخت و مدیریت <?= $escape($displayName) ?></h2></div>
   <div class="vn-iran-service-grid">
     <section aria-labelledby="iran-network-title">
       <h3 id="iran-network-title"><span class="vn-icon-chip"><?= $icon('server') ?></span> دیتاسنتر، شبکه و پایداری</h3>
       <dl>
         <div>
           <dt>دیتاسنتر</dt>
-          <dd>میزبانی در ایران. برای نام دیتاسنتر یا شهر استعلام بگیرید.</dd>
+          <dd>دیتاسنتر آسیاتک در ایران.</dd>
         </div>
         <div>
           <dt>شبکه و فایروال</dt>
@@ -83,7 +83,7 @@ require __DIR__ . '/custom-build.php';
         </div>
         <div>
           <dt>پایداری سرویس</dt>
-          <dd>آپ‌تایم اعلام‌شده در مشخصات فنی هر پلن آمده است.</dd>
+          <dd>آپ‌تایم اعلام‌شده برای این سرویس ۹۹ درصد است.</dd>
         </div>
       </dl>
     </section>
@@ -91,8 +91,8 @@ require __DIR__ . '/custom-build.php';
       <h3 id="iran-management-title"><span class="vn-icon-chip"><?= $icon('account') ?></span> مدیریت سرور پس از تحویل</h3>
       <dl>
         <div>
-          <dt>اتصال به سرور</dt>
-          <dd>برای لینوکس از SSH و برای ویندوز از دسکتاپ راه دور استفاده کنید.</dd>
+          <dt>تحویل و اتصال به سرور</dt>
+          <dd>سرور پس از پرداخت به‌صورت آنی تحویل داده می‌شود. برای اتصال به لینوکس از SSH و برای ویندوز از دسکتاپ راه دور استفاده کنید.</dd>
         </div>
         <div>
           <dt>پنل مدیریت</dt>
@@ -100,7 +100,7 @@ require __DIR__ . '/custom-build.php';
         </div>
         <div>
           <dt>پشتیبان‌گیری و پشتیبانی</dt>
-          <dd>پیش از انتقال داده‌ها، مسئولیت بکاپ و روش دریافت پشتیبانی فنی را مشخص کنید.</dd>
+          <dd>پشتیبانی ونوکس ۲۴ ساعته در دسترس است. پیش از انتقال داده‌ها، روش تهیه و بازیابی نسخهٔ پشتیبان پروژه را مشخص کنید.</dd>
         </div>
       </dl>
     </section>
@@ -110,8 +110,8 @@ require __DIR__ . '/custom-build.php';
 <section class="vn-section vn-iran-buying" aria-labelledby="iran-buying-title">
   <div class="vn-section-head">
     <span class="vn-icon-chip"><?= $icon('book') ?></span>
-    <h2 id="iran-buying-title">پیش از خرید سرور مجازی ایران ونوکس سرور</h2>
-    <p>برای مقایسهٔ سیستم‌عامل‌ها، برآورد منابع و انتخاب پلن، موضوع دلخواه را باز کنید.</p>
+    <h2 id="iran-buying-title">راهنمای خرید <?= $escape($displayName) ?></h2>
+    <p>پیش از سفارش، سیستم‌عامل، منابع موردنیاز و شرایط سرویس را بررسی کنید.</p>
   </div>
   <div class="vn-iran-topics">
     <details>
@@ -138,11 +138,11 @@ require __DIR__ . '/custom-build.php';
     <details>
       <summary>
         <span class="vn-icon-chip"><?= $icon('check') ?></span>
-        <span><strong>چرا سرور مجازی ونوکس سرور؟</strong><small>سه معیار برای مقایسهٔ پلن‌های ونوکس پیش از سفارش.</small></span>
+        <span><strong>تحویل سرور و بازگشت وجه چگونه است؟</strong><small>شرایط تحویل آنی، پشتیبانی و بازگشت وجه را پیش از خرید بررسی کنید.</small></span>
         <span class="vn-iran-topic-toggle" aria-hidden="true"></span>
       </summary>
-      <p>اگر محل میزبانی در ایران برای پروژه‌تان اهمیت دارد، می‌توانید مدل پردازنده، منابع و تعرفهٔ هر پلن ونوکس را پیش از ورود به سفارش یک‌جا مقایسه کنید.</p>
-      <p>با پلن‌های مجهز به Intel Xeon، مقایسه را از نیاز برنامه به پردازنده و حافظه شروع کنید. سپس شرایط دورهٔ پرداخت و مشخصات شبکه را در کارت پلن و صفحهٔ سفارش ببینید تا گزینه‌ای متناسب با بودجهٔ پروژه انتخاب کنید.</p>
+      <p>سرور مجازی پس از پرداخت به‌صورت آنی تحویل داده می‌شود. برای راهنمایی دربارهٔ راه‌اندازی یا اتصال، ۲۴ ساعته می‌توانید با پشتیبانی ونوکس در تماس باشید.</p>
+      <p>امکان بازگشت وجه طبق شرایط سرویس وجود دارد. برای اطلاع از مهلت و شرایط درخواست، پیش از سفارش از پشتیبانی بپرسید.</p>
     </details>
     <details>
       <summary>
