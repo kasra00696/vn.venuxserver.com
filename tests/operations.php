@@ -60,6 +60,20 @@ check(str_contains($invoices, 'client-billing.css') && str_contains($invoices, '
     && strpos($invoices, 'id="invoice-list"') < strpos($invoices, 'id="order-tracking"'), 'billing page and order history render');
 check(str_contains($invoices, '&lt;client notice&gt;') && !isset($_SESSION['flash_error'])
     && str_contains($invoices, '/assets/js/panel-theme.js'), 'shared client messages and theme');
+$walletPath = '/client/wallet/topup';
+$wallet = (new Client\BillingController())->walletTopup(...);
+$topup = renderPage($walletPath, $wallet);
+$requestKey = array_key_last($_SESSION['wallet_topups']);
+check(str_contains($invoices, 'href="' . $walletPath . '"')
+    && str_contains($topup, 'action="' . $walletPath . '"')
+    && str_contains($topup, 'name="request_key" value="' . $requestKey . '"'), 'open wallet form from billing');
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_POST = ['csrf' => $_SESSION['csrf'], 'request_key' => $requestKey, 'amount' => '۹٩۹'];
+$topup = renderPage($walletPath, $wallet);
+check(str_contains($topup, 'role="alert"') && str_contains($topup, 'name="amount" value="999"')
+    && !isset($_SESSION['wallet_topups'][$requestKey]['amount']), 'normalize wallet amount and reject amounts below the minimum');
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_POST = [];
 foreach (['mobile', 'desktop'] as $menu) {
     foreach (['services', 'categories'] as $section) {
         $id = "$menu-$section-menu";

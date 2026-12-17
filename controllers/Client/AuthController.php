@@ -105,12 +105,6 @@ final class AuthController extends ClientController
         require $view;
     }
 
-    private function formValue(string $name): string
-    {
-        $value = $_POST[$name] ?? '';
-        return is_string($value) ? $value : '';
-    }
-
     public static function shouldCheckPublicSession(): bool
     {
         return self::acceptsBrowserCallback() && empty($_SESSION['venux_user']) && empty($_SESSION['venux_sso_paused'])
@@ -167,14 +161,6 @@ final class AuthController extends ClientController
             . $url . "; script-src 'nonce-" . $nonce . "'");
         session_write_close();
         require dirname(__DIR__, 2) . '/views/client/core_handoff.php';
-    }
-
-    private static function asciiDigits(string $value): string
-    {
-        return strtr($value, array_combine(
-            preg_split('//u', '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', -1, PREG_SPLIT_NO_EMPTY),
-            str_split('01234567890123456789')
-        ));
     }
 
     private function accountNext(string $default = '/client'): string

@@ -29,4 +29,18 @@ abstract class ClientController
         }
         return (int)$_SESSION['venux_user']['id'];
     }
+
+    protected function formValue(string $name): string
+    {
+        $value = $_POST[$name] ?? '';
+        return is_string($value) ? $value : '';
+    }
+
+    protected static function asciiDigits(string $value): string
+    {
+        return strtr($value, array_combine(
+            preg_split('//u', '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', -1, PREG_SPLIT_NO_EMPTY),
+            str_split('01234567890123456789')
+        ));
+    }
 }
