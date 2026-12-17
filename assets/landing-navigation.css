@@ -299,7 +299,6 @@
 .vn-iran-intro + #choices { margin-block-start:clamp(28px, 4vw, 48px); }
 .vn-iran-features .vn-section-head, .vn-iran-buying .vn-section-head { display:block; text-align:center; }
 .vn-iran-features .vn-guide-tile { padding:clamp(18px,2.4vw,26px); box-shadow:none; }
-.vn-iran-buying { max-inline-size:860px; margin-inline:auto; }
 .vn-iran-topics { --topic-padding:clamp(12px,2.5vw,24px); border:1px solid var(--border-subtle); border-radius:20px; background:var(--bg-card); }
 .vn-iran-topics details + details { border-block-start:1px solid var(--border-subtle); }
 .vn-iran-topics summary { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:clamp(8px,2vw,16px); padding:16px var(--topic-padding); border-radius:12px; cursor:pointer; list-style:none; }
