@@ -75,6 +75,37 @@ check(!str_contains($products, $productName) && str_contains($products, 'Replace
     'archive hides product in admin and releases its slug');
 check(str_contains($products, 'id="modal-group"') && str_contains($products, 'id="modal-product"')
     && str_contains($products, '/assets/js/admin-products.js'), 'product forms and script rendered');
+$mainGroup = $db->insert('vn_product_groups', ['name' => 'Main group', 'slug' => 'main-group']);
+$otherGroup = $db->insert('vn_product_groups', ['name' => 'Other group', 'slug' => 'other-group']);
+$db->insert('vn_products', ['name' => 'Main offering', 'slug' => 'main-offering', 'group_id' => $mainGroup]);
+$db->insert('vn_products', ['name' => 'Inactive offering', 'slug' => 'inactive-offering', 'group_id' => $mainGroup, 'is_active' => 0]);
+$db->insert('vn_products', ['name' => 'Other offering', 'slug' => 'other-offering', 'group_id' => $otherGroup]);
+$renderProducts = (new Admin\ProductController())->products(...);
+$groupProducts = renderPage('/admin/products?group=' . $mainGroup, $renderProducts);
+check(str_contains($groupProducts, '/order/main-offering') && str_contains($groupProducts, '/order/inactive-offering')
+    && !str_contains($groupProducts, '/order/other-offering') && !str_contains($groupProducts, '/order/history-fixture')
+    && str_contains($groupProducts, '/admin/products?group=' . $mainGroup . '#product-list'),
+    'product group filters only the table and links back from the group card');
+$filtered = renderPage('/admin/products?group=' . $mainGroup . '&status=inactive&q=offering', $renderProducts);
+check(str_contains($filtered, '/order/inactive-offering') && !str_contains($filtered, '/order/main-offering')
+    && str_contains($filtered, '/products/delete?group=' . $mainGroup . '&amp;status=inactive&amp;q=offering'),
+    'product search, group and status combine and persist in actions');
+$ungrouped = renderPage('/admin/products?group=ungrouped', $renderProducts);
+check(str_contains($ungrouped, '/order/history-fixture') && !str_contains($ungrouped, '/order/main-offering'),
+    'ungrouped filter finds only products without a group');
+$emptyProducts = renderPage('/admin/products?group=' . $mainGroup . '&q=%25', $renderProducts);
+check(str_contains($emptyProducts, 'محصولی با فیلترهای انتخاب‌شده پیدا نشد.') && !str_contains($emptyProducts, '/order/main-offering'),
+    'search treats SQL wildcards as literal text and shows the filtered empty state');
+for ($i = 1; $i <= 51; ++$i) {
+    $db->insert('vn_products', ['name' => "Paged offering $i", 'slug' => "paged-offering-$i", 'group_id' => $otherGroup]);
+}
+$pageQuery = 'group=' . $otherGroup . '&q=paged';
+$firstProducts = renderPage('/admin/products?' . $pageQuery, $renderProducts);
+$nextProducts = renderPage('/admin/products?page=2&' . $pageQuery, $renderProducts);
+check(str_contains($firstProducts, '?page=2&amp;group=' . $otherGroup . '&amp;q=paged#product-list')
+    && !str_contains($firstProducts, '/order/paged-offering-51')
+    && str_contains($nextProducts, '/order/paged-offering-51') && !str_contains($nextProducts, '/order/paged-offering-50'),
+    'pagination keeps product filters and returns the remaining matching item');
 renderPage('/admin/services?q=demo', (new Admin\ServiceController())->services(...));
 $queue = renderPage('/admin/services?tab=orders', (new Admin\ServiceController())->services(...));
 check(str_contains($queue, 'value="cancel-order"'), 'cancel control in admin queue');

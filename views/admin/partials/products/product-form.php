@@ -13,7 +13,7 @@
       <button type="button" onclick="closeProductModal()" class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] hover:text-white">&times;</button>
     </div>
 
-    <form action="/<?= $adminSlug ?>/products/save" method="POST" id="product-form" data-default-module="<?= htmlspecialchars(\VnServer\Core\ModuleRegistry::DEFAULT_MODULE, ENT_QUOTES, 'UTF-8') ?>" class="space-y-5 text-xs">
+    <form action="/<?= $adminSlug ?>/products/save<?= htmlspecialchars($filterQuery ?? '', ENT_QUOTES, 'UTF-8') ?>" method="POST" id="product-form" data-default-module="<?= htmlspecialchars(\VnServer\Core\ModuleRegistry::DEFAULT_MODULE, ENT_QUOTES, 'UTF-8') ?>" class="space-y-5 text-xs">
       <?= \VnServer\Core\Csrf::field() ?>
       <input type="hidden" name="id" id="prod_id" value="">
 
@@ -41,7 +41,7 @@
             <select name="group_id" id="prod_group_id" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" required>
               <option value="">-- انتخاب گروه --</option>
               <?php foreach ($groups as $g): ?>
-                <option value="<?= $g['id'] ?>"><?= htmlspecialchars($g['name']) ?></option>
+                <option value="<?= (int)$g['id'] ?>"<?= ($groupFilter ?? '') === (string)$g['id'] ? ' selected' : '' ?>><?= htmlspecialchars($g['name']) ?></option>
               <?php endforeach; ?>
             </select>
           </div>

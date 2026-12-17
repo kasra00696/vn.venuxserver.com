@@ -2,6 +2,7 @@
 
 namespace VnServer\Controllers\Admin;
 
+use VnServer\Core\PageWindow;
 use VnServer\Core\ProductRemoval;
 use VnServer\Core\Router;
 
@@ -12,15 +13,41 @@ final class ProductController extends AdminController
         $this->requireAdminAuth();
         $adminSlug = $this->adminSlug;
 
-        $products = $this->db->fetchAll("
-            SELECT p.*, g.name as group_name, g.slug as group_slug, s.name as server_name, t.name as template_name
+        $filters = $this->productFilters();
+        $groupFilter = $filters['group'] ?? '';
+        $statusFilter = $filters['status'] ?? '';
+        $query = $filters['q'] ?? '';
+        $conditions = ['p.archived_at IS NULL'];
+        $params = [];
+        if ($groupFilter === 'ungrouped') {
+            $conditions[] = 'g.id IS NULL';
+        } elseif ($groupFilter !== '') {
+            $conditions[] = 'g.id = ?';
+            $params[] = (int)$groupFilter;
+        }
+        if ($statusFilter !== '') {
+            $conditions[] = 'p.is_active = ?';
+            $params[] = $statusFilter === 'active' ? 1 : 0;
+        }
+        if ($query !== '') {
+            $like = '%' . strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $conditions[] = "(p.name LIKE ? ESCAPE '!' OR p.slug LIKE ? ESCAPE '!' OR CAST(p.id AS CHAR) = ?)";
+            array_push($params, $like, $like, ltrim($query, '#'));
+        }
+
+        $catalog = '
             FROM `vn_products` p
-            LEFT JOIN `vn_product_groups` g ON p.group_id = g.id
+            LEFT JOIN `vn_product_groups` g ON p.group_id = g.id';
+        $where = ' WHERE ' . implode(' AND ', $conditions);
+        $totalProducts = (int)$this->db->fetchColumn('SELECT COUNT(*) FROM vn_products WHERE archived_at IS NULL');
+        $resultCount = $filters ? (int)$this->db->fetchColumn('SELECT COUNT(*)' . $catalog . $where, $params) : $totalProducts;
+        $page = new PageWindow($_GET['page'] ?? null);
+        $products = $page->rows($this->db->fetchAll("
+            SELECT p.*, g.name as group_name, g.slug as group_slug, s.name as server_name, t.name as template_name
+            $catalog
             LEFT JOIN `vn_module_servers` s ON p.server_id = s.id
             LEFT JOIN `vn_pricing_templates` t ON p.pricing_template_id = t.id
-            WHERE p.archived_at IS NULL
-            ORDER BY p.sort_order ASC, p.id ASC
-        ");
+            $where ORDER BY p.sort_order ASC, p.id ASC " . $page->limitSql(), $params));
 
         $groups = $this->db->fetchAll("
             SELECT g.*,
@@ -45,7 +72,30 @@ final class ProductController extends AdminController
 
         $rates = $this->db->fetchAll("SELECT * FROM `vn_resource_rates` ORDER BY `id` ASC");
 
-        require_once dirname(__DIR__, 2) . '/views/admin/products.php';
+        require dirname(__DIR__, 2) . '/views/admin/products.php';
+    }
+
+    private function productFilters(): array
+    {
+        $group = $_GET['group'] ?? '';
+        $status = $_GET['status'] ?? '';
+        $query = $_GET['q'] ?? '';
+
+        return array_filter([
+            'group' => is_string($group) && ($group === 'ungrouped' || preg_match('/^[1-9][0-9]{0,9}$/D', $group)) ? $group : '',
+            'status' => in_array($status, ['active', 'inactive'], true) ? $status : '',
+            'q' => is_string($query) ? mb_substr(trim($query), 0, 100, 'UTF-8') : '',
+        ], static fn(string $value): bool => $value !== '');
+    }
+
+    private function productRedirect(): string
+    {
+        if (!empty($_POST['from_config'])) {
+            return '/' . $this->adminSlug . '/config?tab=products';
+        }
+        $url = '/' . $this->adminSlug . '/products';
+        $filters = $this->productFilters();
+        return $filters ? $url . '?' . http_build_query($filters) . '#product-list' : $url;
     }
 
     public function saveProduct(): void
@@ -56,7 +106,7 @@ final class ProductController extends AdminController
                 Router::json(['success' => false, 'message' => $message], $status);
             }
             $_SESSION['flash_error'] = $message;
-            header('Location: /' . $this->adminSlug . '/products', true, 303);
+            header('Location: ' . $this->productRedirect(), true, 303);
             exit;
         };
         $id          = !empty($_POST['id']) ? (int)$_POST['id'] : null;
@@ -225,7 +275,7 @@ final class ProductController extends AdminController
             $fail('ذخیرهٔ محصول در دیتابیس انجام نشد.', 500);
         }
 
-        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
+        $redirectUrl = $this->productRedirect();
         if (Router::isJsonRequest()) {
             Router::json(['success' => true, 'redirect' => $redirectUrl]);
         }
@@ -251,8 +301,7 @@ final class ProductController extends AdminController
             $_SESSION['flash_error'] = 'حذف محصول انجام نشد. دوباره تلاش کنید.';
         }
 
-        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
-        header('Location: ' . $redirectUrl, true, 303);
+        header('Location: ' . $this->productRedirect(), true, 303);
         exit;
     }
 

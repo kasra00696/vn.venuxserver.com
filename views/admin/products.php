@@ -7,6 +7,10 @@ $groups = $groups ?? [];
 $products = $products ?? [];
 $servers = $servers ?? [];
 $pricingTemplates = $pricingTemplates ?? [];
+$productsPath = '/' . $adminSlug . '/products';
+$filterQuery = $filters ? '?' . http_build_query($filters) : '';
+$groupNames = array_column($groups, 'name', 'id');
+$escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 ?>
 
 <div class="max-w-7xl mx-auto w-full space-y-6">
@@ -47,7 +51,7 @@ $pricingTemplates = $pricingTemplates ?? [];
         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
       </div>
       <div>
-        <span class="text-xs text-[var(--text-muted)] font-medium block">گروه‌های فعال محصول</span>
+        <span class="text-xs text-[var(--text-muted)] font-medium block">کل گروه‌های محصول</span>
         <span class="text-lg font-black text-[var(--text-primary)] font-mono"><?= count($groups) ?> دسته</span>
       </div>
     </div>
@@ -58,7 +62,7 @@ $pricingTemplates = $pricingTemplates ?? [];
       </div>
       <div>
         <span class="text-xs text-[var(--text-muted)] font-medium block">کل محصولات و پلن‌ها</span>
-        <span class="text-lg font-black text-sky-400 font-mono"><?= count($products) ?> پلن فعال</span>
+        <span class="text-lg font-black text-sky-400 font-mono"><?= $totalProducts ?> محصول</span>
       </div>
     </div>
 
@@ -73,14 +77,13 @@ $pricingTemplates = $pricingTemplates ?? [];
     </div>
   </div>
 
-  <!-- SECTION 1: مدیریت گروه‌های محصولات (Product Groups) -->
   <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
     <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
       <div class="flex items-center gap-2">
         <div class="w-7 h-7 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
         </div>
-        <h2 class="text-xs font-bold text-[var(--text-primary)]">۱. گروه‌ها و دسته‌بندی‌های خدمات (Product Groups)</h2>
+        <h2 class="text-sm font-bold text-[var(--text-primary)]">گروه‌های محصول</h2>
       </div>
       <span class="text-[10px] text-[var(--text-muted)]">دسته‌بندی‌های نمایش داده شده در پرتال خرید مشتری</span>
     </div>
@@ -133,10 +136,13 @@ $pricingTemplates = $pricingTemplates ?? [];
               </div>
             </div>
 
-            <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
-              <span class="px-2.5 py-0.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-muted)] font-bold">
-                <?= (int)$grp['products_count'] ?> پلن متصل
-              </span>
+            <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <a href="<?= $escape($productsPath . '?group=' . (int)$grp['id'] . '#product-list') ?>"
+                 <?= $groupFilter === (string)$grp['id'] ? 'aria-current="true"' : '' ?>
+                 aria-label="مشاهدهٔ محصولات <?= $escape($grp['name']) ?>"
+                 class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] font-bold text-[var(--accent-vivid)] hover:bg-[var(--bg-card)]">
+                مشاهدهٔ محصولات (<?= (int)$grp['products_count'] ?>)
+              </a>
 
               <div class="flex items-center gap-1.5">
                 <button type="button" onclick='editGroup(<?= json_encode($grp, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[11px] font-bold text-[var(--text-primary)] hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
@@ -157,18 +163,61 @@ $pricingTemplates = $pricingTemplates ?? [];
     <?php endif; ?>
   </div>
 
-  <!-- SECTION 2: لیست محصولات و پلن‌ها (Products & Packages) -->
-  <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
+  <section id="product-list" aria-labelledby="product-list-title" class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
     <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
       <div class="flex items-center gap-2">
         <div class="w-7 h-7 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
         </div>
-        <h2 class="text-xs font-bold text-[var(--text-primary)]">۲. لیست محصولات و پلن‌های تعریف‌شده</h2>
+        <h2 id="product-list-title" class="text-sm font-bold text-[var(--text-primary)]">فهرست محصولات</h2>
       </div>
-      <span class="text-[10px] text-[var(--text-muted)] font-mono">تعداد: <?= count($products) ?> محصول</span>
+      <span class="text-xs text-[var(--text-secondary)] font-bold"><?= $resultCount ?> محصول<?= $filters ? ' از ' . $totalProducts : '' ?></span>
     </div>
 
+    <form method="get" action="<?= $escape($productsPath . '#product-list') ?>"
+          class="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-3">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-bold">
+        <label class="min-w-0">
+          گروه محصول
+          <select name="group" class="panel-field block w-full mt-1">
+            <option value="">همهٔ گروه‌ها</option>
+            <option value="ungrouped"<?= $groupFilter === 'ungrouped' ? ' selected' : '' ?>>بدون گروه</option>
+            <?php foreach ($groups as $grp): ?>
+              <option value="<?= (int)$grp['id'] ?>"<?= $groupFilter === (string)$grp['id'] ? ' selected' : '' ?>>
+                <?= $escape($grp['name']) ?> (<?= (int)$grp['products_count'] ?>)
+              </option>
+            <?php endforeach; ?>
+            <?php if ($groupFilter !== '' && $groupFilter !== 'ungrouped' && !isset($groupNames[$groupFilter])): ?>
+              <option value="<?= $escape($groupFilter) ?>" selected>گروه یافت نشد</option>
+            <?php endif; ?>
+          </select>
+        </label>
+        <label class="min-w-0">
+          جستجوی محصول
+          <input type="search" name="q" value="<?= $escape($query) ?>" maxlength="100" placeholder="نام، آدرس یا شناسه" class="panel-field block w-full mt-1">
+        </label>
+        <label class="min-w-0">
+          وضعیت
+          <select name="status" class="panel-field block w-full mt-1">
+            <option value="">همهٔ وضعیت‌ها</option>
+            <option value="active"<?= $statusFilter === 'active' ? ' selected' : '' ?>>فعال</option>
+            <option value="inactive"<?= $statusFilter === 'inactive' ? ' selected' : '' ?>>غیرفعال</option>
+          </select>
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" class="panel-button">نمایش محصولات</button>
+        <?php if ($filters): ?>
+          <a href="<?= $escape($productsPath . '#product-list') ?>" class="text-xs font-bold text-[var(--accent-vivid)] hover:underline">پاک کردن فیلترها</a>
+        <?php endif; ?>
+      </div>
+    </form>
+
+    <?php if (!$products): ?>
+      <p class="py-8 text-center text-sm text-[var(--text-secondary)]">
+        <?= $resultCount ? 'در این صفحه محصولی وجود ندارد.' : ($filters ? 'محصولی با فیلترهای انتخاب‌شده پیدا نشد.' : 'هنوز هیچ محصولی ثبت نشده است.') ?>
+      </p>
+    <?php else: ?>
     <div class="overflow-x-auto">
       <table role="table" class="panel-card-table products-table w-full text-right text-xs">
         <thead role="rowgroup">
@@ -185,11 +234,6 @@ $pricingTemplates = $pricingTemplates ?? [];
           </tr>
         </thead>
         <tbody role="rowgroup" class="divide-y divide-[var(--border-subtle)]">
-          <?php if (empty($products)): ?>
-            <tr role="row">
-              <td role="cell" colspan="9" class="py-8 text-center text-xs text-[var(--text-muted)]">هیچ محصولی ثبت نشده است. با زدن دکمه «تعریف محصول جدید» اولین پلن را بسازید.</td>
-            </tr>
-          <?php else: ?>
             <?php foreach ($products as $p): ?>
               <tr role="row" class="hover:bg-[var(--bg-surface)]/60 transition-colors">
                 <td role="cell" data-label="شناسه" class="py-3.5 pr-2 font-mono text-[var(--text-muted)] text-[11px]">#<?= $p['id'] ?></td>
@@ -264,7 +308,7 @@ $pricingTemplates = $pricingTemplates ?? [];
                     <button type="button" onclick='editProduct(<?= json_encode($p, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-bold hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
                       ویرایش
                     </button>
-                    <form action="/<?= $adminSlug ?>/products/delete" method="POST" onsubmit="return confirm('این پلن از فروشگاه و فهرست محصولات حذف می‌شود. سوابق سفارش‌ها و سرویس‌ها حفظ می‌شوند. ادامه می‌دهید؟');" class="inline">
+                    <form action="<?= $escape($productsPath . '/delete' . $filterQuery) ?>" method="POST" onsubmit="return confirm('این پلن از فروشگاه و فهرست محصولات حذف می‌شود. سوابق سفارش‌ها و سرویس‌ها حفظ می‌شوند. ادامه می‌دهید؟');" class="inline">
       <?= \VnServer\Core\Csrf::field() ?>
                       <input type="hidden" name="id" value="<?= $p['id'] ?>">
                       <button type="submit" class="px-2.5 py-1 rounded-xl border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500 text-rose-400 hover:text-white text-[11px] font-bold transition-colors cursor-pointer">
@@ -275,11 +319,19 @@ $pricingTemplates = $pricingTemplates ?? [];
                 </td>
               </tr>
             <?php endforeach; ?>
-          <?php endif; ?>
         </tbody>
       </table>
     </div>
-  </div>
+    <?php endif; ?>
+    <?php
+    $pagination = $page;
+    $paginationKey = 'page';
+    $paginationParams = $filters;
+    $paginationLabel = 'صفحه‌بندی محصولات';
+    $paginationFragment = '#product-list';
+    require __DIR__ . '/../layout/pagination.php';
+    ?>
+  </section>
 
 </div>
 
