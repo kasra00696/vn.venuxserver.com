@@ -518,7 +518,7 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 .vn-home-products { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .vn-home-products .vn-card-body { gap:8px; padding:clamp(12px,2vw,20px); }
 .vn-home-products .vn-card-body h3 { font-size:clamp(.97rem,1.4vw,1.2rem); }
-.vn-home-products .vn-card-body p, .vn-home-inquiries .vn-card-body p { margin:0 0 8px; }
+.vn-home-products .vn-card-body p { margin:0 0 8px; }
 .vn-home-care { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); align-items:stretch; }
 .vn-home-care h2 { font-size:clamp(1.15rem,2.1vw,1.55rem); }
 .vn-home-care h2 .vn-icon, .vn-guide-steps .vn-icon { color:var(--accent-vivid); }

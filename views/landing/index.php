@@ -26,14 +26,15 @@ $serviceSummaries = [
     'database' => 'برای نگهداری داده‌های سایت یا بازی، شرایط میزبانی موتور پایگاه دادهٔ موردنیازتان را بررسی کنید.',
 ];
 
-$serviceSections = [
-    'products' => ['title' => 'محصولات قابل سفارش', 'action' => 'مشاهدهٔ پلن‌ها', 'services' => []],
-    'service-inquiries' => ['title' => 'سرویس‌های قابل استعلام', 'action' => 'مشاهدهٔ وضعیت عرضه', 'services' => []],
-];
+$orderableServices = [];
+$inquiryServices = [];
 foreach ($catalog as $familyKey => $group) {
     foreach ($group[3] as $path => $entry) {
-        $sectionId = empty($allPlans[$path]) ? 'service-inquiries' : 'products';
-        $serviceSections[$sectionId]['services'][$path] = [$familyKey, $entry];
+        if (empty($allPlans[$path])) {
+            $inquiryServices[$path] = [$familyKey, $entry];
+        } else {
+            $orderableServices[$path] = [$familyKey, $entry];
+        }
     }
 }
 ?>
@@ -69,35 +70,25 @@ foreach ($catalog as $familyKey => $group) {
   </nav>
 </section>
 
-<?php foreach ($serviceSections as $sectionId => $section): ?>
-  <?php if (!$section['services']) continue; ?>
-  <section class="vn-section" id="<?= $escape($sectionId) ?>" aria-labelledby="<?= $escape($sectionId) ?>-title">
-    <div class="vn-section-head">
-      <h2 id="<?= $escape($sectionId) ?>-title"><?= $escape($section['title']) ?></h2>
-    </div>
-    <div class="vn-card-grid <?= $sectionId === 'products' ? 'vn-home-products' : 'vn-home-inquiries' ?>">
-      <?php foreach ($section['services'] as $path => [$familyKey, $entry]): ?>
-        <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>">
-          <?php if ($sectionId === 'products'): ?>
-            <div class="vn-card-media">
-              <img src="/assets/services/landing-<?= $escape($media[$path]) ?>-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
-            </div>
-          <?php endif; ?>
-          <div class="vn-card-body">
-            <h3>
-              <?php if ($sectionId === 'service-inquiries'): ?>
-                <span class="vn-icon-chip"><?= $icon($familyIcons[$familyKey]) ?></span>
-              <?php endif; ?>
-              <?= $escape($entry[0]) ?>
-            </h3>
-            <p><?= $escape($serviceSummaries[$path] ?? $entry[1]) ?></p>
-            <span class="vn-card-link"><?= $escape($section['action']) ?> <?= $icon('arrow') ?></span>
-          </div>
-        </a>
-      <?php endforeach; ?>
-    </div>
-  </section>
-<?php endforeach; ?>
+<section class="vn-section" id="products" aria-labelledby="products-title">
+  <div class="vn-section-head">
+    <h2 id="products-title">تمام محصولات ونوکس سرور</h2>
+  </div>
+  <div class="vn-card-grid vn-home-products">
+    <?php foreach ($orderableServices + $inquiryServices as $path => [$familyKey, $entry]): ?>
+      <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>">
+        <div class="vn-card-media">
+          <img src="/assets/services/landing-<?= $escape($media[$path]) ?>-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
+        </div>
+        <div class="vn-card-body">
+          <h3><?= $escape($entry[0]) ?></h3>
+          <p><?= $escape($serviceSummaries[$path] ?? $entry[1]) ?></p>
+          <span class="vn-card-link"><?= isset($orderableServices[$path]) ? 'مشاهدهٔ پلن‌ها' : 'استعلام عرضه' ?> <?= $icon('arrow') ?></span>
+        </div>
+      </a>
+    <?php endforeach; ?>
+  </div>
+</section>
 
 <section class="vn-section" aria-labelledby="why-venux-title">
   <h2 id="why-venux-title">چرا ونوکس سرور؟</h2>

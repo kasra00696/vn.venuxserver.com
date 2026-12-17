@@ -78,7 +78,7 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       <?php endif; ?>
       <div class="vn-hero-actions">
         <a class="vn-btn vn-btn-primary" href="#choices"><?= $primary ?> <?= $icon('arrow') ?></a>
-        <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="#products">محصولات قابل سفارش <?= $icon('arrow') ?></a>
+        <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="#products">تمام محصولات ونوکس سرور <?= $icon('arrow') ?></a>
         <?php elseif ($slug === 'minecraft'): ?><a class="vn-btn vn-btn-outline" href="/minecraft-ryzen">مقایسه با ماینکرافت رایزن <?= $icon('arrow') ?></a>
         <?php elseif ($slug === 'minecraft-ryzen'): ?><a class="vn-btn vn-btn-outline" href="/minecraft">مقایسه با پلن‌های زئون <?= $icon('arrow') ?></a>
         <?php elseif ($product): ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>
