@@ -280,13 +280,17 @@ final class OrderDelivery
             }
 
             $months = PricingEngine::BILLING_CYCLES[$order['billing_cycle']]['months'];
+            $start = date('Y-m-d');
+            $end = BillingDates::advance($start, $months);
             $this->db->update('vn_services', [
                 'status' => 'active',
                 'ip_address' => $ready['ip'] ?? $service['ip_address'],
                 'module_data' => json_encode($ready['module_data'] ?? json_decode($service['module_data'], true), JSON_THROW_ON_ERROR),
-                'billing_day' => (int)date('j'), 'next_due_date' => BillingDates::advance(date('Y-m-d'), $months),
+                'billing_day' => (int)substr($start, -2), 'next_due_date' => $end,
             ], 'id = ?', [$service['id']]);
-            $this->db->update('vn_invoices', ['service_id' => $service['id']], 'order_id = ?', [$id]);
+            $this->db->update('vn_invoices', [
+                'service_id' => $service['id'], 'period_start' => $start, 'period_end' => $end,
+            ], "order_id = ? AND type = 'new_service'", [$id]);
             $this->db->update('vn_orders', ['status' => 'completed', 'delivery_state' => 'delivered', 'delivery_error' => null], 'id = ?', [$id]);
             $this->db->commit();
             return true;

@@ -59,6 +59,12 @@ final class ServiceOperation
             throw new \DomainException('تطبیق ممکن نیست. وضعیت تازه، مرجع بررسی و گذشت پنج دقیقه از شروع عملیات را بررسی کنید.');
         }
         $patch = $applied ? $op['patch'] : [];
+        if ($service['status'] === 'pending' && $service['order_id'] && isset($op['patch']['cancellation'])) {
+            $record = json_decode($op['patch']['cancellation'], true, 512, JSON_THROW_ON_ERROR);
+            $orderPatch = $applied ? ['status' => 'cancelled', 'delivery_state' => 'cancelled']
+                : ['delivery_state' => $record['previous_delivery']];
+            $db->update('vn_orders', $orderPatch, "id = ? AND delivery_state = 'cancelling'", [$service['order_id']]);
+        }
         if (($patch['status'] ?? '') === 'terminated') {
             $db->update('vn_invoices', ['status' => 'cancelled'],
                 "service_id = ? AND type = 'renewal' AND status = 'unpaid'", [$id]);

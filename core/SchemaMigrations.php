@@ -28,6 +28,7 @@ final class SchemaMigrations
                 3 => fn() => $this->ensureColumns('vn_services', ['display_specs' => 'JSON NULL']),
                 4 => $this->addBillingRecovery(...),
                 5 => $this->operations(...),
+                6 => $this->cancellation(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -45,6 +46,13 @@ final class SchemaMigrations
             $this->pdo->query("SELECT RELEASE_LOCK(CONCAT('vnserver:', SHA1(DATABASE())))");
         }
         return $applied;
+    }
+
+    private function cancellation(): void
+    {
+        $this->ensureColumns('vn_products', ['cancel_policy' => "VARCHAR(16) NOT NULL DEFAULT 'admin'"]);
+        $this->ensureColumns('vn_services', ['cancellation' => 'JSON NULL']);
+        $this->ensureColumns('vn_invoices', ['period_start' => 'DATE NULL', 'period_end' => 'DATE NULL']);
     }
 
     private function operations(): void

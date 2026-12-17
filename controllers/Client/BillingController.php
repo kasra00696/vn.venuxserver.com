@@ -99,7 +99,7 @@ final class BillingController extends ClientController
         $orders = $orderPage->rows($this->db->fetchAll(
             "SELECT o.id, o.order_number, o.total_amount_irr, o.status, o.delivery_state,
                     o.payment_method, o.core_invoice_num, o.checkout_key IS NOT NULL AS can_resume,
-                    s.id AS service_id, i.status AS invoice_status
+                    s.id AS service_id, s.cancellation, i.status AS invoice_status
              FROM vn_orders o
              LEFT JOIN vn_services s ON s.id = (SELECT MAX(s2.id) FROM vn_services s2 WHERE s2.order_id = o.id AND s2.user_id = o.user_id)
              LEFT JOIN vn_invoices i ON i.id = (SELECT MAX(i2.id) FROM vn_invoices i2

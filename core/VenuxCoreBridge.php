@@ -224,9 +224,16 @@ class VenuxCoreBridge
         return $res;
     }
 
-    /**
-     * استعلام وضعیت پرداخت فاکتور درگاه بانکی (Invoice Status Inquiry)
-     */
+    public function refundServiceInvoice(string $number, int $user, int $amount, bool $preview = false): bool
+    {
+        $action = $preview ? 'service_refund_preview' : 'service_refund';
+        $response = $this->callApi('POST', '/api/invoices.php?action=' . $action,
+            ['invoice_num' => $number, 'user_id' => $user, 'amount_irr' => $amount]);
+        return ($response['success'] ?? false) === true && ($response['preview'] ?? false) === $preview
+            && ($response['invoice_num'] ?? null) === $number
+            && ($response['amount_irr'] ?? null) === $amount && ($response['user_id'] ?? null) === $user;
+    }
+
     public function verifyInvoice(string $reference): array
     {
         $response = $this->callApi('POST', '/api/invoices.php?action=verify', ['invoice_num' => $reference]);

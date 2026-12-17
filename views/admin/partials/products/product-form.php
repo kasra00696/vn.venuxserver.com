@@ -223,6 +223,14 @@
         </div>
 
         <div class="space-y-1 pt-1">
+          <label for="prod_cancel_policy" class="font-bold block">لغو سرویس</label>
+          <select name="cancel_policy" id="prod_cancel_policy" class="panel-field w-full" required>
+            <option value="admin">فقط مدیر</option>
+            <option value="cancel">لغو توسط مشتری پس از فعال‌سازی، بدون بازپرداخت</option>
+            <option value="refund">لغو توسط مشتری پس از فعال‌سازی، با بازپرداخت روزشمار</option>
+          </select>
+        </div>
+        <div class="space-y-1 pt-1">
           <label class="font-bold text-[var(--text-primary)] block">ویژگی‌های برجسته پلن (هر خط یک ویژگی):</label>
           <textarea name="features_raw" id="prod_features_raw" rows="2" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs focus:outline-none" placeholder="پورت ۱۰ گیگابیت اختصاصی&#10;آنتی دیداس لایه ۳، ۴ و ۷&#10;تحویل خودکار زیر ۳۰ ثانیه"></textarea>
         </div>

@@ -82,6 +82,24 @@ require_once __DIR__ . '/layout/header.php';
 
   <?php
   $servicePath = '/client/services/' . (int)$service['id'];
+  if ($canCancel): ?>
+    <details class="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-sm">
+      <summary class="cursor-pointer font-bold text-rose-600">لغو سرویس</summary>
+      <form class="space-y-3 mt-4" method="post" action="<?= $servicePath ?>/cancel">
+        <?= \VnServer\Core\Csrf::field() ?>
+        <input type="hidden" name="mode" value="<?= $service['cancel_policy'] ?>">
+        <input type="hidden" name="amount" value="<?= $refund ?>">
+        <?php if ($service['cancel_policy'] === 'refund'): ?>
+          <p>مبلغ بازگشتی به کیف پول <strong><?= number_format($refund / 10) ?> تومان</strong></p>
+          <p class="text-xs text-[var(--text-secondary)]">روز لغو جزو روزهای مصرف‌شده است. مبلغ روزهای باقی‌مانده از پرداخت واقعی هر دوره محاسبه می‌شود.</p>
+        <?php else: ?>
+          <p>این سرویس بدون بازپرداخت لغو می‌شود.</p>
+        <?php endif; ?>
+        <label class="flex items-center gap-2"><input type="checkbox" name="confirmed" value="1" required> لغو فوری سرویس و حذف دائمی اطلاعات آن را تأیید می‌کنم.</label>
+        <button type="submit" class="panel-button">لغو قطعی سرویس</button>
+      </form>
+    </details>
+  <?php endif;
   if (isset($moduleView)) require $moduleView;
   if ($showOverview ?? true):
   ?>

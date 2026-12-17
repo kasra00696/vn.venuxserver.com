@@ -46,6 +46,17 @@ if (\VnServer\Core\ServiceCredentials::available()) {
 
 $delivery = new \VnServer\Core\OrderDelivery($db, $coreBridge);
 $errors = 0;
+$cancellations = new \VnServer\Core\ServiceCancellation($db, $coreBridge);
+foreach ($db->fetchAll("SELECT id FROM vn_services WHERE status = 'terminated'
+    AND JSON_UNQUOTE(JSON_EXTRACT(cancellation, '$.state')) = 'pending' AND updated_at < NOW() - INTERVAL 5 MINUTE
+    ORDER BY updated_at, id LIMIT 10") as $refund) {
+    try {
+        if (!$cancellations->settle((int)$refund['id'])) $errors++;
+    } catch (Throwable $error) {
+        error_log('Cancellation settlement pending for service ' . (int)$refund['id']);
+        $errors++;
+    }
+}
 $delivery->expireReservations();
 $db->query('DELETE FROM vn_login_limits WHERE expires_at <= NOW() LIMIT 500');
 $fresh = $db->fetchAll("SELECT * FROM vn_orders WHERE (check_after IS NULL OR check_after <= NOW())

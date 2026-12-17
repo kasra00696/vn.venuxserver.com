@@ -35,9 +35,12 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
       </ul>
     </section>
   <?php endif; ?>
-  <?php if ($operations || $paymentReviews): ?>
+  <?php if ($operations || $paymentReviews || $openCancellations): ?>
     <section class="rounded-xl border p-4 space-y-2">
       <h2 class="font-bold">موارد نیازمند بررسی</h2>
+      <?php foreach ($openCancellations as $row): ?>
+        <p><a href="/<?= htmlspecialchars($adminSlug) ?>/services/<?= (int)$row['id'] ?>">پیگیری لغو سرویس #<?= (int)$row['id'] ?></a></p>
+      <?php endforeach; ?>
       <?php foreach ($operations as $row): ?>
         <p><a href="/<?= htmlspecialchars($adminSlug) ?>/services/<?= (int)$row['id'] ?>">تطبیق عملیات سرویس #<?= (int)$row['id'] ?></a></p>
       <?php endforeach; ?>

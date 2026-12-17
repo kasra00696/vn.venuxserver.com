@@ -33,7 +33,7 @@ final class ServiceController extends ClientController
         $serviceId = (int)($params['id'] ?? 0);
 
         $service = $this->db->fetchOne("
-            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config, p.cancel_policy
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
             WHERE s.id = ? AND s.user_id = ? AND s.status <> 'terminated'
@@ -81,15 +81,30 @@ final class ServiceController extends ClientController
                 error_log("Renewal estimate unavailable for service $serviceId");
             }
         }
+        $canCancel = empty($service['pending_operation']) && in_array($service['status'], ['active', 'suspended'], true)
+            && in_array($service['cancel_policy'], ['cancel', 'refund'], true);
+        $refund = $canCancel && $service['cancel_policy'] === 'refund'
+            ? (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))->quote($service)['amount'] : 0;
         $page = \VnServer\Core\ServicePage::for($service['module'], $this->db);
         header('Cache-Control: no-store');
         extract($page->context($moduleInstance, $service, $userId), EXTR_SKIP);
         require_once dirname(__DIR__, 2) . '/views/client/service_detail.php';
     }
 
-    /**
-     * اجرای دستور کاربر روی سرور (Reboot, Stop, Start, ...)
-     */
+    public function cancelService(array $params): void
+    {
+        $user = $this->requireAuth();
+        \VnServer\Core\Csrf::check();
+        $id = (int)$params['id'];
+        try {
+            $_SESSION['flash_success'] = (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))
+                ->cancel($id, $user, 0, $_POST);
+            header('Location: /client/services', true, 303);
+        } catch (\DomainException $error) {
+            $_SESSION['flash_error'] = $error->getMessage();
+            header('Location: /client/services/' . $id, true, 303);
+        }
+    }
 
     public function performServiceAction(array $params): void
     {

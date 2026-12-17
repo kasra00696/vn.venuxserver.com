@@ -4,6 +4,7 @@
   <?php foreach ($orders as $order): ?>
     <?php
     $expired = $order['delivery_state'] === 'payment_expired';
+    $cancelled = json_decode($order['cancellation'] ?? '', true);
     $free = $order['payment_method'] === 'free';
     $awaiting = $order['status'] === 'pending_payment';
     $paid = $order['invoice_status'] === 'paid' || in_array($order['status'], ['processing', 'completed'], true);
@@ -39,14 +40,19 @@
       <p class="text-sm text-[var(--text-secondary)]"><?= number_format((int)$order['total_amount_irr'] / 10) ?> تومان</p>
       <dl class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <div><dt class="text-[var(--text-secondary)]">پرداخت</dt><dd><?= $payment ?></dd></div>
-        <div><dt class="text-[var(--text-secondary)]">تحویل</dt><dd><?= $delivery ?></dd></div>
+        <div><dt class="text-[var(--text-secondary)]">تحویل</dt><dd><?= $cancelled ? 'سرویس لغو شد' : $delivery ?></dd></div>
+        <?php if ($cancelled && $cancelled['amount'] > 0): ?>
+          <div><dt class="text-[var(--text-secondary)]">بازپرداخت</dt>
+            <dd><?= number_format($cancelled['amount'] / 10) ?> تومان · <?= $cancelled['state'] === 'credited' ? 'واریز به کیف پول انجام شد' : 'در انتظار واریز' ?></dd>
+          </div>
+        <?php endif; ?>
       </dl>
       <?php if ($awaiting && !$expired && $order['can_resume']): ?>
         <form method="post" action="/client/orders/<?= (int)$order['id'] ?>/pay">
           <?= \VnServer\Core\Csrf::field() ?>
           <button type="submit" class="rounded-xl bg-[var(--accent-vivid)] px-4 py-2 text-sm font-bold text-white"><?= $free ? 'ادامهٔ ثبت سفارش' : 'ادامه پرداخت' ?></button>
         </form>
-      <?php elseif ($order['service_id'] && ($order['delivery_state'] === 'delivered' || $order['status'] === 'completed')): ?>
+      <?php elseif (!$cancelled && $order['service_id'] && ($order['delivery_state'] === 'delivered' || $order['status'] === 'completed')): ?>
         <a class="text-sm font-bold text-[var(--accent-vivid)]" href="/client/services/<?= (int)$order['service_id'] ?>">مشاهدهٔ سرویس</a>
       <?php elseif ($expired || $order['delivery_state'] === 'review' || $order['status'] === 'failed'): ?>
         <a class="text-sm font-bold text-[var(--accent-vivid)]" href="/client/tickets/new">تماس با پشتیبانی</a>

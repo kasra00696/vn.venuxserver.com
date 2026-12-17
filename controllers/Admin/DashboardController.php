@@ -14,6 +14,9 @@ final class DashboardController extends AdminController
 
         $stalled = (new \VnServer\Core\SystemHealth($this->db))->stalled();
         $operations = $this->db->fetchAll("SELECT id FROM vn_services WHERE pending_operation IS NOT NULL ORDER BY id");
+        $openCancellations = $this->db->fetchAll("SELECT id FROM vn_services WHERE status = 'terminated'
+            AND (JSON_UNQUOTE(JSON_EXTRACT(cancellation, '$.state')) = 'pending'
+                OR JSON_UNQUOTE(JSON_EXTRACT(cancellation, '$.manual')) = 'true')");
         $paymentReviews = $this->db->fetchAll("SELECT a.reference, i.service_id, i.invoice_number,
             (i.status <> 'paid' OR BINARY i.core_invoice_num <> BINARY a.reference) AS extra_payment
             FROM vn_renewal_attempts a

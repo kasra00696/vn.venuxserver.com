@@ -147,6 +147,8 @@ final class RenewalPayment
             $anchor = $base === $service['next_due_date'] && $service['billing_day']
                 ? (int)$service['billing_day'] : (int)substr($base, -2);
             $nextDate = BillingDates::advance($base, $months, $anchor);
+            $this->db->update('vn_invoices', ['period_start' => $base, 'period_end' => $nextDate],
+                'id = ?', [$invoice['id']]);
             $patch = ['billing_day' => $anchor, 'next_due_date' => $nextDate, 'current_monthly_rate_irr' => intdiv((int)$invoice['amount_irr'], $months)];
             if ($service['status'] === 'suspended') {
                 $patch += ['status' => 'active', 'suspended_at' => null, 'suspend_reason' => null, 'billing_notice_sent_at' => null];

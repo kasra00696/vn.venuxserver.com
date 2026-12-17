@@ -168,12 +168,17 @@ final class ProductController extends AdminController
 
         $featuresRaw = $_POST['features_raw'] ?? '';
         $features = array_filter(array_map('trim', explode("\n", $featuresRaw)));
+        $policy = $_POST['cancel_policy'] ?? 'admin';
+        if (!in_array($policy, ['admin', 'cancel', 'refund'], true)) {
+            $fail('روش لغو سرویس نامعتبر است.');
+        }
 
         $data = [
             'name'                 => $name,
             'slug'                 => $slug,
             'group_id'             => $groupId,
             'pricing_template_id'  => $pricingTemplateId,
+            'cancel_policy'        => $policy,
             'is_free'              => $isFree,
             'category'             => $category,
             'module'               => $module,

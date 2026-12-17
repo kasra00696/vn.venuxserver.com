@@ -70,7 +70,9 @@ final class ManualDelivery
             if ($pending) {
                 $this->db->update('vn_services', $values, 'id = ?', [$serviceId]);
             }
-            $this->db->update('vn_invoices', ['service_id' => $serviceId], 'id = ?', [$invoice['id']]);
+            $this->db->update('vn_invoices', [
+                'service_id' => $serviceId, 'period_start' => date('Y-m-d'), 'period_end' => $values['next_due_date'],
+            ], 'id = ?', [$invoice['id']]);
             $this->db->update('vn_orders', [
                 'status' => 'completed', 'delivery_state' => 'delivered', 'delivery_error' => null,
                 'notes' => "Staff $staffId: $reference",

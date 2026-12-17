@@ -129,6 +129,7 @@ function editProduct(p) {
   document.getElementById('prod_ips').value = p.default_ips || 1;
   document.getElementById('prod_sort_order').value = p.sort_order || 0;
   document.getElementById('prod_is_active').checked = !!parseInt(p.is_active);
+  document.getElementById('prod_cancel_policy').value = p.cancel_policy || 'admin';
 
   // سوئیچ پلن رایگان
   const isFree = !!parseInt(p.is_free);

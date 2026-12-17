@@ -50,6 +50,24 @@ require __DIR__ . '/layout/header.php';
 ?>
 
 <div class="service-workspace">
+  <?php if ($cancellation = json_decode($service['cancellation'] ?? '', true)): ?>
+    <section class="service-surface service-section">
+      <h2>سرویس لغو شده است</h2>
+      <p><?= $cancellation['staff'] ? 'توسط مدیر #' . (int)$cancellation['staff'] : 'توسط مشتری' ?></p>
+      <?php if ($cancellation['mode'] === 'refund'): ?>
+        <p>بازپرداخت <?= number_format($cancellation['amount'] / 10) ?> تومان · <?= match ($cancellation['state']) {
+            'credited' => 'واریز شد', 'pending' => 'در انتظار تأیید کیف پول', default => 'بدون مانده'
+        } ?></p>
+      <?php else: ?><p>بدون بازپرداخت</p><?php endif; ?>
+      <?php if ($cancellation['manual']): ?>
+        <form method="post" action="<?= $actionPath ?>finish-removal" class="service-actions">
+          <?= Csrf::field() ?>
+          <label><input type="checkbox" name="removed" value="1" required> سرور را در مقصد حذف کردم.</label>
+          <button class="panel-button">ثبت حذف دستی</button>
+        </form>
+      <?php endif; ?>
+    </section>
+  <?php endif; ?>
   <?php if ($op = json_decode($service['pending_operation'] ?? '', true)): ?>
     <form class="service-surface" method="post" action="<?= $actionPath ?>reconcile">
       <?= Csrf::field() ?>
@@ -295,15 +313,20 @@ require __DIR__ . '/layout/header.php';
             <div class="service-wide"><button class="panel-button" type="submit">تأیید <?= $lifecycleLabel ?></button></div>
           </form>
         </details>
+      <?php endif; ?>
+      <?php if ($service['status'] !== 'terminated' && empty($service['pending_operation'])): ?>
         <details class="service-disclosure service-danger">
-          <summary>حذف دائمی سرویس</summary>
-          <form method="post" action="<?= $actionPath ?>terminate" class="service-form-grid">
+          <summary>لغو سرویس</summary>
+          <form method="post" action="<?= $actionPath ?>cancel" class="service-form-grid">
             <?= Csrf::field() ?>
-            <label class="service-check service-wide"><input type="checkbox" name="confirm_terminate" value="1" required> تأیید می‌کنم حذف دائمی و غیرقابل بازگشت است.</label>
-            <?php if ($isManual): ?>
-              <label class="service-check service-wide"><input type="checkbox" name="external_confirmed" value="1" required> سرور دستی را در پنل مقصد حذف کردم.</label>
+            <input type="hidden" name="amount" value="<?= $refund ?>">
+            <label class="service-check service-wide"><input type="radio" name="mode" value="cancel" required> لغو بدون بازپرداخت</label>
+            <label class="service-check service-wide"><input type="radio" name="mode" value="refund" required> لغو با بازپرداخت روزشمار به کیف پول (<?= number_format($refund / 10) ?> تومان)</label>
+            <label class="service-check service-wide"><input type="checkbox" name="confirmed" value="1" required> حذف دائمی سرویس و اطلاعات آن را تأیید می‌کنم.</label>
+            <?php if ($isManual || !$service['server_identifier']): ?>
+              <label class="service-check service-wide"><input type="checkbox" name="external_confirmed" value="1" required> نبود سرور و پایان عملیات ساخت را در پنل مقصد بررسی کردم.</label>
             <?php endif; ?>
-            <div class="service-wide"><button class="service-secondary" type="submit">حذف دائمی</button></div>
+            <div class="service-wide"><button class="service-secondary" type="submit">لغو قطعی سرویس</button></div>
           </form>
         </details>
       <?php else: ?>

@@ -55,7 +55,7 @@ register_shutdown_function(static function () use ($pdo, $name) {
 });
 $pdo->exec("USE $name");
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === [1,2,3,4,5] && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === [1,2,3,4,5,6] && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -159,6 +159,11 @@ foreach (['pterodactyl', 'virtualizor'] as $module) {
     $delivery->closeRefundedServices($id);
     $db->commit();
     check($service($pending)['status'] === 'terminated', "$module refund releases hostname");
+    file_get_contents('http://127.0.0.1:34928/reset');
+    $cancelTarget = $db->insert('vn_services', ['server_identifier' => $module === 'virtualizor' ? '42' : 'demo'] + $binding + $baseService);
+    (new \VnServer\Core\ServiceCancellation($db, $bridge))->cancel($cancelTarget, 0, 1, ['mode'=>'cancel', 'confirmed'=>'1']);
+    check($service($cancelTarget)['status'] === 'terminated' && $service($cancelTarget)['cancellation'],
+        "$module admin cancellation confirmed by provider");
 }
 $db->beginTransaction();
 check(rejected(fn() => ServiceOperation::run($db, $service($serviceId), 'resize', ['specs'=>'{"cpu":4}'], fn() => false)),
@@ -175,4 +180,5 @@ $db->beginTransaction();
 ServiceOperation::resolve($db, $serviceId, $op['key'], true, 1, 'verified');
 $db->commit();
 check(!$service($serviceId)['pending_operation'] && $service($serviceId)['specs'] === '{"cpu":4}', 'reconciled once');
+require __DIR__ . '/cancellation.php';
 require __DIR__ . '/operations.php';

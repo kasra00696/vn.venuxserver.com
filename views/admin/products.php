@@ -285,6 +285,6 @@ $pricingTemplates = $pricingTemplates ?? [];
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js"></script>
+<script src="/assets/js/admin-products.js?v=2"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

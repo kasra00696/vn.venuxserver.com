@@ -170,6 +170,8 @@ final class ServiceController extends AdminController
             );
         }
         $adminSlug = $this->adminSlug;
+        $refund = $service['status'] !== 'terminated'
+            ? (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))->quote($service)['amount'] : 0;
         require dirname(__DIR__, 2) . '/views/admin/service_detail.php';
     }
 
@@ -278,6 +280,15 @@ final class ServiceController extends AdminController
         \VnServer\Core\Csrf::check();
         $serviceId = filter_var($params['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
         $action    = $params['action'] ?? '';
+        if ($action === 'cancel') {
+            try {
+                $_SESSION['flash_success'] = (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))
+                    ->cancel($serviceId, 0, StaffAccess::userId(), $_POST);
+            } catch (\DomainException $error) {
+                $_SESSION['flash_error'] = $error->getMessage();
+            }
+            $this->returnToService($serviceId);
+        }
         $this->db->beginTransaction();
         try {
             $service = $this->db->fetchOne('SELECT * FROM vn_services WHERE id = ? FOR UPDATE', [$serviceId]);
@@ -285,6 +296,16 @@ final class ServiceController extends AdminController
                 throw new \DomainException('سرویس یافت نشد.');
             }
             $status = $service['status'] ?? '';
+            if ($action === 'finish-removal' && $status === 'terminated' && ($_POST['removed'] ?? '') === '1') {
+                $record = json_decode($service['cancellation'] ?? '', true);
+                if (empty($record['manual'])) throw new \DomainException('درخواستی برای حذف دستی وجود ندارد.');
+                $record['manual'] = false;
+                $this->db->update('vn_services', ['cancellation' => json_encode($record, JSON_THROW_ON_ERROR)], 'id = ?', [$serviceId]);
+                $this->logAdminServiceAction($service, 'finish-removal', 'confirmed');
+                $this->db->commit();
+                $_SESSION['flash_success'] = 'حذف دستی تأیید شد.';
+                $this->returnToService($serviceId);
+            }
             if ($action === 'payment-review') {
                 $reference = trim((string)($_POST['reference'] ?? ''));
                 $evidence = trim((string)($_POST['evidence'] ?? ''));
