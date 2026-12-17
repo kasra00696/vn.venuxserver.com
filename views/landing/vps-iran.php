@@ -26,16 +26,6 @@ require __DIR__ . '/partials/page-start.php';
   </div>
 </section>
 
-<section class="vn-section vn-iran-specs" aria-labelledby="iran-specs-title">
-  <div class="vn-section-head"><h2 id="iran-specs-title">مشخصات مشترک سرویس در یک نگاه</h2></div>
-  <dl>
-    <div><dt>محل میزبانی</dt><dd>ایران</dd></div>
-    <div><dt>خانوادهٔ پردازنده</dt><dd><bdi>Intel Xeon</bdi></dd></div>
-    <div><dt>ترافیک</dt><dd>نامحدود</dd></div>
-    <div><dt>دورهٔ پرداخت</dt><dd>ماهانه یا سه‌ماهه</dd></div>
-  </dl>
-</section>
-
 <?php
 require __DIR__ . '/partials/choices.php';
 require __DIR__ . '/partials/custom-build.php';
@@ -80,35 +70,33 @@ require __DIR__ . '/partials/custom-build.php';
 </section>
 
 <div class="vn-section vn-iran-service">
-  <section class="vn-guide-copy" aria-labelledby="iran-network-title">
-    <span class="vn-icon-chip"><?= $icon('server') ?></span>
-    <h2 id="iran-network-title">دیتاسنتر، شبکه و پایداری</h2>
+  <section aria-labelledby="iran-network-title">
+    <h2 id="iran-network-title"><span class="vn-icon-chip"><?= $icon('server') ?></span> دیتاسنتر، شبکه و پایداری</h2>
     <dl>
       <div>
         <dt>دیتاسنتر</dt>
-        <dd>سرورها در ایران میزبانی می‌شوند. اگر نام دیتاسنتر یا شهر برای پروژهٔ شما مهم است، پیش از خرید استعلام بگیرید.</dd>
+        <dd>میزبانی در ایران. برای نام دیتاسنتر یا شهر استعلام بگیرید.</dd>
       </div>
       <div>
         <dt>شبکه و فایروال</dt>
-        <dd>ترافیک نامحدود و فایروال در مشخصات پلن‌ها درج شده‌اند. برای نیازهای خاص شبکه، سرعت پورت و نوع IP را استعلام کنید.</dd>
+        <dd>ترافیک نامحدود و فایروال. سرعت پورت و نوع IP را استعلام کنید.</dd>
       </div>
       <div>
         <dt>پایداری سرویس</dt>
-        <dd>مقدار آپ‌تایم اعلام‌شده در «تمام مشخصات فنی» هر پلن آمده است.</dd>
+        <dd>آپ‌تایم اعلام‌شده در مشخصات فنی هر پلن آمده است.</dd>
       </div>
     </dl>
   </section>
-  <section class="vn-guide-copy" aria-labelledby="iran-management-title">
-    <span class="vn-icon-chip"><?= $icon('account') ?></span>
-    <h2 id="iran-management-title">مدیریت سرور پس از تحویل</h2>
+  <section aria-labelledby="iran-management-title">
+    <h2 id="iran-management-title"><span class="vn-icon-chip"><?= $icon('account') ?></span> مدیریت سرور پس از تحویل</h2>
     <dl>
       <div>
         <dt>اتصال به سرور</dt>
-        <dd>روش اتصال را بر اساس سیستم‌عامل انتخاب کنید، مانند SSH برای لینوکس یا دسکتاپ راه دور برای ویندوز.</dd>
+        <dd>برای لینوکس از SSH و برای ویندوز از دسکتاپ راه دور استفاده کنید.</dd>
       </div>
       <div>
         <dt>پنل مدیریت</dt>
-        <dd>اگر به کنسول، راه‌اندازی مجدد یا نصب دوبارهٔ سیستم‌عامل نیاز دارید، دسترسی به این امکانات را برای پلن انتخابی استعلام کنید.</dd>
+        <dd>امکان استفاده از کنسول، راه‌اندازی مجدد و نصب دوباره را استعلام کنید.</dd>
       </div>
       <div>
         <dt>پشتیبان‌گیری و پشتیبانی</dt>
@@ -120,7 +108,9 @@ require __DIR__ . '/partials/custom-build.php';
 
 <section class="vn-section vn-iran-buying" aria-labelledby="iran-buying-title">
   <div class="vn-section-head">
+    <span class="vn-icon-chip"><?= $icon('book') ?></span>
     <h2 id="iran-buying-title">پیش از خرید سرور مجازی ایران ونوکس سرور</h2>
+    <p>برای مقایسهٔ سیستم‌عامل‌ها، برآورد منابع و انتخاب پلن، موضوع دلخواه را باز کنید.</p>
   </div>
   <div class="vn-iran-topics">
     <details>
