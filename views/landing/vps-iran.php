@@ -1,30 +1,31 @@
 <?php
 
 $title = 'خرید سرور مجازی ایران';
-$landingDescription = 'پلن‌های سرور مجازی ایران ونوکس با پردازنده Intel Xeon را برای سایت، برنامه و محیط توسعه مقایسه کنید. مشخصات هر پلن و لینک سفارش را ببینید.';
+$searchTitle = 'خرید سرور مجازی ایران | قیمت پلن‌های اقتصادی Xeon';
+$landingDescription = 'قیمت ماهانه و سه‌ماههٔ سرور مجازی ایران ونوکس را مقایسه کنید. مشخصات پلن‌های Intel Xeon، منابع، اطلاعات شبکه و راهنمای انتخاب سرور را ببینید.';
 $showPurchaseGuidance = false;
 $showCustomBuildInPageEnd = false;
 
 require __DIR__ . '/partials/page-start.php';
 ?>
 
-<section class="vn-iran-intro" aria-label="معرفی پلن‌های سرور مجازی ایران">
-  <div>
+<ul class="vn-iran-intro" role="list" aria-label="معرفی پلن‌های سرور مجازی ایران">
+  <li>
     <span class="vn-icon-chip"><?= $icon('server') ?></span>
-    <h2>میزبانی روی زیرساخت ایران</h2>
+    <p class="vn-iran-intro-title"><strong>میزبانی روی زیرساخت ایران</strong></p>
     <p>سایت، برنامه یا محیط آزمایشی خود را در ایران میزبانی کنید.</p>
-  </div>
-  <div>
+  </li>
+  <li>
     <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
-    <h2>پردازندهٔ Intel Xeon</h2>
+    <p class="vn-iran-intro-title"><strong>پردازندهٔ Intel Xeon</strong></p>
     <p>تعداد هسته، رم و فضای دیسک هر پلن را کنار هم مقایسه کنید.</p>
-  </div>
-  <div>
+  </li>
+  <li>
     <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
-    <h2>هزینهٔ مشخص پیش از سفارش</h2>
+    <p class="vn-iran-intro-title"><strong>هزینهٔ مشخص پیش از سفارش</strong></p>
     <p>قیمت ماهانه و سه‌ماهه را در کارت هر پلن ببینید.</p>
-  </div>
-</section>
+  </li>
+</ul>
 
 <?php
 require __DIR__ . '/partials/choices.php';
@@ -69,42 +70,45 @@ require __DIR__ . '/partials/custom-build.php';
   </div>
 </section>
 
-<div class="vn-section vn-iran-service">
-  <section aria-labelledby="iran-network-title">
-    <h2 id="iran-network-title"><span class="vn-icon-chip"><?= $icon('server') ?></span> دیتاسنتر، شبکه و پایداری</h2>
-    <dl>
-      <div>
-        <dt>دیتاسنتر</dt>
-        <dd>میزبانی در ایران. برای نام دیتاسنتر یا شهر استعلام بگیرید.</dd>
-      </div>
-      <div>
-        <dt>شبکه و فایروال</dt>
-        <dd>ترافیک نامحدود و فایروال. سرعت پورت و نوع IP را استعلام کنید.</dd>
-      </div>
-      <div>
-        <dt>پایداری سرویس</dt>
-        <dd>آپ‌تایم اعلام‌شده در مشخصات فنی هر پلن آمده است.</dd>
-      </div>
-    </dl>
-  </section>
-  <section aria-labelledby="iran-management-title">
-    <h2 id="iran-management-title"><span class="vn-icon-chip"><?= $icon('account') ?></span> مدیریت سرور پس از تحویل</h2>
-    <dl>
-      <div>
-        <dt>اتصال به سرور</dt>
-        <dd>برای لینوکس از SSH و برای ویندوز از دسکتاپ راه دور استفاده کنید.</dd>
-      </div>
-      <div>
-        <dt>پنل مدیریت</dt>
-        <dd>امکان استفاده از کنسول، راه‌اندازی مجدد و نصب دوباره را استعلام کنید.</dd>
-      </div>
-      <div>
-        <dt>پشتیبان‌گیری و پشتیبانی</dt>
-        <dd>پیش از انتقال داده‌ها، مسئولیت بکاپ و روش دریافت پشتیبانی فنی را مشخص کنید.</dd>
-      </div>
-    </dl>
-  </section>
-</div>
+<section class="vn-section vn-iran-service" aria-labelledby="iran-service-title">
+  <div class="vn-section-head"><h2 id="iran-service-title">زیرساخت و مدیریت سرور مجازی ایران</h2></div>
+  <div class="vn-iran-service-grid">
+    <section aria-labelledby="iran-network-title">
+      <h3 id="iran-network-title"><span class="vn-icon-chip"><?= $icon('server') ?></span> دیتاسنتر، شبکه و پایداری</h3>
+      <dl>
+        <div>
+          <dt>دیتاسنتر</dt>
+          <dd>میزبانی در ایران. برای نام دیتاسنتر یا شهر استعلام بگیرید.</dd>
+        </div>
+        <div>
+          <dt>شبکه و فایروال</dt>
+          <dd>ترافیک نامحدود و فایروال. سرعت پورت و نوع IP را استعلام کنید.</dd>
+        </div>
+        <div>
+          <dt>پایداری سرویس</dt>
+          <dd>آپ‌تایم اعلام‌شده در مشخصات فنی هر پلن آمده است.</dd>
+        </div>
+      </dl>
+    </section>
+    <section aria-labelledby="iran-management-title">
+      <h3 id="iran-management-title"><span class="vn-icon-chip"><?= $icon('account') ?></span> مدیریت سرور پس از تحویل</h3>
+      <dl>
+        <div>
+          <dt>اتصال به سرور</dt>
+          <dd>برای لینوکس از SSH و برای ویندوز از دسکتاپ راه دور استفاده کنید.</dd>
+        </div>
+        <div>
+          <dt>پنل مدیریت</dt>
+          <dd>امکان استفاده از کنسول، راه‌اندازی مجدد و نصب دوباره را استعلام کنید.</dd>
+        </div>
+        <div>
+          <dt>پشتیبان‌گیری و پشتیبانی</dt>
+          <dd>پیش از انتقال داده‌ها، مسئولیت بکاپ و روش دریافت پشتیبانی فنی را مشخص کنید.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</section>
 
 <section class="vn-section vn-iran-buying" aria-labelledby="iran-buying-title">
   <div class="vn-section-head">

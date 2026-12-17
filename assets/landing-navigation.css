@@ -291,18 +291,21 @@
 .vn-guide-copy h3 { margin:0; font-size:1.32rem; font-weight:850; }
 .vn-guide-pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .vn-guide-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.vn-iran-intro { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-block-start:24px; border:1px solid var(--border-subtle); border-radius:20px; background:var(--bg-card); }
-.vn-iran-intro > div { padding:clamp(16px,2.4vw,28px); }
-.vn-iran-intro > div + div { border-inline-start:1px solid var(--border-subtle); }
-.vn-iran-intro h2 { margin:10px 0 0; font-size:1.05rem; }
+.vn-iran-intro { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:24px 0 0; padding:0; border:1px solid var(--border-subtle); border-radius:20px; background:var(--bg-card); list-style:none; }
+.vn-iran-intro > li { padding:clamp(16px,2.4vw,28px); }
+.vn-iran-intro > li + li { border-inline-start:1px solid var(--border-subtle); }
 .vn-iran-intro p, .vn-iran-topics p { margin:5px 0 0; color:var(--text-secondary); line-height:1.85; }
+.vn-iran-intro .vn-iran-intro-title { margin-block-start:10px; color:var(--text-primary); font-size:1.05rem; }
 .vn-iran-intro + #choices { margin-block-start:clamp(28px,4vw,48px); }
-.vn-iran-service { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-block-start:clamp(24px,4vw,44px); border-block:1px solid var(--border-subtle); }
-.vn-iran-service > section { padding:clamp(14px,2vw,24px); }
-.vn-iran-service > section + section { border-inline-start:1px solid var(--border-subtle); }
-.vn-iran-service h2 { display:flex; align-items:center; gap:10px; font-size:clamp(1.05rem,1.6vw,1.3rem); }
-.vn-iran-service dl { display:grid; gap:8px; margin:10px 0 0; font-size:.92rem; }
-.vn-iran-service dl > div { display:grid; grid-template-columns:minmax(0,8.5rem) minmax(0,1fr); gap:8px 12px; }
+.vn-iran-service-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border:1px solid var(--border-subtle); border-radius:20px; background:var(--bg-card); }
+.vn-iran-service-grid > section { min-inline-size:0; }
+.vn-iran-service-grid > section + section { border-inline-start:1px solid var(--border-subtle); }
+.vn-iran-service h3 { display:flex; align-items:center; gap:10px; margin:0; padding:clamp(12px,2vw,20px) clamp(14px,2.5vw,26px); border-block-end:1px solid var(--border-subtle); background:linear-gradient(to left,var(--accent-vivid-soft),transparent); font-size:clamp(1.02rem,1.5vw,1.3rem); }
+.vn-iran-service-grid > section:first-child h3 { border-start-start-radius:19px; }
+.vn-iran-service-grid > section:last-child h3 { border-start-end-radius:19px; }
+.vn-iran-service dl { margin:0; padding:2px clamp(14px,2.5vw,26px) 4px; font-size:.92rem; }
+.vn-iran-service dl > div { display:grid; grid-template-columns:minmax(0,8.5rem) minmax(0,1fr); gap:2px 12px; padding-block:10px; }
+.vn-iran-service dl > div + div { border-block-start:1px solid var(--border-subtle); }
 .vn-iran-service dt { font-weight:850; }
 .vn-iran-service dd { margin:0; color:var(--text-secondary); line-height:1.7; }
 .vn-iran-features .vn-section-head, .vn-iran-buying .vn-section-head { display:block; text-align:center; }
@@ -329,10 +332,12 @@
 .vn-ryzen-promo .vn-btn-primary { background:#90bcff; color:#0b1528; }
 @media (min-width:921px) { .vn-iran-features .vn-guide-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:640px) {
-    .vn-iran-intro, .vn-iran-os, .vn-iran-service { grid-template-columns:1fr; }
-    .vn-iran-service > section + section { border-inline-start:0; border-block-start:1px solid var(--border-subtle); }
+    .vn-iran-intro, .vn-iran-os, .vn-iran-service-grid { grid-template-columns:1fr; }
+    .vn-iran-service-grid > section + section { border-inline-start:0; border-block-start:1px solid var(--border-subtle); }
+    .vn-iran-service-grid > section:first-child h3 { border-start-end-radius:19px; }
+    .vn-iran-service-grid > section:last-child h3 { border-start-end-radius:0; }
     .vn-iran-service dl > div { grid-template-columns:1fr; gap:2px; }
-    .vn-iran-intro > div + div { border-inline-start:0; border-block-start:1px solid var(--border-subtle); }
+    .vn-iran-intro > li + li { border-inline-start:0; border-block-start:1px solid var(--border-subtle); }
 }
 @media (min-width:921px) { .vn-landing #choices,.vn-configurator [id="config-plans"] {scroll-margin-top:130px;} }
 @media (max-width:920px) { .vn-guide-grid {grid-template-columns:repeat(2,minmax(0,1fr));} }
