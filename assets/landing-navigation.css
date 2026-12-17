@@ -296,7 +296,18 @@
 .vn-iran-intro > div + div { border-inline-start:1px solid var(--border-subtle); }
 .vn-iran-intro h2 { margin:10px 0 0; font-size:1.05rem; }
 .vn-iran-intro p, .vn-iran-topics p { margin:5px 0 0; color:var(--text-secondary); line-height:1.85; }
-.vn-iran-intro + #choices { margin-block-start:clamp(28px, 4vw, 48px); }
+.vn-iran-specs, .vn-iran-specs + #choices { margin-block-start:clamp(28px,4vw,48px); }
+.vn-iran-specs dl, .vn-iran-service { display:grid; gap:14px; }
+.vn-iran-specs dl { grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; padding-block:14px; border-block:1px solid var(--border-subtle); }
+.vn-iran-specs dt { color:var(--text-secondary); font-size:.875rem; }
+.vn-iran-specs dd { margin:4px 0 0; font-weight:850; }
+.vn-iran-service { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.vn-iran-service h2 { margin-block-start:10px; font-size:clamp(1.2rem,2vw,1.65rem); }
+.vn-iran-service dl { margin:14px 0 0; }
+.vn-iran-service dl > div { padding-block-start:12px; border-block-start:1px solid var(--border-subtle); }
+.vn-iran-service dl > div + div { margin-block-start:12px; }
+.vn-iran-service dt { font-weight:850; }
+.vn-iran-service dd { margin:4px 0 0; color:var(--text-secondary); line-height:1.75; }
 .vn-iran-features .vn-section-head, .vn-iran-buying .vn-section-head { display:block; text-align:center; }
 .vn-iran-features .vn-guide-tile { padding:clamp(18px,2.4vw,26px); box-shadow:none; }
 .vn-iran-topics { --topic-padding:clamp(12px,2.5vw,24px); border:1px solid var(--border-subtle); border-radius:20px; background:var(--bg-card); }
@@ -320,7 +331,8 @@
 .vn-ryzen-promo .vn-btn-primary { background:#90bcff; color:#0b1528; }
 @media (min-width:921px) { .vn-iran-features .vn-guide-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:640px) {
-    .vn-iran-intro, .vn-iran-os { grid-template-columns:1fr; }
+    .vn-iran-intro, .vn-iran-os, .vn-iran-service { grid-template-columns:1fr; }
+    .vn-iran-specs dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .vn-iran-intro > div + div { border-inline-start:0; border-block-start:1px solid var(--border-subtle); }
 }
 @media (min-width:921px) { .vn-landing #choices,.vn-configurator [id="config-plans"] {scroll-margin-top:130px;} }

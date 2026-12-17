@@ -42,7 +42,7 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
   <link rel="stylesheet" href="/assets/venux-controls.css?v=1">
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-6">
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-7">
   <script src="/assets/landing-navigation.js?v=20261211" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
   <?php if ($canonical && \VnServer\Controllers\Client\AuthController::shouldCheckPublicSession()): ?>
