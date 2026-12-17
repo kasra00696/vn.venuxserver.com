@@ -113,37 +113,7 @@ foreach ($catalog as $familyKey => $group) {
 
 <?php require __DIR__ . '/partials/home-buying-guide.php'; ?>
 
-<section class="vn-section vn-home-support" aria-labelledby="home-support-title">
-  <div class="vn-section-head">
-    <h2 id="home-support-title">راه‌های ارتباط با پشتیبانی ونوکس</h2>
-  </div>
-  <div class="vn-card-grid vn-home-support-grid">
-    <a class="vn-service-card vn-home-support-card" href="https://t.me/VenuxSupport" aria-labelledby="support-telegram-title support-telegram-action">
-      <div class="vn-card-body">
-        <span class="vn-icon-chip"><?= $icon('support') ?></span>
-        <h3 id="support-telegram-title">پشتیبانی تلگرام</h3>
-        <p>برای پرسش دربارهٔ سرویس‌ها یا مشاورهٔ پیش از خرید، به تیم ونوکس در تلگرام پیام بدهید.</p>
-        <span class="vn-card-link" id="support-telegram-action">پیام در تلگرام <?= $icon('external') ?></span>
-      </div>
-    </a>
-    <a class="vn-service-card vn-home-support-card" href="tel:+989120604597" aria-labelledby="support-phone-title support-phone-action">
-      <div class="vn-card-body">
-        <span class="vn-icon-chip"><?= $icon('phone') ?></span>
-        <h3 id="support-phone-title">پشتیبانی تلفنی</h3>
-        <p>برای گفت‌وگوی مستقیم دربارهٔ انتخاب سرویس یا پیگیری سفارش با ما تماس بگیرید.</p>
-        <span class="vn-card-link" id="support-phone-action"><bdi>۰۹۱۲ ۰۶۰ ۴۵۹۷</bdi> <?= $icon('arrow') ?></span>
-      </div>
-    </a>
-    <a class="vn-service-card vn-home-support-card" href="/client/tickets/new" aria-labelledby="support-ticket-title support-ticket-action">
-      <div class="vn-card-body">
-        <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
-        <h3 id="support-ticket-title">پشتیبانی از طریق تیکت</h3>
-        <p>درخواست راه‌اندازی، گزارش مشکل فنی یا پیگیری سفارش را در پنل کاربری ثبت و دنبال کنید.</p>
-        <span class="vn-card-link" id="support-ticket-action">ارسال تیکت <?= $icon('arrow') ?></span>
-      </div>
-    </a>
-  </div>
-</section>
+<?php require __DIR__ . '/partials/support-channels.php'; ?>
 
 <section class="vn-home-refund" aria-labelledby="home-refund-title">
   <span class="vn-icon-chip"><?= $icon('check') ?></span>

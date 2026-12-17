@@ -37,7 +37,7 @@ $fa = static fn($value): string => strtr((string) $value, [
 ]);
 $primary = $home || $category ? 'مشاهده سرویس‌ها' : ($plans ? 'مقایسه پلن‌ها' : 'استعلام عرضه');
 $monthlyPrices = ($showStartingPrice ?? false) ? array_column($plans, 'monthly_toman') : [];
-$faq = [
+$faq ??= [
     ['تفاوت سرور مجازی با گیم‌سرور چیست؟', 'با سرور مجازی برای اجرای برنامه‌ها و سرویس‌های مختلف به محیط سرور دسترسی دارید. گیم‌سرور برای یک بازی مشخص ارائه می‌شود و امکانات مدیریتی هر محصول در صفحه آن آمده است.'],
     ['هزینه نهایی سفارش را کجا ببینم؟', 'از صفحه محصول، یک پلن را انتخاب کنید. صفحه سفارش مبلغ دوره و شرایط همان پلن را نمایش می‌دهد.'],
     ['چطور برای انتخاب سرویس راهنمایی بگیرم؟', 'در بخش پشتیبانی، کاربرد سرویس، تعداد کاربران و منابع مورد نیازتان را بنویسید تا تیم ونوکس راهنمایی‌تان کند.'],
@@ -52,7 +52,7 @@ if ($product) {
 }
 require dirname(__DIR__, 2) . '/layout/header.php';
 ?>
-<div class="vn-wrap vn-landing<?= $home ? ' vn-landing-home' : '' ?>" data-family="<?= $escape($family) ?>">
+<div class="vn-wrap vn-landing<?= $home ? ' vn-landing-home' : ($category ? ' vn-landing-category' : '') ?>" data-family="<?= $escape($family) ?>">
   <?php if (!$home): ?>
     <nav class="vn-crumb" aria-label="مسیر صفحه">
       <ol>
@@ -79,6 +79,7 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       <div class="vn-hero-actions">
         <a class="vn-btn vn-btn-primary" href="#choices"><?= $primary ?> <?= $icon('arrow') ?></a>
         <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="#products">تمام محصولات ونوکس سرور <?= $icon('arrow') ?></a>
+        <?php elseif ($category): ?><a class="vn-btn vn-btn-outline" href="#buying-guide">راهنمای انتخاب <?= $icon('book') ?></a>
         <?php elseif ($slug === 'minecraft'): ?><a class="vn-btn vn-btn-outline" href="/minecraft-ryzen">مقایسه با ماینکرافت رایزن <?= $icon('arrow') ?></a>
         <?php elseif ($slug === 'minecraft-ryzen'): ?><a class="vn-btn vn-btn-outline" href="/minecraft">مقایسه با پلن‌های زئون <?= $icon('arrow') ?></a>
         <?php elseif ($product): ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>

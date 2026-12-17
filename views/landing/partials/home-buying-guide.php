@@ -1,4 +1,4 @@
-<section class="vn-section vn-iran-buying" aria-labelledby="home-buying-title">
+<section class="vn-section vn-iran-buying" id="buying-guide" aria-labelledby="home-buying-title">
   <div class="vn-section-head">
     <span class="vn-icon-chip"><?= $icon('book') ?></span>
     <h2 id="home-buying-title">راهنمای خرید سرور مجازی ایران</h2>
