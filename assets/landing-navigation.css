@@ -501,6 +501,7 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 }
 
 .vn-home-intros, .vn-home-categories, .vn-home-care { display:grid; gap:16px; }
+.vn-landing-home { padding-block-end:clamp(32px,5vw,68px); }
 .vn-home-intros { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .vn-home-intro, .vn-home-categories a, .vn-home-care section {
     background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:20px;
@@ -510,12 +511,14 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 .vn-home-intro > div, .vn-home-care section { padding:clamp(18px,3vw,32px); }
 .vn-home-intro p, .vn-home-care p { margin:8px 0 0; color:var(--text-secondary); line-height:1.9; }
 .vn-home-categories { grid-template-columns:repeat(3,minmax(0,1fr)); margin-block-start:18px; }
-.vn-home-categories a { display:flex; align-items:center; gap:12px; padding:14px; }
-.vn-home-categories a > .vn-icon { margin-inline-start:auto; color:var(--accent-vivid); }
+.vn-home-categories a { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-content:start; align-items:center; gap:10px 12px; padding:clamp(14px,2vw,22px); }
+.vn-home-categories a > .vn-icon { color:var(--accent-vivid); }
+.vn-home-categories p { grid-column:1 / -1; margin:0; color:var(--text-secondary); font-size:.93rem; line-height:1.85; }
 .vn-home-categories a:hover { border-color:var(--border-hover); }
 .vn-home-products { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .vn-home-products .vn-card-body { gap:8px; padding:clamp(12px,2vw,20px); }
 .vn-home-products .vn-card-body h3 { font-size:clamp(.97rem,1.4vw,1.2rem); }
+.vn-home-products .vn-card-body p, .vn-home-inquiries .vn-card-body p { margin:0 0 8px; }
 .vn-home-care { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); align-items:stretch; }
 .vn-home-care h2 { font-size:clamp(1.15rem,2.1vw,1.55rem); }
 .vn-home-care h2 .vn-icon, .vn-guide-steps .vn-icon { color:var(--accent-vivid); }
@@ -525,6 +528,9 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 }
 @media (max-width:700px) {
     .vn-home-intros, .vn-home-categories, .vn-home-care { grid-template-columns:1fr; }
+}
+@media (max-width:360px) {
+    .vn-home-products { grid-template-columns:1fr; }
 }
 .vn-guide-steps { padding:0; margin:15px 0; list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .vn-guide-steps li { padding:12px 14px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:12px; font-size:.91rem; }

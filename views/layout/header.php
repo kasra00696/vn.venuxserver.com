@@ -51,7 +51,7 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <style><?php readfile(dirname(__DIR__, 2) . '/assets/fonts/vazirmatn.css'); ?></style>
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-13">
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-14">
   <script src="/assets/landing-navigation.js?v=20261217-theme" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261217" defer></script>
 </head>

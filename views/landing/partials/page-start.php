@@ -52,7 +52,7 @@ if ($product) {
 }
 require dirname(__DIR__, 2) . '/layout/header.php';
 ?>
-<div class="vn-wrap vn-landing" data-family="<?= $escape($family) ?>">
+<div class="vn-wrap vn-landing<?= $home ? ' vn-landing-home' : '' ?>" data-family="<?= $escape($family) ?>">
   <?php if (!$home): ?>
     <nav class="vn-crumb" aria-label="مسیر صفحه">
       <ol>

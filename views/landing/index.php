@@ -6,6 +6,36 @@ $landingIntro = 'ونوکس سرور برای میزبانی سایت و برن�
 $showPurchaseGuidance = false;
 
 require __DIR__ . '/partials/page-start.php';
+
+$categorySummaries = [
+    'vps' => 'پلن‌های زئون و رایزن ایران را برای میزبانی سایت، اجرای برنامه یا محیط توسعه مقایسه کنید.',
+    'games' => 'سرورهای ماینکرفت، VMP، کانتر و RUST را بررسی کنید و سرویس متناسب با بازی‌تان را پیدا کنید.',
+    'app-servers' => 'سرویس‌های تیم‌اسپیک، سینوس بات و دیتابیس را برای ارتباط تیمی، پخش موسیقی و نگهداری داده بررسی کنید.',
+];
+$serviceSummaries = [
+    'vps-iran' => 'سرورهای زئون ایران برای میزبانی سایت و اجرای برنامه با بودجهٔ کمتر.',
+    'vps-iran-ryzen' => 'سرور رایزن ایران برای برنامه‌هایی که به سرعت پردازش تک‌هسته‌ای وابسته‌اند.',
+    'vmp' => 'برای راه‌اندازی شهر رول‌پلی، منابع را متناسب با اسکریپت‌ها و تعداد بازیکنان انتخاب کنید.',
+    'minecraft' => 'پلن‌های زئون ماینکرفت برای دنیاهای دوستانه یا عمومی، با پنل مدیریت و بکاپ.',
+    'minecraft-ryzen' => 'پلن‌های رایزن با حافظهٔ DDR5 برای دنیاهای مودشده یا سرورهای پرترافیک ماینکرفت.',
+    'cs-1.6' => 'برای میزبانی کانتر کلاسیک، با امکان مدیریت فایل‌ها، افزونه‌ها و نسخه‌های پشتیبان.',
+    'cs2' => 'سرور کانتر استرایک ۲ برای تمرین تیمی و مسابقهٔ خصوصی، با پلن‌های ۳ و ۸ گیگابایت رم.',
+    'rust-ryzen' => 'برای میزبانی سرور بقای RUST، منابع را بر اساس اندازهٔ نقشه، مودها و تعداد بازیکنان استعلام کنید.',
+    'teamspeak' => 'برای گفت‌وگوی صوتی تیم و جامعهٔ بازی، با پلن رایگان ۳۲ اسلات و پنل مدیریت.',
+    'sinusbot' => 'برای پخش خودکار موسیقی در کانال صوتی، شرایط میزبانی بات را بررسی کنید.',
+    'database' => 'برای نگهداری داده‌های سایت یا بازی، شرایط میزبانی موتور پایگاه دادهٔ موردنیازتان را بررسی کنید.',
+];
+
+$serviceSections = [
+    'products' => ['title' => 'محصولات قابل سفارش', 'action' => 'مشاهدهٔ پلن‌ها', 'services' => []],
+    'service-inquiries' => ['title' => 'سرویس‌های قابل استعلام', 'action' => 'مشاهدهٔ وضعیت عرضه', 'services' => []],
+];
+foreach ($catalog as $familyKey => $group) {
+    foreach ($group[3] as $path => $entry) {
+        $sectionId = empty($allPlans[$path]) ? 'service-inquiries' : 'products';
+        $serviceSections[$sectionId]['services'][$path] = [$familyKey, $entry];
+    }
+}
 ?>
 
 <div class="vn-section vn-home-intros">
@@ -33,32 +63,64 @@ require __DIR__ . '/partials/page-start.php';
         <span class="vn-icon-chip"><?= $icon($familyIcons[$path]) ?></span>
         <strong><?= $escape($group[0]) ?></strong>
         <?= $icon('arrow') ?>
+        <p><?= $escape($categorySummaries[$path] ?? $group[1]) ?></p>
       </a>
     <?php endforeach; ?>
   </nav>
 </section>
 
-<section class="vn-section" id="products" aria-labelledby="home-products-title">
-  <div class="vn-section-head">
-    <h2 id="home-products-title">محصولات قابل سفارش</h2>
-  </div>
-  <div class="vn-card-grid vn-home-products">
-    <?php foreach ($catalog as $familyKey => $group): ?>
-      <?php foreach ($group[3] as $path => $entry): ?>
-        <?php if (empty($allPlans[$path])) continue; ?>
+<?php foreach ($serviceSections as $sectionId => $section): ?>
+  <?php if (!$section['services']) continue; ?>
+  <section class="vn-section" id="<?= $escape($sectionId) ?>" aria-labelledby="<?= $escape($sectionId) ?>-title">
+    <div class="vn-section-head">
+      <h2 id="<?= $escape($sectionId) ?>-title"><?= $escape($section['title']) ?></h2>
+    </div>
+    <div class="vn-card-grid <?= $sectionId === 'products' ? 'vn-home-products' : 'vn-home-inquiries' ?>">
+      <?php foreach ($section['services'] as $path => [$familyKey, $entry]): ?>
         <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>">
-          <div class="vn-card-media">
-            <img src="/assets/services/landing-<?= $escape($media[$path]) ?>-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
-          </div>
+          <?php if ($sectionId === 'products'): ?>
+            <div class="vn-card-media">
+              <img src="/assets/services/landing-<?= $escape($media[$path]) ?>-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
+            </div>
+          <?php endif; ?>
           <div class="vn-card-body">
-            <h3><?= $escape($entry[0]) ?></h3>
-            <span class="vn-card-link">مشاهدهٔ پلن‌ها <?= $icon('arrow') ?></span>
+            <h3>
+              <?php if ($sectionId === 'service-inquiries'): ?>
+                <span class="vn-icon-chip"><?= $icon($familyIcons[$familyKey]) ?></span>
+              <?php endif; ?>
+              <?= $escape($entry[0]) ?>
+            </h3>
+            <p><?= $escape($serviceSummaries[$path] ?? $entry[1]) ?></p>
+            <span class="vn-card-link"><?= $escape($section['action']) ?> <?= $icon('arrow') ?></span>
           </div>
         </a>
       <?php endforeach; ?>
-    <?php endforeach; ?>
+    </div>
+  </section>
+<?php endforeach; ?>
+
+<section class="vn-section" aria-labelledby="why-venux-title">
+  <h2 id="why-venux-title">چرا ونوکس سرور؟</h2>
+  <div class="vn-guide-grid vn-guide-three vn-home-benefits">
+    <div class="vn-guide-tile">
+      <span class="vn-icon-chip"><?= $icon('server') ?></span>
+      <h3>سرور مجازی در دیتاسنتر ایران</h3>
+      <p>برای میزبانی سایت یا برنامه در ایران، می‌توانید بین پلن‌های زئون و رایزن در دیتاسنتر آسیاتک انتخاب کنید.</p>
+    </div>
+    <div class="vn-guide-tile">
+      <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
+      <h3>مشخصات و قیمت پیش از سفارش</h3>
+      <p>منابع، امکانات مدیریت و قیمت هر پلن را در صفحهٔ محصول کنار هم ببینید.</p>
+    </div>
+    <div class="vn-guide-tile">
+      <span class="vn-icon-chip"><?= $icon('support') ?></span>
+      <h3>پشتیبانی پیش و پس از خرید</h3>
+      <p>برای انتخاب پلن، راه‌اندازی و پیگیری سرویس می‌توانید با تیم ونوکس در تماس باشید.</p>
+    </div>
   </div>
 </section>
+
+<?php require __DIR__ . '/partials/home-buying-guide.php'; ?>
 
 <div class="vn-section vn-home-care">
   <section aria-labelledby="home-support-title">
