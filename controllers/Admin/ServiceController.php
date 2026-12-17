@@ -207,7 +207,6 @@ final class ServiceController extends AdminController
         \VnServer\Core\Csrf::check();
         $id = (int)$params['id'];
         $action = $_POST['resolution'] ?? '';
-        $note = is_string($_POST['reference'] ?? null) ? trim($_POST['reference']) : '';
         $this->db->beginTransaction();
         try {
             $order = $this->db->fetchOne(
@@ -223,13 +222,16 @@ final class ServiceController extends AdminController
                 $_SESSION['flash_success'] = 'وضعیت سرویس بازپرداخت‌شده بررسی و ثبت شد.';
                 $this->returnToOrderQueue($id);
             }
-            if (!$order || !$invoice || $invoice['status'] !== 'paid' || $note === '' || strlen($note) > 500
+            if (!$order || !$invoice || $invoice['status'] !== 'paid'
                 || !($order['delivery_state'] === 'review' || ($order['delivery_state'] === 'creating' && $order['stale']))) {
-                throw new \DomainException('وضعیت سفارش یا مرجع بررسی معتبر نیست.');
+                throw new \DomainException('وضعیت سفارش برای بررسی معتبر نیست.');
             }
             if ($action === 'recover' && !empty($service['server_identifier'])) {
                 $patch = ['delivery_state' => 'verifying'];
             } elseif ($action === 'retry' && empty($service['server_identifier']) && $order['product_snapshot']) {
+                if (($_POST['confirmed'] ?? '') !== '1') {
+                    throw new \DomainException('ابتدا نبودن سرور در پنل مقصد را تأیید کنید.');
+                }
                 $patch = ['delivery_state' => 'queued'];
                 $product = json_decode($order['product_snapshot'], true, 512, JSON_THROW_ON_ERROR);
                 $handler = (new \VnServer\Core\ModuleRegistry($this->db))->admin($product['module'] ?? '');
@@ -239,13 +241,16 @@ final class ServiceController extends AdminController
                 if ($order['delivery_state'] !== 'review') {
                     throw new \DomainException('ابتدا منتظر پایان بررسی خودکار ساخت بمانید.');
                 }
+                if (($_POST['confirmed'] ?? '') !== '1') {
+                    throw new \DomainException('ابتدا انجام بازپرداخت را تأیید کنید.');
+                }
                 (new \VnServer\Core\OrderDelivery($this->db, $this->coreBridge))->closeRefundedServices($id);
                 $this->db->update('vn_invoices', ['status' => 'refunded'], 'id = ?', [$invoice['id']]);
                 $patch = ['status' => 'cancelled', 'delivery_state' => 'refunded'];
             } else {
                 throw new \DomainException('این تصمیم برای وضعیت فعلی سفارش مجاز نیست.');
             }
-            $this->db->update('vn_orders', $patch + ['notes' => 'Staff ' . \VnServer\Core\StaffAccess::userId() . ': ' . $note], 'id = ?', [$id]);
+            $this->db->update('vn_orders', $patch + ['notes' => 'Staff ' . \VnServer\Core\StaffAccess::userId() . ': ' . $action], 'id = ?', [$id]);
             $this->db->commit();
             $_SESSION['flash_success'] = 'نتیجهٔ بررسی سفارش ثبت شد.';
         } catch (\Throwable $error) {

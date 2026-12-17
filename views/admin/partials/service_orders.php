@@ -1,8 +1,17 @@
 <?php
 $orderContext = '<input type="hidden" name="return_customer" value="' . $customerId . '">'
     . '<input type="hidden" name="return_page" value="' . $orderPage->number . '">';
+$queueQuery = ['tab' => 'orders'] + $customerQuery;
+$stalledOnly = !empty($_GET['stalled']);
 ?>
-<section class="service-surface" aria-label="سفارش‌های باز">
+<section class="service-order-queue" aria-labelledby="delivery-queue-title">
+  <header class="service-queue-heading">
+    <h2 id="delivery-queue-title">سفارش‌های در صف تحویل</h2>
+    <nav class="service-queue-filters" aria-label="فیلتر صف تحویل">
+      <a href="<?= $url($queueQuery) ?>"<?= !$stalledOnly && empty($_GET['order']) ? ' aria-current="page"' : '' ?>>همهٔ سفارش‌های باز</a>
+      <a href="<?= $url($queueQuery + ['stalled' => 1]) ?>"<?= $stalledOnly && empty($_GET['order']) ? ' aria-current="page"' : '' ?>>سفارش‌های معطل</a>
+    </nav>
+  </header>
   <?php if (!$deliveryOrders): ?>
     <p class="service-empty">در این صفحه سفارش بازی برای تحویل یا بررسی وجود ندارد.</p>
   <?php endif; ?>
@@ -33,21 +42,24 @@ $orderContext = '<input type="hidden" name="return_customer" value="' . $custome
     <details class="service-order" id="order-<?= $id ?>">
       <summary>
         <span class="service-order-name">
-          <strong><bdi><?= $escape($order['product_name']) ?></bdi></strong>
-          <bdi class="service-meta"><?= $escape($order['order_number']) ?></bdi>
+          <strong>سفارش <bdi>#<?= $id ?></bdi></strong>
+          <span class="service-meta">محصول <bdi><?= $escape($order['product_name']) ?></bdi> · <bdi><?= $escape($order['order_number']) ?></bdi></span>
         </span>
         <span class="panel-tag panel-tag--<?= $tone ?>"><?= $label ?></span>
         <span class="service-order-expand" aria-hidden="true">⌄</span>
       </summary>
       <div class="service-order-body">
-        <div class="service-actions service-meta">
-          <span>مشتری #<?= (int)$order['user_id'] ?></span>
-          <span><?= number_format((int)$order['total_amount_irr'] / 10) ?> تومان</span>
-          <span><?= $paid ? 'پرداخت تأییدشده' : 'پرداخت تأیید نشده' ?></span>
-          <span><?= (int)$order['delivery_attempts'] ?> تلاش</span>
-        </div>
+        <dl class="service-facts service-order-facts">
+          <div><dt>مشتری</dt><dd><bdi>#<?= (int)$order['user_id'] ?></bdi></dd></div>
+          <div><dt>مبلغ سفارش</dt><dd><?= number_format((int)$order['total_amount_irr'] / 10) ?> تومان</dd></div>
+          <div><dt>وضعیت پرداخت</dt><dd><?= $paid ? 'تأییدشده' : 'تأیید نشده' ?></dd></div>
+          <div><dt>تلاش‌های تحویل</dt><dd><?= (int)$order['delivery_attempts'] ?></dd></div>
+        </dl>
         <?php if (!empty($order['delivery_error'])): ?>
-          <p class="service-notice"><?= $escape($order['delivery_error']) ?></p>
+          <div class="service-notice">
+            <strong>پیام آخرین خطای تحویل</strong>
+            <p dir="auto"><?= $escape($order['delivery_error']) ?></p>
+          </div>
         <?php endif; ?>
         <?php if ($order['delivery_state'] === 'refunded'): ?>
           <form method="post" action="<?= $reviewPath ?>">
@@ -75,22 +87,16 @@ $orderContext = '<input type="hidden" name="return_customer" value="' . $custome
             </form>
           </details>
         <?php endif; ?>
-        <?php if ($isReview): ?>
-          <form method="post" action="<?= $reviewPath ?>" class="service-form-grid">
+        <?php if ($isReview && $order['has_identifier']): ?>
+          <form method="post" action="<?= $reviewPath ?>">
             <?= \VnServer\Core\Csrf::field() . $orderContext ?>
-            <label>نتیجهٔ بررسی
-              <select class="panel-field" name="resolution" required>
-                <?php if ($order['has_identifier']): ?>
-                  <option value="recover">ادامهٔ تأیید سرور ثبت‌شده</option>
-                <?php else: ?>
-                  <option value="retry">ساخت مجدد پس از تأیید نبودن سرور</option>
-                  <?php if ($order['delivery_state'] === 'review' && (int)$order['payment_amount'] > 0): ?><option value="refund">ثبت بازپرداخت انجام‌شده خارج از پنل</option><?php endif; ?>
-                <?php endif; ?>
-              </select>
-            </label>
-            <label>مرجع استعلام پنل یا بازپرداخت
-              <input class="panel-field" name="reference" maxlength="500" required>
-            </label>
+            <button class="panel-button" name="resolution" value="recover">ادامهٔ تأیید سرور ثبت‌شده</button>
+          </form>
+        <?php elseif ($isReview): ?>
+          <form method="post" action="<?= $reviewPath ?>" class="service-form-grid service-order-review">
+            <?= \VnServer\Core\Csrf::field() . $orderContext ?>
+            <input type="hidden" name="resolution" value="retry">
+            <h3 class="service-wide">ساخت مجدد</h3>
             <?php if (!$order['has_server'] && isset(\VnServer\Core\ModuleRegistry::classes()[$order['delivery_module']])): ?>
               <?php $fields = dirname(__DIR__, 3) . '/modules/' . $order['delivery_module'] . '/review_fields.php'; ?>
               <?php if (is_file($fields)): ?>
@@ -100,8 +106,20 @@ $orderContext = '<input type="hidden" name="return_customer" value="' . $custome
                 </details>
               <?php endif; ?>
             <?php endif; ?>
-            <div class="service-wide"><button class="panel-button" type="submit">ثبت نتیجهٔ بررسی</button></div>
+            <label class="service-check service-wide"><input type="checkbox" name="confirmed" value="1" required> در پنل مقصد بررسی کردم که برای این سفارش سروری ساخته نشده و ساختی در جریان نیست.</label>
+            <div class="service-wide"><button class="panel-button" type="submit">قرار دادن در صف ساخت</button></div>
           </form>
+          <?php if ($order['delivery_state'] === 'review' && (int)$order['payment_amount'] > 0): ?>
+            <details class="service-disclosure service-danger">
+              <summary>ثبت بازپرداخت انجام‌شده</summary>
+              <form method="post" action="<?= $reviewPath ?>" class="service-form-grid">
+                <?= \VnServer\Core\Csrf::field() . $orderContext ?>
+                <input type="hidden" name="resolution" value="refund">
+                <label class="service-check service-wide"><input type="checkbox" name="confirmed" value="1" required> مبلغ را خارج از پنل به مشتری بازگردانده‌ام.</label>
+                <div class="service-wide"><button class="service-secondary" type="submit">ثبت بازپرداخت و لغو سفارش</button></div>
+              </form>
+            </details>
+          <?php endif; ?>
         <?php endif; ?>
       </div>
     </details>
@@ -110,7 +128,7 @@ $orderContext = '<input type="hidden" name="return_customer" value="' . $custome
   $pagination = $orderPage;
   $paginationKey = 'orders_page';
   $paginationLabel = 'صفحه‌بندی سفارش‌های باز';
-  $paginationParams = ['tab' => 'orders'] + $customerQuery + (!empty($_GET['stalled']) ? ['stalled' => 1] : []);
+  $paginationParams = $queueQuery + ($stalledOnly ? ['stalled' => 1] : []);
   require dirname(__DIR__, 2) . '/layout/pagination.php';
   ?>
 </section>
