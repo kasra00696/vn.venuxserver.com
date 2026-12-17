@@ -2,7 +2,7 @@
 
 $title = 'خرید سرور مجازی ایران';
 $landingDescription = 'پلن‌های سرور مجازی ایران ونوکس با پردازنده Intel Xeon را برای سایت، برنامه و محیط توسعه مقایسه کنید. مشخصات هر پلن و لینک سفارش را ببینید.';
-$showGuideHighlightsAfterPlans = true;
+$showPurchaseGuidance = false;
 
 require __DIR__ . '/partials/page-start.php';
 require __DIR__ . '/partials/choices.php';

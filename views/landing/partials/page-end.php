@@ -4,16 +4,15 @@
     <a class="vn-btn vn-btn-primary" href="/client/store/custom">ساخت سرور شخصی <?= $icon('arrow') ?></a>
   </section>
 
-  <?php if ($showGuideHighlightsAfterPlans ?? false): ?>
-    <?php require __DIR__ . '/guide.php'; ?>
-  <?php endif; ?>
-  <?php require __DIR__ . '/after-plans.php'; ?>
+  <?php if ($showPurchaseGuidance ?? true): ?>
+    <?php require __DIR__ . '/after-plans.php'; ?>
 
-  <aside class="vn-focus">
-    <h2>پلن‌های آمادهٔ خرید در پنل جدید</h2>
-    <p>پلن‌هایی که با برچسب «پنل قبلی» مشخص شده‌اند همچنان در همان پنل سفارش و پشتیبانی می‌شوند.</p>
-    <a href="/client/store">مشاهدهٔ فروشگاه</a>
-  </aside>
+    <aside class="vn-focus">
+      <h2>پلن‌های آمادهٔ خرید در پنل جدید</h2>
+      <p>پلن‌هایی که با برچسب «پنل قبلی» مشخص شده‌اند همچنان در همان پنل سفارش و پشتیبانی می‌شوند.</p>
+      <a href="/client/store">مشاهدهٔ فروشگاه</a>
+    </aside>
+  <?php endif; ?>
 
   <section class="vn-faq vn-section" aria-labelledby="faq-title">
     <div><h2 id="faq-title">پرسش‌های متداول</h2><p><?= $escape($displayName) ?></p></div>
@@ -24,13 +23,15 @@
     </div>
   </section>
 
-  <aside class="vn-help">
-    <div><h2>برای انتخاب سرور راهنمایی می‌خواهید؟</h2><p>درباره منابع، پلن‌ها و شرایط سفارش با تیم ونوکس صحبت کنید.</p></div>
-    <div class="vn-hero-actions">
-      <a class="vn-btn vn-btn-primary" href="/client/tickets/new">ارسال تیکت <?= $icon('external') ?></a>
-      <a class="vn-btn vn-btn-neutral" href="tel:+989120604597"><bdi>۰۹۱۲ ۰۶۰ ۴۵۹۷</bdi></a>
-    </div>
-  </aside>
+  <?php if ($showPurchaseGuidance ?? true): ?>
+    <aside class="vn-help">
+      <div><h2>برای انتخاب سرور راهنمایی می‌خواهید؟</h2><p>درباره منابع، پلن‌ها و شرایط سفارش با تیم ونوکس صحبت کنید.</p></div>
+      <div class="vn-hero-actions">
+        <a class="vn-btn vn-btn-primary" href="/client/tickets/new">ارسال تیکت <?= $icon('external') ?></a>
+        <a class="vn-btn vn-btn-neutral" href="tel:+989120604597"><bdi>۰۹۱۲ ۰۶۰ ۴۵۹۷</bdi></a>
+      </div>
+    </aside>
+  <?php endif; ?>
 </div>
 <?php
 if ($home) {
