@@ -92,6 +92,9 @@ $serviceStatuses = [
 
       <footer class="px-4 py-3 bg-[var(--bg-card)] border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs text-[var(--text-secondary)]"><?= $isRecurring ? htmlspecialchars($cycleLabel) : 'خرید یک‌باره' ?></span>
+        <?php if (\VnServer\Core\ServiceCancellation::customerAllowed($svc)): ?>
+          <a href="/client/services/<?= $serviceId ?>?cancel=1#cancel-service" class="service-card-suspended text-xs font-bold px-3 py-2 hover:underline">لغو سرویس</a>
+        <?php endif; ?>
         <a href="/client/services/<?= $serviceId ?>" class="px-3 py-2 rounded-xl bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] hover:bg-[var(--accent-vivid)] hover:text-white transition-colors text-xs font-bold flex items-center gap-1">
           <span><?= $svc['status'] === 'active' ? 'مدیریت سرویس' : 'جزئیات سرویس' ?><span class="sr-only"> شمارهٔ <?= $serviceId ?></span></span>
           <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"></path></svg>

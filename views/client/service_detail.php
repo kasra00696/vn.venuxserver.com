@@ -83,7 +83,7 @@ require_once __DIR__ . '/layout/header.php';
   <?php
   $servicePath = '/client/services/' . (int)$service['id'];
   if ($canCancel): ?>
-    <details class="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-sm">
+    <details id="cancel-service" style="scroll-margin-top:6rem" class="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-sm"<?= isset($_GET['cancel']) ? ' open' : '' ?>>
       <summary class="cursor-pointer font-bold text-rose-600">لغو سرویس</summary>
       <form class="space-y-3 mt-4" method="post" action="<?= $servicePath ?>/cancel">
         <?= \VnServer\Core\Csrf::field() ?>

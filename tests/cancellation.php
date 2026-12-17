@@ -42,3 +42,28 @@ check(rejected(fn() => $canceller->cancel($pendingId, 7, 0, $simple)), 'customer
 $db->update('vn_products', ['cancel_policy' => 'admin'], 'id = ?', [$product['id']]);
 $canceller->cancel($pendingId, 0, 1, ['external_confirmed' => '1'] + $simple);
 check($service($pendingId)['status'] === 'terminated', 'admin can cancel pending service');
+
+$queueOrder = ['user_id'=>7, 'product_id'=>$product['id'], 'specs'=>'{}', 'subtotal_irr'=>0,
+    'total_amount_irr'=>0, 'payment_method'=>'free', 'status'=>'processing', 'delivery_state'=>'review', 'delivery_attempts'=>1];
+$queueInput = ['amount'=>'0', 'external_confirmed'=>'1'] + $simple;
+foreach ([true, false] as $hasService) {
+    $number = $hasService ? 'failed-service' : 'failed-order';
+    $queueId = $db->insert('vn_orders', ['order_number'=>$number] + $queueOrder);
+    $db->insert('vn_invoices', ['order_id'=>$queueId, 'user_id'=>7, 'invoice_number'=>'INV-'.$number,
+        'description'=>'free', 'status'=>'paid', 'amount_irr'=>0, 'due_date'=>date('Y-m-d')]);
+    if ($hasService) {
+        $queueService = $db->insert('vn_services', ['order_id'=>$queueId, 'module'=>'pterodactyl', 'status'=>'pending'] + $baseService);
+    }
+    check(rejected(fn() => $canceller->cancelOrder($queueId, 1, ['amount'=>'0'] + $simple)), 'confirm failed provision is absent');
+    $canceller->cancelOrder($queueId, 1, $queueInput);
+    check($db->fetchColumn('SELECT status FROM vn_orders WHERE id = ?', [$queueId]) === 'cancelled'
+        && (!$hasService || $service($queueService)['status'] === 'terminated'), "cancel $number from queue");
+    check(rejected(fn() => $canceller->cancelOrder($queueId, 1, $queueInput)), 'reject repeated queue cancellation');
+}
+$paidOrder = $db->insert('vn_orders', ['order_number'=>'paid-review', 'payment_method'=>'gateway',
+    'subtotal_irr'=>190000, 'total_amount_irr'=>190000] + $queueOrder);
+$db->insert('vn_invoices', ['order_id'=>$paidOrder, 'user_id'=>7, 'invoice_number'=>'INV-paid-review',
+    'description'=>'paid', 'status'=>'paid', 'amount_irr'=>190000, 'core_invoice_num'=>'core-cancel', 'due_date'=>date('Y-m-d')]);
+$canceller->cancelOrder($paidOrder, 1, ['mode'=>'refund', 'amount'=>'190000'] + $queueInput);
+check($db->fetchColumn('SELECT delivery_state FROM vn_orders WHERE id = ?', [$paidOrder]) === 'refunded',
+    'full refund before service creation');

@@ -26,7 +26,7 @@ final class DashboardController extends ClientController
             WHERE user_id = ? AND is_recurring = 1 AND status IN ('active','suspended')
             AND next_due_date <= CURDATE() + INTERVAL 7 DAY ORDER BY next_due_date, id LIMIT 5", [$userId]);
         $recentServices = $this->db->fetchAll("
-            SELECT s.*, p.name as product_name, p.category
+            SELECT s.*, p.name as product_name, p.category, p.cancel_policy
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
             WHERE s.user_id = ? AND s.status <> 'terminated'

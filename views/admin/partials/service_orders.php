@@ -24,6 +24,7 @@ $stalledOnly = !empty($_GET['stalled']);
         'creating' => $order['stale'] ? ['ساخت نیازمند بررسی', 'warning'] : ['در حال ساخت', 'info'],
         'verifying' => ['در انتظار تأیید سرور', 'info'],
         'review' => ['نیازمند بررسی', 'warning'],
+        'cancelling' => ['لغو در دست بررسی', 'warning'],
         'payment_expired' => ['مهلت پرداخت پایان یافته', 'neutral'],
         default => ['وضعیت تحویل ثبت نشده', 'neutral'],
     };
@@ -60,6 +61,34 @@ $stalledOnly = !empty($_GET['stalled']);
             <strong>پیام آخرین خطای تحویل</strong>
             <p dir="auto"><?= $escape($order['delivery_error']) ?></p>
           </div>
+        <?php endif; ?>
+        <?php if ($order['service_id']): ?>
+          <a class="service-text-link" href="<?= $escape('/' . $adminSlug . '/services/' . (int)$order['service_id']) ?>">مدیریت سرویس #<?= (int)$order['service_id'] ?></a>
+        <?php endif; ?>
+        <?php if (!in_array($order['delivery_state'], ['refunded', 'cancelling'], true)): ?>
+          <details class="service-disclosure service-danger">
+            <summary>لغو سفارش</summary>
+            <?php if (in_array($order['delivery_state'], ['creating', 'issuing'], true)): ?>
+              <p>پس از مشخص شدن نتیجهٔ ساخت یا صدور فاکتور، صفحه را به‌روز کنید.</p>
+            <?php else: ?>
+              <form method="post" action="<?= $reviewPath ?>" class="service-form-grid">
+                <?= \VnServer\Core\Csrf::field() . $orderContext ?>
+                <input type="hidden" name="resolution" value="cancel-order">
+                <input type="hidden" name="amount" value="<?= $paid ? (int)$order['payment_amount'] : 0 ?>">
+                <?php if ($paid && (int)$order['payment_amount'] > 0): ?>
+                  <label class="service-check service-wide"><input type="radio" name="mode" value="refund" required> لغو و بازگشت <?= number_format($order['payment_amount'] / 10) ?> تومان به کیف پول</label>
+                  <label class="service-check service-wide"><input type="radio" name="mode" value="cancel" required> لغو بدون بازپرداخت</label>
+                <?php else: ?>
+                  <input type="hidden" name="mode" value="cancel">
+                <?php endif; ?>
+                <?php if (!$order['has_identifier'] && ($order['service_id'] || $order['delivery_attempts'])): ?>
+                  <label class="service-check service-wide"><input type="checkbox" name="external_confirmed" value="1" required> در پنل مقصد بررسی کردم که سروری ساخته نشده و ساختی در جریان نیست.</label>
+                <?php endif; ?>
+                <label class="service-check service-wide"><input type="checkbox" name="confirmed" value="1" required> لغو قطعی سفارش #<?= $id ?> و حذف سرویس مرتبط را تأیید می‌کنم.</label>
+                <div class="service-wide"><button class="service-secondary" type="submit">لغو قطعی سفارش</button></div>
+              </form>
+            <?php endif; ?>
+          </details>
         <?php endif; ?>
         <?php if ($order['delivery_state'] === 'refunded'): ?>
           <form method="post" action="<?= $reviewPath ?>">

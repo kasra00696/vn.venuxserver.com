@@ -121,6 +121,7 @@ final class ServiceController extends AdminController
                     o.delivery_error, o.payment_method, o.core_invoice_num, p.name AS product_name,
                     JSON_UNQUOTE(JSON_EXTRACT(o.product_snapshot, '$.module')) AS delivery_module,
                     (o.updated_at < NOW() - INTERVAL 15 MINUTE) AS stale, i.status AS payment_status, i.amount_irr AS payment_amount,
+                    (SELECT MAX(s.id) FROM vn_services s WHERE s.order_id = o.id AND s.status <> 'terminated') AS service_id,
                     EXISTS (SELECT 1 FROM vn_services s WHERE s.order_id = o.id AND COALESCE(s.server_identifier, '') <> '') AS has_identifier,
                     EXISTS (SELECT 1 FROM vn_services s WHERE s.order_id = o.id
                         AND (s.server_identifier IS NOT NULL OR s.status IN ('active', 'suspended'))) AS has_server
@@ -129,7 +130,7 @@ final class ServiceController extends AdminController
              $openOrders ORDER BY o.id DESC " . $orderPage->limitSql(), $orderFilters
         )) : [];
         $adminSlug = $this->adminSlug;
-        require_once dirname(__DIR__, 2) . '/views/admin/services.php';
+        require dirname(__DIR__, 2) . '/views/admin/services.php';
     }
 
     public function serviceDetail(array $params): void
@@ -209,6 +210,15 @@ final class ServiceController extends AdminController
         \VnServer\Core\Csrf::check();
         $id = (int)$params['id'];
         $action = $_POST['resolution'] ?? '';
+        if ($action === 'cancel-order') {
+            try {
+                $_SESSION['flash_success'] = (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))
+                    ->cancelOrder($id, StaffAccess::userId(), $_POST);
+            } catch (\DomainException $error) {
+                $_SESSION['flash_error'] = $error->getMessage();
+            }
+            $this->returnToOrderQueue($id);
+        }
         $this->db->beginTransaction();
         try {
             $order = $this->db->fetchOne(

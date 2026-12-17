@@ -18,6 +18,7 @@
         default => 'وضعیت پرداخت نامشخص',
     };
     $delivery = match ($order['delivery_state']) {
+        'refund_pending' => 'لغو شده، در انتظار واریز به کیف پول',
         'payment_expired' => 'رزرو پایان یافته است',
         'issuing' => 'در انتظار صدور فاکتور',
         'refunded' => 'بازپرداخت ثبت شد',

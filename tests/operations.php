@@ -40,6 +40,8 @@ $products = renderPage('/admin/products', (new Admin\ProductController())->produ
 check(str_contains($products, 'id="modal-group"') && str_contains($products, 'id="modal-product"')
     && str_contains($products, '/assets/js/admin-products.js'), 'product forms and script rendered');
 renderPage('/admin/services?q=demo', (new Admin\ServiceController())->services(...));
+$queue = renderPage('/admin/services?tab=orders', (new Admin\ServiceController())->services(...));
+check(str_contains($queue, 'value="cancel-order"'), 'cancel control in admin queue');
 $messages = renderPage('/admin/tickets/1',fn()=>(new Admin\TicketController())->ticketDetail(['id'=>$ticketId]));
 check(str_contains($messages,'message-51.') && !str_contains($messages,'message-1.'), 'latest messages first page');
 $logs = renderPage('/admin/logs?filter=errors', (new Admin\SystemController())->logs(...));
@@ -59,9 +61,14 @@ foreach (['mobile', 'desktop'] as $menu) {
 }
 renderPage('/client', (new Client\DashboardController())->dashboard(...));
 $oneTime = $db->insert('vn_services', ['module'=>'manual','is_recurring'=>0] + $baseService);
+$db->update('vn_products', ['cancel_policy'=>'cancel'], 'id = ?', [$product['id']]);
+$waiting = $db->insert('vn_services', ['module'=>'manual','status'=>'pending'] + $baseService);
 $info = renderPage('/client/services/' . $oneTime, fn()=>(new Client\ServiceController())->serviceDetail(['id'=>$oneTime]));
+check(str_contains($info, 'id="cancel-service"'), 'customer cancellation after activation');
 check(str_contains($info, 'این سرویس تمدید دوره‌ای ندارد') && !str_contains($info,'تمدید خودکار از کیف پول'), 'one-time details');
-renderPage('/client/services', (new Client\ServiceController())->services(...));
+$cards = renderPage('/client/services', (new Client\ServiceController())->services(...));
+check(!str_contains($cards, "/client/services/$waiting?cancel=1") && str_contains($cards, "/client/services/$oneTime?cancel=1"),
+    'customer cancellation link only after activation');
 renderPage('/client/tickets', (new Client\TicketController())->tickets(...));
 $older = renderPage('/client/tickets/1?page=2',fn()=>(new Client\TicketController())->ticketDetail(['id'=>$ticketId]));
 check(str_contains($older,'message-1.') && !str_contains($older,'message-51.'), 'earlier replies on second page');

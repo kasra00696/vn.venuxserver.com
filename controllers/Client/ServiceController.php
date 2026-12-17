@@ -14,7 +14,7 @@ final class ServiceController extends ClientController
 
         $window = new PageWindow($_GET['page'] ?? null);
         $services = $window->rows($this->db->fetchAll("
-            SELECT s.*, p.name as product_name, p.category, p.pricing_mode
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.cancel_policy
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
             WHERE s.user_id = ? AND s.status <> 'terminated'
@@ -81,8 +81,7 @@ final class ServiceController extends ClientController
                 error_log("Renewal estimate unavailable for service $serviceId");
             }
         }
-        $canCancel = empty($service['pending_operation']) && in_array($service['status'], ['active', 'suspended'], true)
-            && in_array($service['cancel_policy'], ['cancel', 'refund'], true);
+        $canCancel = \VnServer\Core\ServiceCancellation::customerAllowed($service);
         $refund = $canCancel && $service['cancel_policy'] === 'refund'
             ? (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))->quote($service)['amount'] : 0;
         $page = \VnServer\Core\ServicePage::for($service['module'], $this->db);
