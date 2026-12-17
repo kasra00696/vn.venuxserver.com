@@ -8,20 +8,19 @@ final class ManualDelivery
 
     public function deliver(int $orderId, int $staffId, array $input): int
     {
-        foreach (['ip', 'name', 'reference', 'access_user', 'access_password'] as $field) {
+        foreach (['ip', 'name', 'access_user', 'access_password'] as $field) {
             if (isset($input[$field]) && !is_string($input[$field])) {
                 throw new \DomainException('مشخصات تحویل معتبر نیست.');
             }
         }
         $ip = trim($input['ip'] ?? '');
         $name = trim((string)($input['name'] ?? ''));
-        $reference = trim((string)($input['reference'] ?? ''));
         $username = trim((string)($input['access_user'] ?? ''));
         $password = (string)($input['access_password'] ?? '');
         if (!$staffId || ($input['confirmed'] ?? null) !== '1' || !filter_var($ip, FILTER_VALIDATE_IP)
-            || $name === '' || strlen($name) > 150 || $reference === '' || strlen($reference) > 500
+            || $name === '' || strlen($name) > 150
             || strlen($username) > 100 || strlen($password) > 255) {
-            throw new \DomainException('نام سرویس، IP معتبر، مرجع تحویل و تأیید بررسی پنل لازم است.');
+            throw new \DomainException('نام سرویس، IP معتبر و تأیید بررسی پنل لازم است.');
         }
         if ($password !== '' && !ServiceCredentials::available()) {
             throw new \DomainException('برای ثبت رمز اولیه، کلید رمزگذاری سرویس باید تنظیم شده باشد.');
@@ -75,7 +74,7 @@ final class ManualDelivery
             ], 'id = ?', [$invoice['id']]);
             $this->db->update('vn_orders', [
                 'status' => 'completed', 'delivery_state' => 'delivered', 'delivery_error' => null,
-                'notes' => "Staff $staffId: $reference",
+                'notes' => trim(($order['notes'] ?? '') . "\nStaff $staffId: manual delivery confirmed"),
             ], 'id = ?', [$orderId]);
             $this->db->commit();
             return $serviceId;

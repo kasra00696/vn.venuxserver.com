@@ -110,7 +110,6 @@ $stalledOnly = !empty($_GET['stalled']);
               <label>آدرس IP<input class="panel-field" name="ip" dir="ltr" maxlength="45" required></label>
               <label>نام کاربری اتصال، اختیاری<input class="panel-field" name="access_user" dir="ltr" maxlength="100"></label>
               <label>رمز اولیه، اختیاری<input class="panel-field" name="access_password" type="password" dir="ltr" autocomplete="new-password" maxlength="255"></label>
-              <label class="service-wide">مرجع تحویل<input class="panel-field" name="reference" maxlength="500" required></label>
               <label class="service-check service-wide"><input type="checkbox" name="confirmed" value="1" required> سرور آماده است و در پنل مقصد بررسی کردم که ساخت خودکار دیگری برای سفارش در جریان نیست.</label>
               <div class="service-wide"><button class="panel-button" name="action" value="manual">ثبت تحویل و فعال‌سازی</button></div>
             </form>

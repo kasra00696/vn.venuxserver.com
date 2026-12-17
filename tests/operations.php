@@ -46,7 +46,13 @@ $messages = renderPage('/admin/tickets/1',fn()=>(new Admin\TicketController())->
 check(str_contains($messages,'message-51.') && !str_contains($messages,'message-1.'), 'latest messages first page');
 $logs = renderPage('/admin/logs?filter=errors', (new Admin\SystemController())->logs(...));
 check(str_contains($logs,'vn-level-rose'), 'error level label');
-renderPage('/admin/services/' . $serviceId, fn()=>(new Admin\ServiceController())->serviceDetail(['id'=>$serviceId]));
+$db->update('vn_services', ['pending_operation' => json_encode([
+    'key' => 'reconcile-fixture', 'action' => 'onTerminate', 'started' => time() - 301, 'patch' => ['status' => 'terminated'],
+], JSON_THROW_ON_ERROR)], 'id = ?', [$serviceId]);
+$serviceDetail = renderPage('/admin/services/' . $serviceId, fn()=>(new Admin\ServiceController())->serviceDetail(['id'=>$serviceId]));
+check(str_contains($serviceDetail, 'id="reconcile-title"') && str_contains($serviceDetail, 'name="verified"')
+    && !str_contains($serviceDetail, 'name="reference"') && !str_contains($serviceDetail, 'onTerminate'), 'plain-language reconciliation form');
+$db->update('vn_services', ['pending_operation' => null], 'id = ?', [$serviceId]);
 renderPage('/admin/health', (new Admin\SystemController())->health(...));
 $_SESSION['flash_error'] = '<client notice>';
 $invoices = renderPage('/client/invoices', (new Client\BillingController())->invoices(...));

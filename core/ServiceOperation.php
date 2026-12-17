@@ -31,7 +31,7 @@ final class ServiceOperation
                 throw new \DomainException('نتیجهٔ عملیات در مقصد قطعی نیست.');
             }
             $db->beginTransaction();
-            self::resolve($db, $id, $op['key'], true, $staff);
+            self::resolve($db, $id, $op['key'], true, $staff, false);
         } catch (\Throwable $error) {
             if ($db->getPdo()->inTransaction()) {
                 $db->rollBack();
@@ -50,13 +50,23 @@ final class ServiceOperation
         ])), JSON_THROW_ON_ERROR));
     }
 
-    public static function resolve(Database $db, int $id, string $key, bool $applied, int $staff, ?string $evidence = null): void
+    public const REVIEW_WAIT_SECONDS = 300;
+
+    public static function reconcile(Database $db, int $id, string $key, bool $applied, int $staff): void
+    {
+        self::resolve($db, $id, $key, $applied, $staff, true);
+    }
+
+    private static function resolve(Database $db, int $id, string $key, bool $applied, int $staff, bool $manual): void
     {
         $service = $db->fetchOne('SELECT * FROM vn_services WHERE id = ? FOR UPDATE', [$id]);
         $op = json_decode($service['pending_operation'] ?? '', true);
         if (!$db->getPdo()->inTransaction() || !$op || !hash_equals($op['key'], $key) || $op['version'] !== self::version($service)
-            || ($evidence !== null && (!$staff || trim($evidence) === '' || strlen($evidence) > 160 || time() - $op['started'] < 300))) {
-            throw new \DomainException('تطبیق ممکن نیست. وضعیت تازه، مرجع بررسی و گذشت پنج دقیقه از شروع عملیات را بررسی کنید.');
+            || ($manual && !$staff)) {
+            throw new \DomainException('تطبیق ممکن نیست. صفحه را به‌روز کنید و وضعیت سرویس را بررسی کنید.');
+        }
+        if ($manual && time() - $op['started'] < self::REVIEW_WAIT_SECONDS) {
+            throw new \DomainException('پس از گذشت پنج دقیقه از شروع عملیات، نتیجه را ثبت کنید.');
         }
         $patch = $applied ? $op['patch'] : [];
         if ($service['status'] === 'pending' && $service['order_id'] && isset($op['patch']['cancellation'])) {
@@ -78,7 +88,7 @@ final class ServiceOperation
         $db->insert('vn_service_logs', [
             'service_id' => $id, 'module' => $service['module'], 'action' => $op['action'],
             'status' => $applied ? 'success' : 'failed',
-            'message' => 'Initiator ' . $op['staff'] . ', confirmed by ' . $staff . ': ' . ($evidence ?? 'provider'),
+            'message' => 'Initiator ' . $op['staff'] . ', confirmed by ' . $staff . ': ' . ($manual ? 'staff verification' : 'provider'),
         ]);
     }
 

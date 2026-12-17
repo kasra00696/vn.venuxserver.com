@@ -2,6 +2,7 @@
 use VnServer\Core\AdminServiceSettings;
 use VnServer\Core\Csrf;
 use VnServer\Core\PricingEngine;
+use VnServer\Core\ServiceOperation;
 
 $pageTitle = 'مدیریت ' . $service['server_name'] . ' | پنل ادمین';
 $serviceWorkspace = true;
@@ -68,24 +69,6 @@ require __DIR__ . '/layout/header.php';
       <?php endif; ?>
     </section>
   <?php endif; ?>
-  <?php if ($op = json_decode($service['pending_operation'] ?? '', true)): ?>
-    <form class="service-surface" method="post" action="<?= $actionPath ?>reconcile">
-      <?= Csrf::field() ?>
-      <h2>عملیات نیازمند تطبیق در مقصد</h2>
-      <p>تا تأیید نتیجه، عملیات جدید متوقف است. پنج دقیقه پس از شروع، نتیجه را با پنل مقصد تطبیق دهید.</p>
-      <p dir="ltr"><?= $escape($op['action'] . ' · ' . date('Y-m-d H:i:s', $op['started'])) ?></p>
-      <pre dir="ltr" style="white-space:pre-wrap"><?= $escape(json_encode($op['patch'], JSON_UNESCAPED_UNICODE)) ?></pre>
-      <input type="hidden" name="key" value="<?= $escape($op['key']) ?>">
-      <select class="panel-field" name="resolution" required>
-        <option value="">نتیجهٔ قطعی در مقصد</option>
-        <option value="applied">تغییر کامل انجام شده است</option>
-        <option value="unchanged">عملیات پایان یافته و هیچ تغییری انجام نشده است</option>
-      </select>
-      <input class="panel-field" name="reference" placeholder="مرجع استعلام" maxlength="160" required>
-      <label><input type="checkbox" name="verified" value="1" required>وضعیت نهایی را در مقصد بررسی کردم.</label>
-      <button class="service-text-link">ثبت تطبیق بدون ارسال مجدد فرمان</button>
-    </form>
-  <?php endif; ?>
   <header class="service-page-heading">
     <a class="service-text-link" href="<?= $escape($listPath) ?>">→ فهرست سرویس‌ها</a>
     <div class="service-title-line">
@@ -94,6 +77,53 @@ require __DIR__ . '/layout/header.php';
     </div>
     <p>سرویس #<?= (int)$service['id'] ?> · <?= $escape($service['product_name']) ?> · <bdi><?= $escape($module) ?></bdi></p>
   </header>
+
+  <?php if ($op = json_decode($service['pending_operation'] ?? '', true)): ?>
+    <?php
+    $operationLabel = match ($op['action']) {
+        'onTerminate' => isset($op['patch']['cancellation']) ? 'لغو و حذف سرویس' : 'حذف سرویس',
+        'onSuspend' => 'تعلیق سرویس',
+        'onUnsuspend' => 'رفع تعلیق سرویس',
+        'resize' => 'تغییر منابع',
+        default => $actionLabels[$op['action']] ?? 'تغییر سرویس',
+    };
+    $reviewAt = $op['started'] + ServiceOperation::REVIEW_WAIT_SECONDS;
+    $requestedSpecs = json_decode($op['patch']['specs'] ?? '', true) ?: [];
+    ?>
+    <section class="service-surface service-section service-reconcile" aria-labelledby="reconcile-title">
+      <header class="service-title-line">
+        <h2 id="reconcile-title">بررسی نتیجهٔ عملیات</h2>
+        <span class="panel-tag panel-tag--warning">در انتظار تأیید</span>
+      </header>
+      <p class="service-meta">وضعیت سرویس را در پنل مقصد بررسی کنید. تا ثبت نتیجه، عملیات جدید متوقف است.</p>
+      <dl class="service-facts">
+        <div><dt>عملیات</dt><dd><?= $escape($operationLabel) ?></dd></div>
+        <div><dt>زمان شروع</dt><dd><bdi><?= $escape(date('Y-m-d H:i:s', $op['started'])) ?></bdi></dd></div>
+        <?php foreach (AdminServiceSettings::RESOURCE_FIELDS as $key => [$name]): ?>
+          <?php if (isset($requestedSpecs[$key])): ?>
+            <div><dt><?= $escape($name) ?> درخواستی</dt><dd><?= $escape($requestedSpecs[$key]) ?></dd></div>
+          <?php endif; ?>
+        <?php endforeach; ?>
+      </dl>
+      <?php if (time() < $reviewAt): ?>
+        <p>ثبت نتیجه از ساعت <bdi><?= $escape(date('H:i:s', $reviewAt)) ?></bdi> در دسترس است. بعد از آن صفحه را به‌روز کنید.</p>
+      <?php else: ?>
+        <form class="service-form-grid service-reconcile-form" method="post" action="<?= $actionPath ?>reconcile">
+          <?= Csrf::field() ?>
+          <input type="hidden" name="key" value="<?= $escape($op['key']) ?>">
+          <fieldset class="service-wide">
+            <legend>نتیجه در پنل مقصد</legend>
+            <div class="service-form-grid">
+              <label class="service-check"><input type="radio" name="resolution" value="applied" required> عملیات کامل انجام شده است</label>
+              <label class="service-check"><input type="radio" name="resolution" value="unchanged" required> عملیات پایان یافته و تغییری انجام نشده است</label>
+            </div>
+          </fieldset>
+          <label class="service-check service-wide"><input type="checkbox" name="verified" value="1" required> نتیجه را در پنل مقصد بررسی کردم.</label>
+          <div class="service-wide"><button class="panel-button" type="submit">ثبت نتیجه</button></div>
+        </form>
+      <?php endif; ?>
+    </section>
+  <?php endif; ?>
 
   <dl class="service-overview service-surface">
     <div><dt>مشتری</dt><dd><a class="service-text-link" href="<?= $escape($listPath . '?customer=' . (int)$service['user_id']) ?>"><bdi><?= $escape($owner) ?></bdi></a></dd></div>

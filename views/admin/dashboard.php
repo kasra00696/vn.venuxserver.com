@@ -51,7 +51,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
         <form method="post" action="/<?= htmlspecialchars($adminSlug) ?>/services/<?= (int)$row['service_id'] ?>/action/payment-review">
           <?= \VnServer\Core\Csrf::field() ?>
           <input type="hidden" name="reference" value="<?= htmlspecialchars($row['reference']) ?>">
-          <input required maxlength="160" name="evidence" placeholder="مرجع رسیدگی به پرداخت اضافی">
+          <label><input type="checkbox" name="confirmed" value="1" required> رسیدگی به پرداخت اضافی را خارج از پنل انجام دادم.</label>
           <button type="submit">ثبت رسیدگی خارج از پنل</button>
         </form>
         <?php else: ?>

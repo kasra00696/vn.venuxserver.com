@@ -317,19 +317,18 @@ final class ServiceController extends AdminController
                 $this->returnToService($serviceId);
             }
             if ($action === 'payment-review') {
-                $reference = trim((string)($_POST['reference'] ?? ''));
-                $evidence = trim((string)($_POST['evidence'] ?? ''));
-                if (!$reference || !$evidence || strlen($evidence) > 160 || $this->db->query(
+                $reference = $_POST['reference'] ?? null;
+                if (!is_string($reference) || $reference === '' || ($_POST['confirmed'] ?? '') !== '1' || $this->db->query(
                     "UPDATE vn_renewal_attempts a JOIN vn_invoices i ON i.id = a.invoice_id
                      SET a.state = 'resolved' WHERE i.service_id = ? AND a.reference = ? AND a.state = 'review'
                      AND (i.status <> 'paid' OR BINARY i.core_invoice_num <> BINARY a.reference)",
                     [$serviceId, $reference]
                 )->rowCount() !== 1) {
-                    throw new \DomainException('پرداخت اصلی تا اعمال تمدید باز می‌ماند. مرجع رسیدگی را بررسی کنید.');
+                    throw new \DomainException('ثبت رسیدگی ممکن نیست. وضعیت پرداخت را در پیشخوان بررسی کنید.');
                 }
-                $this->logAdminServiceAction($service, 'payment_review', $reference . ' / ' . $evidence);
+                $this->logAdminServiceAction($service, 'payment_review', $reference . ' / confirmed by staff');
                 $this->db->commit();
-                $_SESSION['flash_success'] = 'مرجع رسیدگی مالی ثبت شد.';
+                $_SESSION['flash_success'] = 'رسیدگی به پرداخت اضافی ثبت شد.';
                 $this->returnToService($serviceId);
             }
             if ($action === 'reconcile') {
@@ -337,8 +336,8 @@ final class ServiceController extends AdminController
                 if (!in_array($resolution, ['applied', 'unchanged'], true) || ($_POST['verified'] ?? '') !== '1') {
                     throw new \DomainException('وضعیت مقصد را تأیید کنید.');
                 }
-                \VnServer\Core\ServiceOperation::resolve($this->db, $serviceId, (string)($_POST['key'] ?? ''),
-                    $resolution === 'applied', StaffAccess::userId(), trim((string)($_POST['reference'] ?? '')));
+                \VnServer\Core\ServiceOperation::reconcile($this->db, $serviceId, (string)($_POST['key'] ?? ''),
+                    $resolution === 'applied', StaffAccess::userId());
                 $this->db->commit();
                 $_SESSION['flash_success'] = 'نتیجهٔ تطبیق ثبت شد.';
                 $this->returnToService($serviceId);
