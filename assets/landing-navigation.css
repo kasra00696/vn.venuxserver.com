@@ -291,6 +291,10 @@
 .vn-guide-copy h3 { margin:0; font-size:1.32rem; font-weight:850; }
 .vn-guide-pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .vn-guide-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.vn-iran-intro { margin-block-start:28px; }
+.vn-iran-intro h2 + h2 { margin-block-start:8px; color:var(--text-secondary); font-size:clamp(1.05rem, 1.8vw, 1.35rem); }
+.vn-iran-intro p { max-inline-size:75ch; margin-block-start:12px; line-height:1.85; }
+.vn-iran-intro + #choices { margin-block-start:clamp(28px, 4vw, 48px); }
 @media (min-width:921px) { .vn-landing #choices,.vn-configurator [id="config-plans"] {scroll-margin-top:130px;} }
 @media (max-width:920px) { .vn-guide-grid {grid-template-columns:repeat(2,minmax(0,1fr));} }
 @media (max-width:520px) { .vn-guide-grid {grid-template-columns:1fr;} .vn-landing .vn-hero::before {background:linear-gradient(0deg,#0b1528 4%,rgb(11 21 40 / 78%) 62%,rgb(11 21 40 / 44%));} .vn-landing .vn-hero-content {align-self:end;} }
