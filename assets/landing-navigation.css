@@ -298,13 +298,14 @@
 .vn-iran-intro p, .vn-iran-topics p { margin:5px 0 0; color:var(--text-secondary); line-height:1.85; }
 .vn-iran-intro + #choices { margin-block-start:clamp(28px, 4vw, 48px); }
 .vn-iran-features .vn-section-head, .vn-iran-buying .vn-section-head { display:block; text-align:center; }
-.vn-iran-features .vn-guide-tile { border:0; border-radius:0; border-block-start:1px solid var(--border-subtle); background:transparent; box-shadow:none; }
+.vn-iran-features .vn-guide-tile { padding:clamp(18px,2.4vw,26px); box-shadow:none; }
 .vn-iran-buying { max-inline-size:860px; margin-inline:auto; }
 .vn-iran-topics details { border-block-start:1px solid var(--border-subtle); }
 .vn-iran-topics details:last-child { border-block-end:1px solid var(--border-subtle); }
-.vn-iran-topics summary { padding-block:14px; cursor:pointer; font-weight:850; }
+.vn-iran-topics summary { min-block-size:48px; padding-block:18px; cursor:pointer; font-weight:850; }
 .vn-iran-topics summary::marker { color:var(--accent-vivid); }
 .vn-iran-topics details > p { margin-block:0 14px; }
+.vn-iran-topics details > p:last-child { margin-block-end:22px; }
 .vn-iran-os { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 28px; margin-block:0 12px; }
 .vn-iran-os h3 { margin:0; font-size:1rem; }
 .vn-iran-buying + .vn-faq { padding-block-end:clamp(24px,4vw,48px); }
