@@ -1,7 +1,7 @@
 <?php
 
-$title = 'میزبانی صوت و داده';
-$landingDescription = 'سرویس‌های میزبانی صوت و داده ونوکس را بررسی کنید. پلن سرور تیم‌اسپیک برای گفت‌وگوی گروهی و شرایط عرضه سینوس بات و سرور دیتابیس را ببینید.';
+$title = \VnServer\Core\PublicSite::catalog()['hosting'][0];
+$landingDescription = 'آپ سرورهای ونوکس را بررسی کنید. پلن سرور تیم‌اسپیک برای گفت‌وگوی گروهی و شرایط عرضه سینوس بات و سرور دیتابیس را ببینید.';
 
 require __DIR__ . '/partials/page-start.php';
 require __DIR__ . '/partials/guide.php';
