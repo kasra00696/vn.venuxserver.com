@@ -3,8 +3,17 @@ require __DIR__ . '/icons.php';
 $catalog ??= \VnServer\Core\PublicSite::catalog();
 $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $currentPath = '/' . trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
-$accountUrl = empty($_SESSION['venux_user']) ? '/auth/login' : '/client';
-$accountLabel = empty($_SESSION['venux_user']) ? 'ورود به حساب' : 'پنل کاربری';
+$accountUser = $_SESSION['venux_user'] ?? [];
+$accountSignedIn = !empty($accountUser);
+$accountName = trim($accountUser['display_name'] ?? '');
+if ($accountName === '') {
+    $accountName = trim($accountUser['username'] ?? '');
+}
+$accountInitial = preg_match('/\A[\p{L}\p{N}]/u', $accountName, $initial) ? $initial[0] : '';
+$accountLabel = $accountName !== '' ? $accountName : 'حساب من';
+if ($accountSignedIn) {
+    header('Cache-Control: private, no-store');
+}
 $siteUrl = defined('VNSERVER_BASE_URL') ? VNSERVER_BASE_URL : 'https://new.venuxserver.com';
 $canonical = isset($publicPath) ? $siteUrl . $publicPath : null;
 $shareImage = $siteUrl . ($shareImagePath ?? '/assets/images/logo.png');
@@ -42,8 +51,8 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
   <link rel="stylesheet" href="/assets/venux-controls.css?v=1">
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-9">
-  <script src="/assets/landing-navigation.js?v=20261211" defer></script>
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-9-account-1">
+  <script src="/assets/landing-navigation.js?v=20261211-account-1" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
   <?php if ($canonical && \VnServer\Controllers\Client\AuthController::shouldCheckPublicSession()): ?>
     <script src="/assets/core-session.js" defer></script>
@@ -59,7 +68,24 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
     </a>
     <div class="vn-nav-actions">
       <button class="vn-theme" type="button" aria-label="تم تیره" aria-pressed="false" hidden><?= $icon('moon') ?><?= $icon('sun') ?></button>
-      <a class="vn-btn vn-btn-primary vn-account" href="<?= $accountUrl ?>"><span class="vn-account-label"><?= $accountLabel ?></span> <?= $icon('account') ?></a>
+      <?php if ($accountSignedIn): ?>
+        <details class="vn-account-menu">
+          <summary class="vn-account-trigger">
+            <span class="vn-account-avatar" aria-hidden="true"><?= $accountInitial !== '' ? $escape($accountInitial) : $icon('account') ?></span>
+            <bdi class="vn-account-label vn-account-name"><?= $escape($accountLabel) ?></bdi>
+          </summary>
+          <div class="vn-dropdown vn-account-dropdown">
+            <div class="vn-account-identity">
+              <strong><bdi><?= $escape($accountLabel) ?></bdi></strong>
+              <small>وارد حساب شده‌اید</small>
+            </div>
+            <a href="/client">پنل کاربری</a>
+            <a href="/client/profile">پروفایل من</a>
+          </div>
+        </details>
+      <?php else: ?>
+        <a class="vn-btn vn-btn-primary vn-account" href="/auth/login"><span class="vn-account-label">ورود به حساب</span> <?= $icon('account') ?></a>
+      <?php endif; ?>
     </div>
     <button class="vn-mobile-toggle" type="button" aria-label="باز کردن منوی سایت" aria-controls="vn-drawer" aria-expanded="false" hidden><?= $icon('menu') ?></button>
   </div>
@@ -83,7 +109,11 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
           </details>
         <?php endforeach; ?>
         <a href="/client/tickets/new"><?= $icon('support') ?>پشتیبانی</a>
-        <a href="<?= $accountUrl ?>"><?= $accountLabel ?></a>
+        <?php if ($accountSignedIn): ?>
+          <a href="/client"><?= $icon('account') ?>پنل کاربری</a>
+        <?php else: ?>
+          <a href="/auth/login"><?= $icon('account') ?>ورود به حساب</a>
+        <?php endif; ?>
       </nav>
   </dialog>
     <nav class="vn-desktop" aria-label="ناوبری اصلی">

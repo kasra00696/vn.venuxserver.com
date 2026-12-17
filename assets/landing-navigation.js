@@ -2,6 +2,7 @@
 
 const header = document.querySelector('.vn-nav');
 const menus = [...header.querySelectorAll('details')];
+const accountMenu = header.querySelector('.vn-account-menu');
 const drawer = header.querySelector('.vn-drawer');
 const mobileToggle = header.querySelector('.vn-mobile-toggle');
 const mobileViewport = matchMedia('(max-width: 920px)');
@@ -60,12 +61,15 @@ for (const menu of menus) {
     menu.addEventListener('toggle', () => {
         if (!menu.open) return;
         for (const other of menus) {
-            if (other !== menu && other.parentElement === menu.parentElement) other.open = false;
+            if (other !== menu && (other.parentElement === menu.parentElement || other === accountMenu || menu === accountMenu)) {
+                other.open = false;
+            }
         }
     });
 }
 
 document.addEventListener('click', event => {
+    if (accountMenu?.open && !accountMenu.contains(event.target)) accountMenu.open = false;
     if (!header.contains(event.target)) {
         for (const menu of menus) menu.open = false;
     }
