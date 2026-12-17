@@ -86,6 +86,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
   <link rel="stylesheet" href="/assets/tailwind.css">
   
   <link rel="stylesheet" href="/assets/css/client-layout.css">
+  <?php if (!empty($billingPage)): ?><link rel="stylesheet" href="/assets/css/client-billing.css?v=1"><?php endif; ?>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
   <link rel="stylesheet" href="/assets/venux-controls.css?v=1">

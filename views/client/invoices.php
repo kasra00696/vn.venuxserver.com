@@ -1,32 +1,38 @@
 <?php
 $pageTitle = 'صورتحساب‌ها و فاکتورها | ونوکس سرور';
+$billingPage = true;
+$hasOrders = $orders || $orderPage->number > 1;
 require_once __DIR__ . '/layout/header.php';
 ?>
 
-<div class="max-w-7xl mx-auto w-full space-y-6">
+<div class="billing-page">
   
-  <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <header class="billing-header">
     <div>
       <h1 class="text-lg sm:text-xl font-black text-[var(--text-primary)]">صورتحساب‌ها و فاکتورها</h1>
-      <p class="text-xs text-[var(--text-secondary)] mt-1">تاریخچه تراکنش‌های مالی، فاکتورهای دوره‌ای تمدید سرورها و پرداخت‌های درگاه بانکی</p>
+      <?php if ($hasOrders): ?>
+        <nav class="billing-links" aria-label="بخش‌های صورت‌حساب">
+          <a href="#invoice-list">فاکتورها</a>
+          <a href="#order-tracking">پیگیری سفارش‌ها</a>
+        </nav>
+      <?php endif; ?>
     </div>
 
-    <div class="p-3.5 px-5 rounded-xl bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center gap-3 self-end sm:self-auto">
+    <div class="billing-wallet">
       <div>
-        <span class="text-[10px] text-[var(--text-secondary)] block">موجودی کیف پول:</span>
-        <span class="text-sm font-bold vn-amount"><?= number_format($balanceToman) ?> تومان</span>
+        <span class="billing-label">موجودی کیف پول</span>
+        <strong class="vn-amount"><?= number_format($balanceToman) ?> تومان</strong>
       </div>
-      <a href="/client/wallet/topup" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition-colors">
-        شارژ حساب
-      </a>
+      <a href="/client/wallet/topup" class="billing-button billing-button-primary">افزایش موجودی</a>
     </div>
-  </div>
-
-  <?php require __DIR__ . '/partials/order-tracking.php'; ?>
+  </header>
 
   <!-- Invoices Table Container -->
-  <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
-    <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
+  <section id="invoice-list" class="billing-panel" aria-labelledby="invoice-title">
+    <header class="billing-panel-header">
+      <h2 id="invoice-title">فاکتورها</h2>
+      <form method="get" action="/client/invoices#invoice-list" class="billing-filter">
+      <?php if ($orderPage->number > 1): ?><input type="hidden" name="orders_page" value="<?= $orderPage->number ?>"><?php endif; ?>
       <label class="block text-sm">وضعیت فاکتور
         <select name="status" class="block rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
           <?php foreach (['' => 'همه', 'paid' => 'پرداخت شده', 'unpaid' => 'پرداخت نشده', 'cancelled' => 'لغو شده', 'refunded' => 'بازپرداخت شده'] as $value => $label): ?>
@@ -34,21 +40,21 @@ require_once __DIR__ . '/layout/header.php';
           <?php endforeach; ?>
         </select>
       </label>
-      <button type="submit" class="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-bold">اعمال فیلتر</button>
-    </form>
+      <button type="submit" class="billing-button">اعمال فیلتر</button>
+      </form>
+    </header>
     <?php if (empty($invoices)): ?>
       <div class="py-12 text-center space-y-4">
         <div class="w-14 h-14 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] mx-auto flex items-center justify-center text-[var(--text-muted)]">
           <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
         </div>
         <div>
-          <h3 class="text-sm font-extrabold text-[var(--text-primary)]">هیچ فاکتوری در حساب کاربری شما یافت نشد</h3>
-          <p class="text-xs text-[var(--text-secondary)] mt-1">کلیه فاکتورهای صادره جهت خرید و تمدید سرویس در این بخش ثبت خواهند شد.</p>
+          <h3 class="text-sm font-extrabold text-[var(--text-primary)]"><?= $status === '' ? 'هنوز فاکتوری صادر نشده است.' : 'فاکتوری با این وضعیت پیدا نشد.' ?></h3>
         </div>
       </div>
     <?php else: ?>
-      <div class="overflow-x-auto">
-        <table class="w-full text-right text-xs">
+      <div class="billing-table-wrap" tabindex="0" role="region" aria-labelledby="invoice-title">
+        <table class="billing-table">
           <thead>
             <tr class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-semibold">
               <th class="pb-3 pr-2">شماره فاکتور</th>
@@ -64,7 +70,7 @@ require_once __DIR__ . '/layout/header.php';
             <?php foreach ($invoices as $inv): ?>
               <tr class="hover:bg-[var(--bg-surface)]/60 transition-colors">
                 <td class="py-3.5 pr-2 font-mono font-bold text-[var(--accent-vivid)]">
-                  <?= htmlspecialchars($inv['invoice_number']) ?>
+                  <bdi dir="ltr"><?= htmlspecialchars($inv['invoice_number']) ?></bdi>
                 </td>
 
                 <td class="py-3.5 font-bold text-[var(--text-primary)]">
@@ -131,9 +137,12 @@ require_once __DIR__ . '/layout/header.php';
     $paginationKey = 'page';
     $paginationLabel = 'صفحه‌بندی فاکتورها';
     $paginationParams = ['orders_page' => $orderPage->number, 'status' => $status];
+    $paginationFragment = '#invoice-list';
     require dirname(__DIR__) . '/layout/pagination.php';
     ?>
-  </div>
+  </section>
+
+  <?php require __DIR__ . '/partials/order-tracking.php'; ?>
 
 </div>
 

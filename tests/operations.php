@@ -56,6 +56,8 @@ $db->update('vn_services', ['pending_operation' => null], 'id = ?', [$serviceId]
 renderPage('/admin/health', (new Admin\SystemController())->health(...));
 $_SESSION['flash_error'] = '<client notice>';
 $invoices = renderPage('/client/invoices', (new Client\BillingController())->invoices(...));
+check(str_contains($invoices, 'client-billing.css') && str_contains($invoices, 'billing-order-status')
+    && strpos($invoices, 'id="invoice-list"') < strpos($invoices, 'id="order-tracking"'), 'billing page and order history render');
 check(str_contains($invoices, '&lt;client notice&gt;') && !isset($_SESSION['flash_error'])
     && str_contains($invoices, '/assets/js/panel-theme.js'), 'shared client messages and theme');
 foreach (['mobile', 'desktop'] as $menu) {
