@@ -9,7 +9,4 @@ $buyerFaq = [
     ['برای انتقال دنیای فعلی چه مقدار فضا لازم دارم؟', 'حجم فایل دنیا، افزونه‌ها و نسخه‌های پشتیبان را جمع کنید و برای رشد نقشه فضای آزاد در نظر بگیرید. اگر رم کافی دارید ولی دنیا زیر بار کند می‌شود، پلن‌های رایزن را هم مقایسه کنید.'],
 ];
 
-require __DIR__ . '/partials/page-start.php';
-require __DIR__ . '/partials/choices.php';
-require __DIR__ . '/partials/guide.php';
-require __DIR__ . '/partials/page-end.php';
+require __DIR__ . '/partials/product-page.php';

@@ -7,7 +7,4 @@ $buyerFaq = [
     ['آیا پلن پایه تیم‌اسپیک رایگان است؟', 'پلن پایهٔ ۳۲ اسلات در این صفحه رایگان است. برای بررسی موجودی و شرایط فعال‌سازی، از کارت پلن وارد صفحه سفارش شوید.'],
 ];
 
-require __DIR__ . '/partials/page-start.php';
-require __DIR__ . '/partials/guide.php';
-require __DIR__ . '/partials/choices.php';
-require __DIR__ . '/partials/page-end.php';
+require __DIR__ . '/partials/product-page.php';

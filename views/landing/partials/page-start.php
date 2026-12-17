@@ -52,7 +52,7 @@ if ($product) {
 }
 require dirname(__DIR__, 2) . '/layout/header.php';
 ?>
-<div class="vn-wrap vn-landing<?= $home ? ' vn-landing-home' : ($category ? ' vn-landing-category' : '') ?>" data-family="<?= $escape($family) ?>">
+<div class="vn-wrap vn-landing<?= $home ? ' vn-landing-home' : ($category ? ' vn-landing-category' : '') ?><?= !empty($productGuideAnchor) ? ' vn-landing-product' : '' ?>" data-family="<?= $escape($family) ?>">
   <?php if (!$home): ?>
     <nav class="vn-crumb" aria-label="مسیر صفحه">
       <ol>
@@ -79,9 +79,7 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       <div class="vn-hero-actions">
         <a class="vn-btn vn-btn-primary" href="#choices"><?= $primary ?> <?= $icon('arrow') ?></a>
         <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="#products">تمام محصولات ونوکس سرور <?= $icon('arrow') ?></a>
-        <?php elseif ($category): ?><a class="vn-btn vn-btn-outline" href="#buying-guide">راهنمای انتخاب <?= $icon('book') ?></a>
-        <?php elseif ($slug === 'minecraft'): ?><a class="vn-btn vn-btn-outline" href="/minecraft-ryzen">مقایسه با ماینکرافت رایزن <?= $icon('arrow') ?></a>
-        <?php elseif ($slug === 'minecraft-ryzen'): ?><a class="vn-btn vn-btn-outline" href="/minecraft">مقایسه با پلن‌های زئون <?= $icon('arrow') ?></a>
+        <?php elseif ($category || !empty($productGuideAnchor)): ?><a class="vn-btn vn-btn-outline" href="#buying-guide">راهنمای انتخاب <?= $icon('book') ?></a>
         <?php elseif ($product): ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>
       </div>
     </div>

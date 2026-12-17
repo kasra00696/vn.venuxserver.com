@@ -9,7 +9,4 @@ $buyerFaq = [
     ['برای تمرین تیمی چند اسلات نیاز دارم؟', 'تعداد بازیکنان و ناظرانی را که هم‌زمان وصل می‌شوند حساب کنید. اگر محدودیت مشخصی برای اسلات یا افزونه‌های مسابقه دارید، ظرفیت پلن را پیش از سفارش از پشتیبانی بپرسید.'],
 ];
 
-require __DIR__ . '/partials/page-start.php';
-require __DIR__ . '/partials/choices.php';
-require __DIR__ . '/partials/guide.php';
-require __DIR__ . '/partials/page-end.php';
+require __DIR__ . '/partials/product-page.php';
