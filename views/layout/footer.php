@@ -26,7 +26,11 @@
       <div>
         <h2>حساب و پشتیبانی</h2>
         <ul>
-          <li><a href="<?= $accountUrl ?>"><?= $accountLabel ?></a></li>
+          <?php if ($accountSignedIn): ?>
+            <li><a href="/client">پنل کاربری</a></li>
+          <?php else: ?>
+            <li><a href="/auth/login">ورود به حساب</a></li>
+          <?php endif; ?>
           <li><a href="/client/tickets/new">ارسال تیکت</a></li>
           <li><a href="https://tracker.venuxserver.com/">ردیاب سرورهای بازی</a></li>
           <li><a href="https://mc.venuxserver.com/">سرور عمومی ماینکرفت</a></li>
