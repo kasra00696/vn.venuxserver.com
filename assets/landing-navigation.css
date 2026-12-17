@@ -143,8 +143,6 @@
 .vn-hero-photo { position: absolute; z-index: -2; inset-block: 0; inset-inline-end: 0; width: 64%; height: 100%; object-fit: cover; object-position: center; }
 .vn-hero-content { max-width: 55%; }
 .vn-hero-home .vn-hero-content { max-width: 56%; }
-.vn-eyebrow { margin: 0 0 21px; display: flex; gap: 9px; align-items: center; color: var(--hero-accent); font-size: .9rem; font-weight: 800; }
-.vn-eyebrow span { width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); background: currentColor; box-shadow: 0 0 16px currentColor; }
 .vn-hero h1 { margin: 0; max-width: 690px; font-size: clamp(2.2rem, 4.2vw, 4.1rem); font-weight: 900; line-height: 1.26; text-wrap: balance; }
 .vn-hero h1 em { font-style: normal; color: var(--hero-accent); }
 .vn-hero-home h1 { font-size: clamp(2.8rem, 5.2vw, 5.25rem); }
@@ -502,9 +500,32 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
     .vn-custom-build .vn-btn:hover .vn-icon, .vn-plan .vn-btn:hover .vn-icon { transform:translateX(-4px); }
 }
 
-.vn-category-links { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin-block-end:20px; }
-.vn-category-links .vn-btn { min-height:44px; padding:7px 12px; }
-.vn-category-links .vn-icon, .vn-guide-steps .vn-icon { color:var(--accent-vivid); }
+.vn-home-intros, .vn-home-categories, .vn-home-care { display:grid; gap:16px; }
+.vn-home-intros { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.vn-home-intro, .vn-home-categories a, .vn-home-care section {
+    background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:20px;
+}
+.vn-home-intro { overflow:hidden; }
+.vn-home-intro img { display:block; width:100%; height:clamp(128px,17vw,206px); object-fit:cover; }
+.vn-home-intro > div, .vn-home-care section { padding:clamp(18px,3vw,32px); }
+.vn-home-intro p, .vn-home-care p { margin:8px 0 0; color:var(--text-secondary); line-height:1.9; }
+.vn-home-categories { grid-template-columns:repeat(3,minmax(0,1fr)); margin-block-start:18px; }
+.vn-home-categories a { display:flex; align-items:center; gap:12px; padding:14px; }
+.vn-home-categories a > .vn-icon { margin-inline-start:auto; color:var(--accent-vivid); }
+.vn-home-categories a:hover { border-color:var(--border-hover); }
+.vn-home-products { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.vn-home-products .vn-card-body { gap:8px; padding:clamp(12px,2vw,20px); }
+.vn-home-products .vn-card-body h3 { font-size:clamp(.97rem,1.4vw,1.2rem); }
+.vn-home-care { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); align-items:stretch; }
+.vn-home-care h2 { font-size:clamp(1.15rem,2.1vw,1.55rem); }
+.vn-home-care h2 .vn-icon, .vn-guide-steps .vn-icon { color:var(--accent-vivid); }
+.vn-home-care .vn-hero-actions { margin-block-start:16px; }
+@media (max-width:920px) {
+    .vn-home-products { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:700px) {
+    .vn-home-intros, .vn-home-categories, .vn-home-care { grid-template-columns:1fr; }
+}
 .vn-guide-steps { padding:0; margin:15px 0; list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .vn-guide-steps li { padding:12px 14px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:12px; font-size:.91rem; }
 .vn-guide-steps p { margin-block-start:3px; }
