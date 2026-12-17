@@ -21,16 +21,26 @@
     </div>
   </section>
 
-  <?php if ($slug === 'vps-iran'): ?>
+  <?php if (in_array($slug, ['vps-iran', 'vps-iran-ryzen'], true)): ?>
+    <?php
+    $compareIntel = $slug === 'vps-iran-ryzen';
+    $comparisonImage = $compareIntel ? 'cloud' : 'ryzen';
+    ?>
     <aside class="vn-ryzen-promo" aria-labelledby="ryzen-promo-title">
-      <img src="/assets/services/landing-ryzen-960.webp"
-        srcset="/assets/services/landing-ryzen-480.webp 480w, /assets/services/landing-ryzen-960.webp 960w"
+      <img src="/assets/services/landing-<?= $comparisonImage ?>-960.webp"
+        srcset="/assets/services/landing-<?= $comparisonImage ?>-480.webp 480w, /assets/services/landing-<?= $comparisonImage ?>-960.webp 960w"
         sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 1352px) calc(100vw - 72px), 1280px"
         width="960" height="540" alt="" loading="lazy" decoding="async">
       <div>
+        <?php if ($compareIntel): ?>
+        <h2 id="ryzen-promo-title">سرور مجازی اقتصادی می‌خواهید؟</h2>
+        <p>پلن‌های اقتصادی سرور مجازی ایران را با پلن‌های رایزن این صفحه مقایسه کنید.</p>
+        <a class="vn-btn vn-btn-primary" href="/vps-iran#choices">مشاهدهٔ پلن‌های اینتل <?= $icon('arrow') ?></a>
+        <?php else: ?>
         <h2 id="ryzen-promo-title">سرور مجازی قوی‌تر می‌خواهید؟</h2>
         <p>اگر برای پروژه‌تان سرعت هر هسته اهمیت دارد، پلن‌های سرور مجازی رایزن ایران را با گزینه‌های اقتصادی این صفحه مقایسه کنید.</p>
         <a class="vn-btn vn-btn-primary" href="/vps-iran-ryzen#choices">مشاهدهٔ پلن‌های رایزن <?= $icon('arrow') ?></a>
+        <?php endif; ?>
       </div>
     </aside>
   <?php endif; ?>
