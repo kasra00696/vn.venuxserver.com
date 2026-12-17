@@ -16,6 +16,11 @@ class Router
         return $this->addRoute('GET', $path, $handler);
     }
 
+    public function head(string $path, $handler): self
+    {
+        return $this->addRoute('HEAD', $path, $handler);
+    }
+
     public function post(string $path, $handler): self
     {
         return $this->addRoute('POST', $path, $handler);
@@ -50,13 +55,9 @@ class Router
         return $this;
     }
 
-    /**
-     * اجرای مسیریابی بر اساس آدرس فعلی درخواست
-     */
-    public function dispatch(): void
+    public static function requestPath(): string
     {
-        $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-        $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $uri = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 
         // حذف زیرپوشه‌های پروژه در صورت نصب در ساب‌دایرکتوری
         $scriptName = dirname($_SERVER['SCRIPT_NAME'] ?? '');
@@ -64,7 +65,16 @@ class Router
             $uri = substr($uri, strlen($scriptName));
         }
 
-        $trimmedUri = trim($uri, '/');
+        return '/' . trim($uri, '/');
+    }
+
+    /**
+     * اجرای مسیریابی بر اساس آدرس فعلی درخواست
+     */
+    public function dispatch(): void
+    {
+        $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        $trimmedUri = ltrim(self::requestPath(), '/');
 
         foreach ($this->routes as $route) {
             if ($route['method'] !== $requestMethod) {

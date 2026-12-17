@@ -5,7 +5,8 @@ use VnServer\Core\PublicSite;
 
 foreach (PublicSite::paths() as $path) {
     $slug = ltrim($path, '/');
-    $router->get($path, static fn() => LandingController::show($slug));
+    $handler = static fn() => LandingController::show($slug);
+    $router->get($path, $handler)->head($path, $handler);
 }
 $router->get('/sitemap.xml', [PublicSite::class, 'sitemap']);
 $router->get('/robots.txt', [PublicSite::class, 'robots']);

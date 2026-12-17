@@ -10,15 +10,6 @@ define('VNSERVER_EXEC', true);
 // بافر خروجی جهت جلوگیری از هرگونه خطای Headers Already Sent
 ob_start();
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start([
-        'use_strict_mode' => 1, 'use_only_cookies' => 1, 'cookie_httponly' => 1,
-        'cookie_secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || in_array($_SERVER['SERVER_NAME'] ?? '', ['new.venuxserver.com', 'venuxserver.com'], true),
-        'cookie_samesite' => 'Lax',
-    ]);
-}
-
 // فعال‌سازی نمایش خطاها جهت عیب‌یابی شفاف و ممانعت از صفحه خاکستری HTTP 500
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
@@ -34,15 +25,36 @@ error_reporting(E_ALL);
 require_once __DIR__ . '/core/bootstrap.php';
 
 use VnServer\Core\Router;
+use VnServer\Core\PublicSite;
 
+$publicLanding = false;
 try {
+    $publicLanding = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
+        && in_array(Router::requestPath(), PublicSite::paths(), true);
+    $hasSessionCookie = isset($_COOKIE[session_name()]);
+
+    if (session_status() === PHP_SESSION_NONE && (!$publicLanding || $hasSessionCookie)) {
+        session_start([
+            'use_strict_mode' => 1, 'use_only_cookies' => 1, 'cookie_httponly' => 1,
+            'cookie_secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || in_array($_SERVER['SERVER_NAME'] ?? '', ['new.venuxserver.com', 'venuxserver.com'], true),
+            'cookie_samesite' => 'Lax',
+        ]);
+    }
+
+    if ($publicLanding && session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
     $router = new Router();
 
     require __DIR__ . '/routes/public.php';
-    require __DIR__ . '/routes/orders.php';
-    require __DIR__ . '/routes/auth.php';
-    require __DIR__ . '/routes/client.php';
-    require __DIR__ . '/routes/admin.php';
+    if (!$publicLanding) {
+        require __DIR__ . '/routes/orders.php';
+        require __DIR__ . '/routes/auth.php';
+        require __DIR__ . '/routes/client.php';
+        require __DIR__ . '/routes/admin.php';
+    }
 
     // اجرای روتر و تحویل خروجی
     $router->dispatch();
@@ -64,5 +76,10 @@ try {
     require __DIR__ . '/views/errors/500.php';
 }
 
-ob_end_flush();
+if ($publicLanding && empty($_SESSION['venux_user']) && http_response_code() === 200 && !ini_get('zlib.output_compression')) {
+    $html = ob_get_clean();
+    echo PublicSite::compressLanding($html);
+} else {
+    ob_end_flush();
+}
 

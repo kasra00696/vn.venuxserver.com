@@ -7,11 +7,16 @@ final class PublicSite
 
     public static function catalog(): array
     {
-        return require dirname(__DIR__) . '/catalog/services.php';
+        static $catalog;
+        return $catalog ??= require dirname(__DIR__) . '/catalog/services.php';
     }
 
     public static function paths(): array
     {
+        static $paths;
+        if ($paths !== null) {
+            return $paths;
+        }
         $paths = ['/'];
         foreach (self::catalog() as $slug => $group) {
             $paths[] = '/' . $slug;
@@ -25,6 +30,31 @@ final class PublicSite
     public static function urls(): array
     {
         return array_map(static fn(string $path): string => VNSERVER_BASE_URL . $path, self::paths());
+    }
+
+    public static function compressLanding(string $html): string
+    {
+        if (!function_exists('gzencode')) {
+            return $html;
+        }
+
+        $acceptEncoding = strtolower($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '');
+        preg_match_all('/(?:^|,)\s*(gzip|\*)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*(?=,|$)/',
+            $acceptEncoding, $encodings, PREG_SET_ORDER);
+        $quality = [];
+        foreach ($encodings as $encoding) {
+            $quality[$encoding[1]] = isset($encoding[2]) ? (float) $encoding[2] : 1;
+        }
+        if (($quality['gzip'] ?? $quality['*'] ?? 0) <= 0) {
+            return $html;
+        }
+
+        $compressed = gzencode($html, 5);
+        if ($compressed === false) {
+            return $html;
+        }
+        header('Content-Encoding: gzip');
+        return $compressed;
     }
 
     public static function robots(): void

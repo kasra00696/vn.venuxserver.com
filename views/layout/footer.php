@@ -4,7 +4,7 @@
     <div class="vn-footer-head">
       <div class="vn-footer-brand">
         <a class="vn-brand" href="/">
-          <img src="/assets/images/logo.png" width="42" height="42" alt="">
+          <img src="/assets/images/logo.png" width="42" height="42" alt="" loading="lazy">
           <span>ونوکس سرور<small dir="ltr">VENUXSERVER</small></span>
         </a>
 

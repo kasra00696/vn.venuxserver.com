@@ -26,8 +26,9 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <?php require __DIR__ . '/theme-init.php'; ?>
   <?php if (isset($heroSmall, $heroLarge)): ?>
-    <link rel="preload" as="image" href="<?= $escape($heroSmall) ?>" fetchpriority="high"
-      <?php if ($heroLarge !== $heroSmall): ?>imagesrcset="<?= $escape($heroSmall) ?> 480w, <?= $escape($heroLarge) ?> 960w" imagesizes="(max-width: 700px) 100vw, 1280px"<?php endif; ?>>
+    <link rel="preload" as="image" type="image/webp" fetchpriority="high"
+      <?php if ($heroSrcset): ?>imagesrcset="<?= $escape($heroSrcset) ?>" imagesizes="<?= $escape($heroSizes) ?>"
+      <?php else: ?>href="<?= $escape($heroSmall) ?>"<?php endif; ?>>
   <?php endif; ?>
   <title><?= $escape($pageTitle) ?></title>
   <?php if ($canonical): ?>
@@ -47,16 +48,11 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <link rel="icon" type="image/png" href="/assets/images/logo.png">
   <link rel="apple-touch-icon" href="/assets/images/logo.png">
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/fonts/vazirmatn.css">
+  <style><?php readfile(dirname(__DIR__, 2) . '/assets/fonts/vazirmatn.css'); ?></style>
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
-  <link rel="stylesheet" href="/assets/ui-type.css?v=1">
-  <link rel="stylesheet" href="/assets/venux-controls.css?v=1">
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-9-account-1">
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-10-account-1">
   <script src="/assets/landing-navigation.js?v=20261211-account-1" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261211" defer></script>
-  <?php if ($canonical && \VnServer\Controllers\Client\AuthController::shouldCheckPublicSession()): ?>
-    <script src="/assets/core-session.js" defer></script>
-  <?php endif; ?>
 </head>
 <body id="top" class="vn-site <?= !empty($configurator) ? 'vn-configurator' : '' ?>">
 <a class="vn-skip" href="#main-content">رفتن به محتوای اصلی</a>
@@ -91,7 +87,7 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   </div>
   <dialog class="vn-drawer" id="vn-drawer" aria-labelledby="vn-drawer-title">
     <div class="vn-drawer-head">
-      <a class="vn-brand" href="/" id="vn-drawer-title"><img src="/assets/images/logo.png" width="38" height="38" alt="">ونوکس سرور</a>
+      <a class="vn-brand" href="/" id="vn-drawer-title"><img src="/assets/images/logo.png" width="38" height="38" alt="" loading="lazy">ونوکس سرور</a>
       <form method="dialog"><button class="vn-drawer-close" aria-label="بستن منو" autofocus><?= $icon('close') ?></button></form>
     </div>
       <nav aria-label="ناوبری موبایل">

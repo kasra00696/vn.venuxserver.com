@@ -28,6 +28,14 @@ class LandingController
     {
         $page = $slug === '' ? 'index' : $slug;
         require dirname(__DIR__) . '/views/landing/' . $page . '.php';
+
+        header('Vary: Cookie', false);
+        header('Vary: Accept-Encoding', false);
+        if (session_status() === PHP_SESSION_NONE && !isset($_COOKIE[session_name()]) && empty($_SESSION)) {
+            header('Cache-Control: private, max-age=60');
+        } else {
+            header('Cache-Control: private, no-store');
+        }
     }
 
     public function calculateLivePrice(): void

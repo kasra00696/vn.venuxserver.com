@@ -1,0 +1,15 @@
+<IfModule mod_mime.c>
+    AddType image/webp .webp
+</IfModule>
+
+<IfModule mod_filter.c>
+    <IfModule mod_deflate.c>
+        AddOutputFilterByType DEFLATE text/css text/javascript application/javascript
+    </IfModule>
+</IfModule>
+
+<IfModule mod_headers.c>
+    <FilesMatch "^(?:landing-navigation\.(css|js)|scroll-navigation\.js|vazirmatn-(arabic|latin)\.woff2|landing-[a-z0-9-]+\.(jpg|webp)|logo\.png|enamad\.png)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>

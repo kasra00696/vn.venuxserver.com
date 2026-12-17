@@ -25,9 +25,12 @@ $media = [
 ];
 $cover = $media[$slug];
 $asset = static fn(string $image, int $width): string => '/assets/services/landing-' . $image . '-' . $width . '.jpg';
-$heroSmall = $asset($cover, 480);
-$heroLarge = $cover === 'voice' ? $heroSmall : $asset($cover, 960);
-$shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroLarge;
+$heroBase = '/assets/services/landing-' . $cover;
+$heroSmall = $heroBase . '-480.webp';
+$heroLarge = $cover === 'voice' ? $heroSmall : $heroBase . '-960.webp';
+$heroSrcset = $heroLarge === $heroSmall ? '' : $heroSmall . ' 480w, ' . $heroLarge . ' 960w';
+$heroSizes = '(max-width: 700px) calc(100vw - 32px), (max-width: 1352px) calc(64vw - 46px), 819px';
+$shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroBase . '-960.jpg';
 $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
     '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
@@ -61,7 +64,12 @@ require dirname(__DIR__, 2) . '/layout/header.php';
   <?php endif; ?>
 
   <header class="vn-hero <?= $home ? 'vn-hero-home' : '' ?>">
-    <img class="vn-hero-photo" src="<?= $heroSmall ?>" <?php if ($heroLarge !== $heroSmall): ?>srcset="<?= $heroSmall ?> 480w, <?= $heroLarge ?> 960w" sizes="(max-width: 700px) 100vw, 1280px"<?php endif; ?> alt="" fetchpriority="high">
+    <picture>
+      <source type="image/webp" <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php else: ?>srcset="<?= $escape($heroSmall) ?>"<?php endif; ?>>
+      <img class="vn-hero-photo" src="<?= $escape($heroBase) ?>-480.jpg"
+        <?php if ($heroSrcset): ?>srcset="<?= $escape($heroBase) ?>-480.jpg 480w, <?= $escape($heroBase) ?>-960.jpg 960w" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
+        alt="" fetchpriority="high">
+    </picture>
     <div class="vn-hero-content">
       <?php if ($home): ?><p class="vn-eyebrow"><span aria-hidden="true"></span> زیرساخت و میزبانی ونوکس</p><?php endif; ?>
       <h1><?= $home ? 'سرور مجازی و <br><em>گیم‌سرور</em> ونوکس' : $escape($title) ?></h1>

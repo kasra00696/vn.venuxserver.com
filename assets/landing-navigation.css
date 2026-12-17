@@ -235,6 +235,11 @@
 .vn-configurator .range-slider { width: 100%; accent-color: var(--accent-vivid); }
 .vn-configurator .vn-config-head { margin-block: 25px 42px; }
 
+.vn-focus { display: grid; gap: .55rem; margin-block: 1.2rem; padding: 1rem 1.25rem; border-inline-start: 4px solid var(--accent-vivid); border-radius: 1rem; background: var(--bg-surface); color: var(--text-primary); line-height: 1.9; overflow-wrap: anywhere; }
+.vn-focus h2 { font-weight: 800; }
+.vn-focus a { color: var(--accent-vivid); font-weight: 700; text-underline-offset: .3rem; }
+.vn-focus a:hover { text-decoration: underline; }
+
 @keyframes vn-rack-in {
     from { opacity: 0; transform: translateY(-36%) perspective(650px) rotateY(23deg) rotateZ(-5deg); }
     to { opacity: 1; transform: translateY(-45%) perspective(650px) rotateY(23deg) rotateZ(-5deg); }
@@ -351,7 +356,10 @@
 .vn-iran-topics details > p:last-child { margin-block-end:22px; }
 .vn-iran-os { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 28px; margin:16px var(--topic-padding) 12px; }
 .vn-iran-os h3 { margin:0; font-size:1rem; }
-.vn-ryzen-promo { margin-block:clamp(32px,5vw,64px) clamp(28px,4vw,52px); padding:clamp(22px,5vw,54px); border-radius:22px; color:#f8fafc; background:linear-gradient(270deg,#0b1528 12%,rgb(11 21 40 / 95%) 42%,rgb(11 21 40 / 72%)), #0b1528 url('/assets/services/landing-ryzen-960.jpg') left center / cover no-repeat; }
+.vn-ryzen-promo { position:relative; isolation:isolate; overflow:hidden; margin-block:clamp(32px,5vw,64px) clamp(28px,4vw,52px); padding:clamp(22px,5vw,54px); border-radius:22px; color:#f8fafc; background:#0b1528; }
+.vn-ryzen-promo img, .vn-ryzen-promo::before { position:absolute; inset:0; }
+.vn-ryzen-promo img { z-index:-2; width:100%; height:100%; object-fit:cover; object-position:left center; }
+.vn-ryzen-promo::before { content:""; z-index:-1; background:linear-gradient(270deg,#0b1528 12%,rgb(11 21 40 / 95%) 42%,rgb(11 21 40 / 72%)); }
 .vn-ryzen-promo h2 { margin:0; font-size:clamp(1.35rem,2.8vw,2.2rem); font-weight:900; }
 .vn-ryzen-promo p { max-inline-size:50ch; margin:8px 0 18px; color:#dde8f8; line-height:1.85; }
 .vn-ryzen-promo .vn-btn-primary { background:#90bcff; color:#0b1528; }
@@ -468,7 +476,8 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 .vn-monthly strong { font-size:clamp(1.35rem, 2.4vw, 2rem); font-weight:900; color:var(--accent-vivid); line-height:1.35; }
 .vn-monthly > span, .vn-quarterly { font-size:.8rem; color:var(--text-secondary); }
 .vn-quarterly { display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; margin-block-start:5px; }
-.vn-price-badge { display:inline-block; padding:2px 7px; background:#d8f4e3; color:#145336; font-weight:800; white-space:nowrap; }
+.vn-price-badge { display:inline-block; padding:2px 7px; border-radius:6px; background:#d8f4e3; color:#145336; font-weight:800; line-height:1.5; white-space:nowrap; }
+.vn-amount { font-variant-numeric:tabular-nums; letter-spacing:normal; }
 [data-theme="navy"] .vn-price-badge { background:#173930; color:#94efb5; }
 .vn-plan-details > summary { min-height:44px; padding:8px 11px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:9px; }
 .vn-plan-details[open] > summary { border-color:var(--border-hover); }

@@ -23,6 +23,10 @@
 
   <?php if ($slug === 'vps-iran'): ?>
     <aside class="vn-ryzen-promo" aria-labelledby="ryzen-promo-title">
+      <img src="/assets/services/landing-ryzen-960.webp"
+        srcset="/assets/services/landing-ryzen-480.webp 480w, /assets/services/landing-ryzen-960.webp 960w"
+        sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 1352px) calc(100vw - 72px), 1280px"
+        width="960" height="540" alt="" loading="lazy" decoding="async">
       <div>
         <h2 id="ryzen-promo-title">سرور مجازی قوی‌تر می‌خواهید؟</h2>
         <p>اگر برای پروژه‌تان سرعت هر هسته اهمیت دارد، پلن‌های سرور مجازی رایزن ایران را با گزینه‌های اقتصادی این صفحه مقایسه کنید.</p>
