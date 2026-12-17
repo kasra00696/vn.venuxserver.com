@@ -14,11 +14,13 @@ function applyTheme(theme) {
   }
 }
 
-function toggleTheme() {
-  const current = document.documentElement.dataset.theme || 'cream';
-  const next = current === 'cream' ? 'navy' : 'cream';
-  applyTheme(next);
-  try { localStorage.setItem('venux_theme', next); } catch {}
+function toggleTheme(button) {
+  animateThemeChange(button, () => {
+    const current = document.documentElement.dataset.theme || 'cream';
+    const next = current === 'cream' ? 'navy' : 'cream';
+    applyTheme(next);
+    try { localStorage.setItem('venux_theme', next); } catch {}
+  });
 }
 
 applyTheme(document.documentElement.dataset.theme || 'cream');

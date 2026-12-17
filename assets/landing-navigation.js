@@ -94,9 +94,11 @@ function setTheme(dark) {
 setTheme(document.documentElement.dataset.theme === 'navy');
 theme.hidden = false;
 theme.addEventListener('click', () => {
-    const dark = document.documentElement.dataset.theme !== 'navy';
-    setTheme(dark);
-    try { localStorage.setItem('venux_theme', dark ? 'navy' : 'cream'); } catch {}
+    animateThemeChange(theme, () => {
+        const dark = document.documentElement.dataset.theme !== 'navy';
+        setTheme(dark);
+        try { localStorage.setItem('venux_theme', dark ? 'navy' : 'cream'); } catch {}
+    });
 });
 window.addEventListener('storage', event => {
     if (event.key === 'venux_theme' && ['navy', 'cream'].includes(event.newValue)) {
