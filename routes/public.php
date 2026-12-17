@@ -8,6 +8,11 @@ foreach (PublicSite::paths() as $path) {
     $handler = static fn() => LandingController::show($slug);
     $router->get($path, $handler)->head($path, $handler);
 }
+$redirectHosting = static function (): void {
+    $query = $_SERVER['QUERY_STRING'] ?? '';
+    header('Location: /app-servers' . ($query !== '' ? '?' . $query : ''), true, 301);
+};
+$router->get('/hosting', $redirectHosting)->head('/hosting', $redirectHosting);
 $router->get('/sitemap.xml', [PublicSite::class, 'sitemap']);
 $router->get('/robots.txt', [PublicSite::class, 'robots']);
 $router->post('/api/pricing/calculate', [LandingController::class, 'calculateLivePrice']);

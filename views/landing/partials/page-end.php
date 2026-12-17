@@ -1,15 +1,17 @@
-  <?php if ($showCustomBuildInPageEnd ?? true): ?>
+  <?php if ($product && ($showCustomBuildInPageEnd ?? true)): ?>
     <?php require __DIR__ . '/custom-build.php'; ?>
   <?php endif; ?>
 
   <?php if ($showPurchaseGuidance ?? true): ?>
     <?php require __DIR__ . '/after-plans.php'; ?>
 
-    <aside class="vn-focus">
-      <h2>پلن‌های آمادهٔ خرید در پنل جدید</h2>
-      <p>پلن‌هایی که با برچسب «پنل قبلی» مشخص شده‌اند همچنان در همان پنل سفارش و پشتیبانی می‌شوند.</p>
-      <a href="/client/store">مشاهدهٔ فروشگاه</a>
-    </aside>
+    <?php if ($product): ?>
+      <aside class="vn-focus">
+        <h2>پلن‌های آمادهٔ خرید در پنل جدید</h2>
+        <p>پلن‌هایی که با برچسب «پنل قبلی» مشخص شده‌اند همچنان در همان پنل سفارش و پشتیبانی می‌شوند.</p>
+        <a href="/client/store">مشاهدهٔ فروشگاه</a>
+      </aside>
+    <?php endif; ?>
   <?php endif; ?>
 
   <section class="vn-faq vn-section" aria-labelledby="faq-title">

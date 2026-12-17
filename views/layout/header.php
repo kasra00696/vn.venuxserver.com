@@ -18,6 +18,7 @@ $siteUrl = defined('VNSERVER_BASE_URL') ? VNSERVER_BASE_URL : 'https://new.venux
 $canonical = isset($publicPath) ? $siteUrl . $publicPath : null;
 $shareImage = $siteUrl . ($shareImagePath ?? '/assets/images/logo.png');
 $navGroup = $parent ?? (!empty($category) ? $slug : null);
+$categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . str_replace("\u{200C}", ' ', $name);
 ?>
 <!DOCTYPE html>
 <html lang="fa-IR" dir="rtl">
@@ -50,7 +51,7 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <style><?php readfile(dirname(__DIR__, 2) . '/assets/fonts/vazirmatn.css'); ?></style>
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-11">
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261217-12">
   <script src="/assets/landing-navigation.js?v=20261217-theme" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261217" defer></script>
 </head>
@@ -98,7 +99,7 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
           <details class="vn-nav-group">
             <summary<?= $navGroup === $key ? ' class="is-current"' : '' ?>><?= $icon($familyIcons[$key]) ?><?= $escape($group[0]) ?></summary>
             <div class="vn-mobile-links">
-              <a href="/<?= $escape($key) ?>"<?= $currentPath === '/' . $key ? ' aria-current="page"' : '' ?>>همه خدمات <?= $escape($group[0]) ?></a>
+              <a href="/<?= $escape($key) ?>"<?= $currentPath === '/' . $key ? ' aria-current="page"' : '' ?>><?= $escape($categoryHomeLabel($group[0])) ?></a>
               <?php foreach ($group[3] as $path => $entry): ?>
                 <a href="/<?= $escape($path) ?>"<?= $currentPath === '/' . $path ? ' aria-current="page"' : '' ?>><?= $escape($entry[0]) ?></a>
               <?php endforeach; ?>
@@ -119,7 +120,7 @@ $navGroup = $parent ?? (!empty($category) ? $slug : null);
         <details class="vn-nav-group">
           <summary<?= $navGroup === $key ? ' class="is-current"' : '' ?>><?= $icon($familyIcons[$key]) ?><?= $escape($group[0]) ?></summary>
           <div class="vn-dropdown">
-            <a class="vn-dropdown-heading" href="/<?= $escape($key) ?>"<?= $currentPath === '/' . $key ? ' aria-current="page"' : '' ?>>همه خدمات <?= $escape($group[0]) ?> <?= $icon('arrow') ?></a>
+            <a class="vn-dropdown-heading" href="/<?= $escape($key) ?>"<?= $currentPath === '/' . $key ? ' aria-current="page"' : '' ?>><?= $escape($categoryHomeLabel($group[0])) ?> <?= $icon('arrow') ?></a>
             <?php foreach ($group[3] as $path => $entry): ?>
               <a href="/<?= $escape($path) ?>"<?= $currentPath === '/' . $path ? ' aria-current="page"' : '' ?>><?= $escape($entry[0]) ?></a>
             <?php endforeach; ?>

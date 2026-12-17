@@ -5,16 +5,13 @@
       'minecraft' => ['/minecraft-ryzen#choices', 'مقایسه با ماینکرافت رایزن', 'برای دنیای سنگین، مودپک یا بازیکنان بیشتر.'],
   ];
   foreach ($planCards as $plan):
-      $upgrade = $upgrades[$plan['service_path'] ?? $slug] ?? null;
+      $upgrade = $upgrades[$slug] ?? null;
       $orderLabel = ($plan['monthly_toman'] ?? null) === 0 ? 'ثبت سفارش رایگان' : 'قیمت و سفارش';
       if (parse_url($plan['url'], PHP_URL_HOST) === 'my.venuxserver.com') {
           $orderLabel .= ' در پنل قبلی';
       }
   ?>
     <article class="vn-plan">
-      <?php if (isset($plan['service_path'])): ?>
-        <a class="vn-plan-service" href="/<?= $escape($plan['service_path']) ?>"><?= $escape($plan['service_name']) ?><?= $icon('external') ?></a>
-      <?php endif; ?>
       <h3><bdi><?= $escape($fa($plan['name'])) ?></bdi></h3>
       <?php if (isset($plan['monthly_toman'])): ?>
         <div class="vn-plan-prices">

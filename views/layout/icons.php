@@ -29,4 +29,4 @@ $icon = static function (string $name): string {
 
     return '<svg class="vn-icon vn-icon-' . $name . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $paths[$name] . '</svg>';
 };
-$familyIcons = ['vps' => 'server', 'games' => 'game', 'hosting' => 'audio'];
+$familyIcons = ['vps' => 'server', 'games' => 'game', 'app-servers' => 'audio'];

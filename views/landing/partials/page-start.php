@@ -21,7 +21,7 @@ $media = [
     '' => 'cloud', 'vps' => 'cloud', 'vps-iran' => 'cloud', 'vps-iran-ryzen' => 'ryzen',
     'games' => 'minecraft', 'minecraft' => 'minecraft', 'minecraft-ryzen' => 'minecraft',
     'cs2' => 'cs2', 'cs-1.6' => 'cs16', 'vmp' => 'vmp', 'rust-ryzen' => 'ryzen',
-    'hosting' => 'voice', 'teamspeak' => 'voice', 'sinusbot' => 'voice', 'database' => 'cloud',
+    'app-servers' => 'voice', 'teamspeak' => 'voice', 'sinusbot' => 'voice', 'database' => 'cloud',
 ];
 $cover = $media[$slug];
 $asset = static fn(string $image, int $width): string => '/assets/services/landing-' . $image . '-' . $width . '.jpg';
@@ -35,7 +35,7 @@ $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
     '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
 ]);
-$primary = $home ? 'دیدن سرویس‌ها' : ($category ? 'مشاهده سرویس‌ها' : ($plans ? 'مقایسه پلن‌ها' : 'استعلام عرضه'));
+$primary = $home || $category ? 'مشاهده سرویس‌ها' : ($plans ? 'مقایسه پلن‌ها' : 'استعلام عرضه');
 $monthlyPrices = ($showStartingPrice ?? false) ? array_column($plans, 'monthly_toman') : [];
 $faq = [
     ['تفاوت سرور مجازی با گیم‌سرور چیست؟', 'با سرور مجازی برای اجرای برنامه‌ها و سرویس‌های مختلف به محیط سرور دسترسی دارید. گیم‌سرور برای یک بازی مشخص ارائه می‌شود و امکانات مدیریتی هر محصول در صفحه آن آمده است.'],
@@ -78,13 +78,12 @@ require dirname(__DIR__, 2) . '/layout/header.php';
         <p>شروع قیمت ماهانه از <strong><?= $fa(number_format(min($monthlyPrices), 0, '', '٬')) ?> تومان</strong></p>
       <?php endif; ?>
       <div class="vn-hero-actions">
-        <a class="vn-btn vn-btn-primary" href="<?= $home ? '#purchase-plans' : '#choices' ?>"><?= $home ? 'مشاهده پلن‌ها' : $primary ?> <?= $icon('arrow') ?></a>
+        <a class="vn-btn vn-btn-primary" href="#choices"><?= $primary ?> <?= $icon('arrow') ?></a>
         <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="/minecraft">پلن‌های ماینکرافت <?= $icon('arrow') ?></a>
           <a class="vn-btn vn-btn-outline" href="/cs2">پلن‌های سرور CS2 <?= $icon('arrow') ?></a>
-        <?php elseif ($category): ?><a class="vn-btn vn-btn-outline" href="#purchase-plans">پلن‌های قابل سفارش <?= $icon('arrow') ?></a>
         <?php elseif ($slug === 'minecraft'): ?><a class="vn-btn vn-btn-outline" href="/minecraft-ryzen">مقایسه با ماینکرافت رایزن <?= $icon('arrow') ?></a>
         <?php elseif ($slug === 'minecraft-ryzen'): ?><a class="vn-btn vn-btn-outline" href="/minecraft">مقایسه با پلن‌های زئون <?= $icon('arrow') ?></a>
-        <?php else: ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>
+        <?php elseif ($product): ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>
       </div>
     </div>
     <?php if ($home): ?>

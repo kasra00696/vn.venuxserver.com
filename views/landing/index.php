@@ -5,5 +5,11 @@ $landingDescription = 'در ونوکس سرور، پلن‌های سرور مج�
 
 require __DIR__ . '/partials/page-start.php';
 require __DIR__ . '/partials/guide.php';
-require __DIR__ . '/partials/purchase-plans.php';
+?>
+<nav class="vn-section vn-category-links" id="choices" aria-label="دسته‌های سرویس">
+  <?php foreach ($catalog as $path => $group): ?>
+    <a class="vn-btn vn-btn-neutral" href="/<?= $escape($path) ?>"><?= $icon($familyIcons[$path]) ?><?= $escape($group[0]) ?></a>
+  <?php endforeach; ?>
+</nav>
+<?php
 require __DIR__ . '/partials/page-end.php';
