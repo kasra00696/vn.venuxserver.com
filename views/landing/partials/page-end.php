@@ -4,6 +4,9 @@
     <a class="vn-btn vn-btn-primary" href="/client/store/custom">ساخت سرور شخصی <?= $icon('arrow') ?></a>
   </section>
 
+  <?php if ($showGuideHighlightsAfterPlans ?? false): ?>
+    <?php require __DIR__ . '/guide.php'; ?>
+  <?php endif; ?>
   <?php require __DIR__ . '/after-plans.php'; ?>
 
   <aside class="vn-focus">

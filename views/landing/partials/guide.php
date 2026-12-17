@@ -54,6 +54,7 @@ $highlightIndex = 0; ?>
     <div class="vn-guide-tile"><span class="vn-icon-chip"><?= $icon($highlightIcons[$highlightIndex++]) ?></span><h2><?= $escape($label) ?></h2><p><?= $escape($detail) ?></p></div>
   <?php endforeach; ?>
 </div>
+<?php if (!($showGuideHighlightsAfterPlans ?? false)): ?>
 <section class="vn-guide-copy" aria-labelledby="vn-guide-title">
   <h3 id="vn-guide-title"><?= $icon('book') ?><?= $escape($product && !$productGuide ? 'راهنمای انتخاب ' . $displayName : $guideTitle) ?></h3>
   <p><?= $escape($product && !$productGuide ? $product[3] . ' ' . $guideText : $guideText) ?></p>
@@ -64,3 +65,4 @@ $highlightIndex = 0; ?>
   </ul>
   <a class="vn-text-link" href="<?= $product ? '#choices' : '#purchase-plans' ?>"><?= $icon('arrow') ?> <?= $product && !$plans ? 'استعلام سرویس' : 'رفتن به پلن‌ها' ?></a>
 </section>
+<?php endif; ?>
