@@ -1,5 +1,9 @@
 const productDefaultModule = document.getElementById('product-form').dataset.defaultModule;
 
+document.getElementById('product-group-filter')?.addEventListener('change', event => {
+  event.currentTarget.form.requestSubmit();
+});
+
 (() => {
   const form = document.getElementById('product-form');
   const alertBox = document.getElementById('product-save-error');

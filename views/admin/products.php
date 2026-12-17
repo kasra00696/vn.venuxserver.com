@@ -179,7 +179,7 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-bold">
         <label class="min-w-0">
           گروه محصول
-          <select name="group" class="panel-field block w-full mt-1">
+          <select id="product-group-filter" name="group" class="panel-field block w-full mt-1">
             <option value="">همهٔ گروه‌ها</option>
             <option value="ungrouped"<?= $groupFilter === 'ungrouped' ? ' selected' : '' ?>>بدون گروه</option>
             <?php foreach ($groups as $grp): ?>
@@ -337,6 +337,6 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=2"></script>
+<script src="/assets/js/admin-products.js?v=3"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>
