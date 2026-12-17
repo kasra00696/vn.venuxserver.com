@@ -12,15 +12,27 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
 ?>
 
 <div class="max-w-7xl mx-auto w-full space-y-6">
+  <header class="pb-3 border-b border-[var(--border-subtle)]">
+    <h1 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">پیشخوان مدیریت</h1>
+    <p class="text-xs text-[var(--text-secondary)] mt-0.5">تراز مالی، سفارش‌ها و وضعیت سرویس‌ها</p>
+  </header>
+
   <?php if ($stalled): ?>
-    <section class="vn-focus">
-      <h2>سفارش‌های نیازمند پیگیری تحویل</h2>
-      <?php foreach (array_slice($stalled, 0, 5) as $row): ?>
-        <a href="/admin/services?tab=orders&amp;order=<?= (int)$row['id'] ?>#order-<?= (int)$row['id'] ?>">
-          سفارش #<?= (int)$row['id'] ?> · <?= (int)$row['minutes'] ?> دقیقه از تأیید پرداخت
-        </a>
-      <?php endforeach; ?>
-      <a href="/admin/services?tab=orders&amp;stalled=1">همهٔ سفارش‌های معطل</a>
+    <section class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-sm" aria-labelledby="stalled-orders-title">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 id="stalled-orders-title" class="text-sm font-bold text-[var(--text-primary)]">سفارش‌های نیازمند پیگیری تحویل</h2>
+        <a class="text-xs font-bold text-[var(--accent-vivid)] hover:underline" href="/admin/services?tab=orders&amp;stalled=1">همهٔ سفارش‌های معطل</a>
+      </div>
+      <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        <?php foreach (array_slice($stalled, 0, 5) as $row): ?>
+          <li>
+            <a class="block rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs hover:border-[var(--accent-vivid)]" href="/admin/services?tab=orders&amp;order=<?= (int)$row['id'] ?>#order-<?= (int)$row['id'] ?>">
+              <span class="font-bold text-[var(--accent-vivid)]">سفارش <bdi>#<?= (int)$row['id'] ?></bdi></span>
+              <span class="block text-[var(--text-secondary)]"><?= number_format((int)$row['minutes']) ?> دقیقه از تأیید پرداخت</span>
+            </a>
+          </li>
+        <?php endforeach; ?>
+      </ul>
     </section>
   <?php endif; ?>
   <?php if ($operations || $paymentReviews): ?>
@@ -46,20 +58,6 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
     </section>
   <?php endif; ?>
   
-  <!-- Section Header -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
-    <div>
-      <h1 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">پیشخوان مدیریت</h1>
-      <p class="text-xs text-[var(--text-secondary)] mt-0.5">تراز مالی، ترافیک سرورها و نظارت زنده بر اکوسیستم ونوکس سرور</p>
-    </div>
-    <div class="flex items-center gap-2 text-xs self-start sm:self-auto">
-      <span class="px-3 py-1 vn-badge bg-emerald-500/10 text-emerald-600 font-bold flex items-center gap-1.5 border border-emerald-500/20">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        پایش بلادرنگ (Realtime)
-      </span>
-    </div>
-  </div>
-
   <!-- 1. Stats Counter Cards -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     
@@ -117,63 +115,58 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
 
   </div>
 
-  <!-- 2. Dual Panel: Titanium Obsidian Invoicing Quadrant & System Overview Chart -->
+  <!-- 2. Financial Summary & System Overview -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
     
-    <!-- Left Box: WHMCS Invoicing Quadrant (Titanium Obsidian Rule: #0C1527 with #FFFFFF text) - Span 5 -->
-    <div class="lg:col-span-5 p-6 rounded-3xl bg-[#0C1527] text-white border border-slate-700/60 shadow-xl flex flex-col justify-between relative overflow-hidden">
-      <div class="absolute -top-10 -left-10 w-32 h-32 bg-blue-500/20 rounded-full blur-2xl pointer-events-none"></div>
-
-      <div>
-        <div class="flex items-center justify-between pb-3 border-b border-slate-700/60 mb-5">
-          <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-            <h3 class="text-xs font-extrabold text-white">تراز مالی و لجر تراکنش‌ها (WHMCS Invoicing)</h3>
-          </div>
-          <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30">
-            تومان ایران
-          </span>
+    <!-- Financial Summary -->
+    <div class="lg:col-span-5 min-w-0 p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)] mb-4">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+          <h3 class="text-xs font-bold text-[var(--text-primary)]">خلاصه مالی</h3>
         </div>
-
-        <div class="grid grid-cols-2 gap-3 mb-4">
-          <!-- Today -->
-          <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
-            <div class="text-base sm:text-lg font-black vn-amount text-emerald-400">
-              <?= number_format((int)($todayRevenueIrr / 10)) ?>
-            </div>
-            <div class="text-[11px] text-slate-400 font-bold mt-0.5">درآمد امروز</div>
-          </div>
-
-          <!-- This Month -->
-          <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
-            <div class="text-base sm:text-lg font-black vn-amount text-amber-400">
-              <?= number_format((int)($thisMonthRevenueIrr / 10)) ?>
-            </div>
-            <div class="text-[11px] text-slate-400 font-bold mt-0.5">این ماه</div>
-          </div>
-
-          <!-- This Year -->
-          <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
-            <div class="text-base sm:text-lg font-black vn-amount text-rose-400">
-              <?= number_format((int)($thisYearRevenueIrr / 10)) ?>
-            </div>
-            <div class="text-[11px] text-slate-400 font-bold mt-0.5">امسال</div>
-          </div>
-
-          <!-- Total All-Time -->
-          <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
-            <div class="text-base sm:text-lg font-black vn-amount text-cyan-300">
-              <?= number_format((int)($totalRevenueIrr / 10)) ?>
-            </div>
-            <div class="text-[11px] text-slate-400 font-bold mt-0.5">مجموع دریافتی</div>
-          </div>
-        </div>
+        <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+          تومان
+        </span>
       </div>
 
+      <div class="grid grid-cols-2 gap-3 flex-1">
+        <!-- Today -->
+        <div class="min-w-0 p-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col justify-center">
+          <div class="text-base sm:text-lg font-black vn-amount break-all text-[var(--text-primary)]">
+            <?= number_format((int)($todayRevenueIrr / 10)) ?>
+          </div>
+          <div class="text-[11px] text-[var(--text-secondary)] font-bold mt-0.5">درآمد امروز</div>
+        </div>
+
+        <!-- This Month -->
+        <div class="min-w-0 p-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col justify-center">
+          <div class="text-base sm:text-lg font-black vn-amount break-all text-[var(--text-primary)]">
+            <?= number_format((int)($thisMonthRevenueIrr / 10)) ?>
+          </div>
+          <div class="text-[11px] text-[var(--text-secondary)] font-bold mt-0.5">این ماه</div>
+        </div>
+
+        <!-- This Year -->
+        <div class="min-w-0 p-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col justify-center">
+          <div class="text-base sm:text-lg font-black vn-amount break-all text-[var(--text-primary)]">
+            <?= number_format((int)($thisYearRevenueIrr / 10)) ?>
+          </div>
+          <div class="text-[11px] text-[var(--text-secondary)] font-bold mt-0.5">امسال</div>
+        </div>
+
+        <!-- Total All-Time -->
+        <div class="min-w-0 p-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col justify-center">
+          <div class="text-base sm:text-lg font-black vn-amount break-all text-[var(--text-primary)]">
+            <?= number_format((int)($totalRevenueIrr / 10)) ?>
+          </div>
+          <div class="text-[11px] text-[var(--text-secondary)] font-bold mt-0.5">مجموع دریافتی</div>
+        </div>
+      </div>
     </div>
 
-    <!-- Right Box: System Overview Chart.js Canvas - Span 7 -->
-    <div class="lg:col-span-7 p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm flex flex-col justify-between">
+    <!-- System Overview Chart -->
+    <div class="lg:col-span-7 min-w-0 p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm flex flex-col justify-between">
       
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--border-subtle)]">
         <div class="flex items-center gap-2">
@@ -182,7 +175,7 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
         </div>
 
         <!-- Period Filter Tabs -->
-        <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs">
+        <div class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs">
           <button type="button" class="chart-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--accent-vivid)] text-white cursor-pointer" data-period="today">امروز</button>
           <button type="button" class="chart-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer" data-period="month">۲۸ روز گذشته</button>
           <button type="button" class="chart-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer" data-period="year">۱۲ ماه اخیر</button>
@@ -193,10 +186,6 @@ $totalRevenueIrr     = (int)($totalRevenueIrr ?? ($thisYearRevenueIrr * 2));
         <canvas id="systemOverviewChart"></canvas>
       </div>
 
-      <div class="flex items-center justify-between text-[10px] text-[var(--text-muted)] pt-3 border-t border-[var(--border-subtle)]">
-        <span>پایش ترافیک و فروش</span>
-        <span class="font-mono">Real-time Metrics</span>
-      </div>
     </div>
 
   </div>
