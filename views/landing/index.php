@@ -90,32 +90,6 @@ foreach ($catalog as $familyKey => $group) {
   </div>
 </section>
 
-<section class="vn-section" aria-labelledby="venux-sites-title">
-  <h2 id="venux-sites-title">سایت‌های مجموعهٔ ونوکس</h2>
-  <div class="vn-guide-grid">
-    <a class="vn-guide-tile" href="https://mc.venuxserver.com/">
-      <span class="vn-icon-chip"><?= $icon('game') ?></span>
-      <h3>سرور عمومی ماینکرفت <?= $icon('external') ?></h3>
-      <p>سایت سرور عمومی ماینکرفت ونوکس</p>
-    </a>
-    <a class="vn-guide-tile" href="https://vstorage.venuxserver.com/">
-      <span class="vn-icon-chip"><?= $icon('disk') ?></span>
-      <h3><bdi>VStorage</bdi> <?= $icon('external') ?></h3>
-      <p>سرویس ذخیره‌سازی ونوکس</p>
-    </a>
-    <div class="vn-guide-tile">
-      <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
-      <h3>ونوکس مارکت</h3>
-      <p>در حال راه‌اندازی</p>
-    </div>
-    <a class="vn-guide-tile" href="https://gametracker.ir/">
-      <span class="vn-icon-chip"><?= $icon('server') ?></span>
-      <h3><bdi>GameTracker.ir</bdi> <?= $icon('external') ?></h3>
-      <p>ردیاب سرورهای بازی</p>
-    </a>
-  </div>
-</section>
-
 <section class="vn-section" aria-labelledby="why-venux-title">
   <h2 id="why-venux-title">چرا ونوکس سرور؟</h2>
   <div class="vn-guide-grid vn-guide-three vn-home-benefits">
@@ -146,6 +120,33 @@ foreach ($catalog as $familyKey => $group) {
   <div>
     <h2 id="home-refund-title">امکان بازگشت وجه</h2>
     <p>امکان بازگشت وجه برای بعضی سرویس‌ها، از جمله سرورهای مجازی ایران، طبق شرایط همان سرویس وجود دارد. برای اطلاع از مهلت و شرایط بازپرداخت پلن موردنظر، پیش از سفارش از پشتیبانی بپرسید.</p>
+  </div>
+</section>
+
+<section class="vn-section vn-projects" aria-labelledby="venux-sites-title">
+  <div class="vn-section-head">
+    <h2 id="venux-sites-title">ابزارها و کامیونیتی‌های آنلاین ونوکس سرور</h2>
+  </div>
+  <div class="vn-card-grid vn-project-grid">
+    <article class="vn-guide-tile vn-project-card">
+      <h3><span class="vn-icon-chip"><?= $icon('server') ?></span> ردیاب سرورهای بازی</h3>
+      <p>در <bdi>GameTracker.ir</bdi> سرورهای بازی را پیدا کنید و وضعیت آن‌ها را بررسی کنید.</p>
+      <a class="vn-btn vn-btn-primary" href="https://gametracker.ir/">ورود به <bdi>GameTracker.ir</bdi> <?= $icon('external') ?></a>
+    </article>
+    <article class="vn-guide-tile vn-project-card">
+      <h3><span class="vn-icon-chip"><?= $icon('game') ?></span> سرور عمومی ماینکرفت ونوکس</h3>
+      <p>خبرها و به‌روزرسانی‌های سرور عمومی ماینکرفت را بخوانید و اطلاعات ورود به بازی را در سایت سرور ببینید.</p>
+      <a class="vn-btn vn-btn-primary" href="https://mc.venuxserver.com/">ورود به سایت ماینکرفت <?= $icon('external') ?></a>
+    </article>
+    <article class="vn-guide-tile vn-project-card">
+      <h3><span class="vn-icon-chip"><?= $icon('disk') ?></span> <bdi>VStorage</bdi></h3>
+      <p>برای آشنایی با سرویس ذخیره‌سازی ونوکس، به وب‌سایت <bdi>VStorage</bdi> بروید.</p>
+      <a class="vn-btn vn-btn-primary" href="https://vstorage.venuxserver.com/">ورود به <bdi>VStorage</bdi> <?= $icon('external') ?></a>
+    </article>
+    <article class="vn-guide-tile vn-project-card">
+      <h3><span class="vn-icon-chip"><?= $icon('receipt') ?></span> ونوکس مارکت</h3>
+      <p>در حال راه‌اندازی</p>
+    </article>
   </div>
 </section>
 

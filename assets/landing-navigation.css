@@ -528,12 +528,21 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 .vn-support-card .vn-card-link { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding-block-start:13px; border-block-start:1px solid var(--border-subtle); }
 .vn-home-refund { display:flex; align-items:start; gap:14px; margin-block-start:18px; padding:clamp(16px,2.5vw,26px); }
 .vn-home-refund h2 { margin:0; font-size:clamp(1.05rem,2vw,1.25rem); }
+.vn-projects .vn-section-head { display:block; text-align:center; }
+.vn-project-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.vn-project-card {
+    display:flex; flex-direction:column; align-items:start; gap:12px;
+    min-inline-size:0; padding:clamp(18px,3vw,30px); border-block-start:3px solid var(--accent-vivid);
+}
+.vn-project-card h3 { line-height:1.55; }
+.vn-project-card p { margin:0; }
+.vn-project-card .vn-btn { margin-block-start:auto; }
 .vn-guide-steps .vn-icon { color:var(--accent-vivid); }
 @media (max-width:920px) {
     .vn-home-products { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:700px) {
-    .vn-home-intros, .vn-home-categories, .vn-category-benefits, .vn-support-grid { grid-template-columns:1fr; }
+    .vn-home-intros, .vn-home-categories, .vn-category-benefits, .vn-support-grid, .vn-project-grid { grid-template-columns:1fr; }
 }
 @media (max-width:520px) {
     .vn-landing-category[data-family="vps"] .vn-category-products { grid-template-columns:1fr; }
