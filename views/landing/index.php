@@ -25,6 +25,8 @@ $serviceSummaries = [
     'sinusbot' => 'برای پخش خودکار موسیقی در کانال صوتی، شرایط میزبانی بات را بررسی کنید.',
     'database' => 'برای نگهداری داده‌های سایت یا بازی، شرایط میزبانی موتور پایگاه دادهٔ موردنیازتان را بررسی کنید.',
 ];
+$productImageSizes = '(max-width: 360px) calc(100vw - 34px), (max-width: 700px) calc(50vw - 27px), '
+    . '(max-width: 920px) calc(50vw - 47px), (max-width: 1352px) calc(25vw - 33.5px), 304.5px';
 $orderableServices = [];
 $inquiryServices = [];
 foreach ($catalog as $familyKey => $group) {
@@ -77,11 +79,15 @@ foreach ($catalog as $familyKey => $group) {
     <h2 id="products-title">تمام محصولات ونوکس سرور</h2>
   </div>
   <div class="vn-card-grid vn-home-products">
-    <?php foreach ($orderableServices + $inquiryServices as $path => [$familyKey, $entry]): ?>
+    <?php foreach ($orderableServices + $inquiryServices as $path => [$familyKey, $entry]):
+        $imageBase = '/assets/services/product-cards/' . $escape($path);
+    ?>
       <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>"
         aria-labelledby="product-<?= $escape($path) ?> product-action-<?= $escape($path) ?>" aria-describedby="product-summary-<?= $escape($path) ?>">
         <div class="vn-card-media">
-          <img src="/assets/services/product-cards/<?= $escape($path) ?>.webp" width="900" height="400" loading="lazy" decoding="async" alt="">
+          <img src="<?= $imageBase ?>.webp?v=2"
+            srcset="<?= $imageBase ?>-216.webp 216w, <?= $imageBase ?>.webp?v=2 360w"
+            sizes="<?= $escape($productImageSizes) ?>" width="360" height="160" loading="lazy" decoding="async" alt="">
         </div>
         <div class="vn-card-body">
           <h3 id="product-<?= $escape($path) ?>"><?= $escape($entry[0]) ?></h3>
