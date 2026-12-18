@@ -53,7 +53,7 @@ final class StoreController extends ClientController
                        pt.base_fee_irr
                 FROM `vn_products` p
                 LEFT JOIN `vn_pricing_templates` pt ON p.pricing_template_id = pt.id
-                WHERE p.group_id = ? AND p.is_active = 1
+                WHERE p.group_id = ? AND p.is_active = 1 AND p.custom_only = 0
                 ORDER BY p.sort_order ASC, p.id ASC
             ", [$activeGroup['id']]);
         }

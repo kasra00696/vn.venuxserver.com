@@ -62,7 +62,9 @@ $resources = [
     <h2 id="custom-summary-title">خلاصهٔ سفارش</h2>
     <dl class="custom-order-details">
       <div><dt>گروه محصول</dt><dd><?= htmlspecialchars($group['name']) ?></dd></div>
-      <div><dt>پلن پایه</dt><dd><?= htmlspecialchars($baseProduct['name']) ?></dd></div>
+      <?php if (empty($baseProduct['custom_only'])): ?>
+        <div><dt>پلن پایه</dt><dd><?= htmlspecialchars($baseProduct['name']) ?></dd></div>
+      <?php endif; ?>
     </dl>
     <label class="custom-order-cycle">
       دورهٔ پرداخت
@@ -75,6 +77,9 @@ $resources = [
     <div class="custom-order-total">
       <span>مبلغ دوره</span>
       <output data-quote-price aria-live="polite">در مرحلهٔ بعد محاسبه می‌شود.</output>
+      <?php if (!empty($baseProduct['custom_only'])): ?>
+        <small>هزینهٔ احتمالی گزینه‌های تحویل در بازبینی سفارش محاسبه می‌شود.</small>
+      <?php endif; ?>
     </div>
     <p data-quote-status role="status" class="custom-order-status" hidden></p>
     <button data-quote-retry type="button" class="custom-order-retry" hidden>استعلام دوباره</button>

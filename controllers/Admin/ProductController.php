@@ -9,6 +9,7 @@ use VnServer\Core\PricingEngine;
 use VnServer\Core\PageWindow;
 use VnServer\Core\ProductRemoval;
 use VnServer\Core\Router;
+use VnServer\Core\SalesCatalog;
 
 final class ProductController extends AdminController
 {
@@ -21,7 +22,7 @@ final class ProductController extends AdminController
         $groupFilter = $filters['group'] ?? '';
         $statusFilter = $filters['status'] ?? '';
         $query = $filters['q'] ?? '';
-        $conditions = ['p.archived_at IS NULL'];
+        $conditions = ['p.archived_at IS NULL', 'p.custom_only = 0'];
         $params = [];
         if ($groupFilter === 'ungrouped') {
             $conditions[] = 'g.id IS NULL';
@@ -43,7 +44,7 @@ final class ProductController extends AdminController
             FROM `vn_products` p
             LEFT JOIN `vn_product_groups` g ON p.group_id = g.id';
         $where = ' WHERE ' . implode(' AND ', $conditions);
-        $totalProducts = (int)$this->db->fetchColumn('SELECT COUNT(*) FROM vn_products WHERE archived_at IS NULL');
+        $totalProducts = (int)$this->db->fetchColumn('SELECT COUNT(*) FROM vn_products WHERE archived_at IS NULL AND custom_only = 0');
         $resultCount = $filters ? (int)$this->db->fetchColumn('SELECT COUNT(*)' . $catalog . $where, $params) : $totalProducts;
         $page = new PageWindow($_GET['page'] ?? null);
         $products = $page->rows($this->db->fetchAll("
@@ -55,7 +56,7 @@ final class ProductController extends AdminController
 
         $groups = $this->db->fetchAll("
             SELECT g.*,
-                   (SELECT COUNT(*) FROM `vn_products` p WHERE p.group_id = g.id) as products_count,
+                   (SELECT COUNT(*) FROM `vn_products` p WHERE p.group_id = g.id AND p.custom_only = 0) as products_count,
                    t.name as custom_template_name
             FROM `vn_product_groups` g
             LEFT JOIN `vn_pricing_templates` t ON g.custom_pricing_template_id = t.id
@@ -76,7 +77,7 @@ final class ProductController extends AdminController
 
         $rates = $this->db->fetchAll("SELECT * FROM `vn_resource_rates` ORDER BY `id` ASC");
         $customPresets = $this->db->fetchAll("SELECT id, group_id, name, module, server_id FROM vn_products
-            WHERE is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0 ORDER BY sort_order, id");
+            WHERE is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0 AND custom_only = 0 ORDER BY sort_order, id");
 
         require dirname(__DIR__, 2) . '/views/admin/products.php';
     }
@@ -264,8 +265,8 @@ final class ProductController extends AdminController
 
         try {
             if ($id) {
-                $updated = $this->db->update('vn_products', $data, 'id = ? AND archived_at IS NULL', [$id]);
-                if (!$updated && !$this->db->fetchOne('SELECT id FROM vn_products WHERE id = ? AND archived_at IS NULL', [$id])) {
+                $updated = $this->db->update('vn_products', $data, 'id = ? AND archived_at IS NULL AND custom_only = 0', [$id]);
+                if (!$updated && !$this->db->fetchOne('SELECT id FROM vn_products WHERE id = ? AND archived_at IS NULL AND custom_only = 0', [$id])) {
                     $fail('این محصول دیگر در فهرست محصولات نیست.', 404);
                 }
                 $_SESSION['flash_success'] = "پلن '{$name}' با موفقیت ویرایش شد.";
@@ -319,7 +320,7 @@ final class ProductController extends AdminController
         }
         $registry = new ModuleRegistry($this->db);
         $plans = $this->db->fetchAll("SELECT * FROM vn_products WHERE group_id = ? AND module = ?
-            AND is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0
+            AND is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0 AND custom_only = 0
             ORDER BY sort_order, id", [$groupId, $module]);
         $preset = null;
         foreach ($plans as $plan) {
@@ -355,7 +356,12 @@ final class ProductController extends AdminController
             }
             $examples[$type] = ['initial' => $initial, 'limits' => $limits];
         }
-        return ['name' => $preset['name'] ?? null, 'defaults' => $defaults, 'examples' => $examples];
+        return [
+            'name' => $preset['name'] ?? null,
+            'standalone' => !$preset && $driver::supportsStandaloneCustomBuild(),
+            'defaults' => $defaults,
+            'examples' => $examples,
+        ];
     }
 
     public function previewGroup(): void
@@ -441,13 +447,22 @@ final class ProductController extends AdminController
             'is_active'                  => $isActive
         ];
 
-        if ($id) {
-            $this->db->update('vn_product_groups', $data, 'id = ?', [$id]);
-            $_SESSION['flash_success'] = "گروه محصول '{$name}' ویرایش شد.";
-        } else {
-            $this->db->insert('vn_product_groups', $data);
-            $_SESSION['flash_success'] = "گروه محصول جدید '{$name}' ایجاد گردید.";
+        $editing = (bool)$id;
+        $this->db->beginTransaction();
+        try {
+            if ($editing) {
+                $this->db->fetchOne('SELECT id FROM vn_products WHERE slug = ? AND custom_only = 1 FOR UPDATE', [':custom-group:' . $id]);
+                $this->db->update('vn_product_groups', $data, 'id = ?', [$id]);
+            } else {
+                $id = $this->db->insert('vn_product_groups', $data);
+            }
+            SalesCatalog::syncGroupProducts($this->db->getPdo(), $id);
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
         }
+        $_SESSION['flash_success'] = $editing ? "گروه محصول '{$name}' ویرایش شد." : "گروه محصول جدید '{$name}' ایجاد گردید.";
 
         header('Location: ' . $redirectUrl);
         exit;

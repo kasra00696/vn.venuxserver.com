@@ -168,13 +168,20 @@ function previewGroup() {
       const result = await response.json();
       if (signal.aborted) return;
       if (!response.ok || !result.success) throw new Error(result.message || 'پیش‌نمایش در دسترس نیست.');
-      baseSummary.textContent = result.name ? 'نمونه بر اساس پلن «' + result.name + '» است.' : 'برای فروش، یک پلن دوره‌ای فعال به این گروه اضافه کنید.';
+      if (result.name) {
+        baseSummary.textContent = 'نمونه بر اساس پلن «' + result.name + '» است.';
+      } else if (result.standalone) {
+        baseSummary.textContent = 'سفارش مستقیماً از تنظیمات گروه ساخته می‌شود. گزینه‌های تحویل از ماژول سرور مقصد می‌آیند.';
+      } else {
+        baseSummary.textContent = 'این ماژول برای تحویل به یک پلن پایهٔ سازگار نیاز دارد.';
+      }
       const examples = Object.entries(result.examples);
       const lines = examples.map(([type, {initial}]) =>
         type.toUpperCase() + ' · ' + formatBuildNumber(initial.cpu) + ' هسته، ' +
         formatBuildNumber(initial.ram_gb) + ' گیگابایت رم و ' + formatBuildNumber(initial.disk_gb) + ' گیگابایت دیسک'
       );
-      buildPreview.textContent = ['مشتری در شروع این ترکیب را می‌بیند', ...lines].join('\n');
+      const title = result.name || result.standalone ? 'منابع پیشنهادی فرم سفارش' : 'نمونهٔ منابع پس از اتصال پلن پایه';
+      buildPreview.textContent = [title, ...lines].join('\n');
       updateIntervals(Object.keys(result.examples));
       const limits = examples[0]?.[1].limits ?? {};
       for (const [key, range] of Object.entries(limits)) {

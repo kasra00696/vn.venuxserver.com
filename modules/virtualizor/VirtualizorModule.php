@@ -198,6 +198,46 @@ class VirtualizorModule extends BaseServiceModule
         return $id > 0 && isset($templates[$virt][$id]) ? null : 'سیستم‌عامل در پنل مقصد تأیید نشد.';
     }
 
+    public static function supportsStandaloneCustomBuild(): bool
+    {
+        return true;
+    }
+
+    public function standaloneCustomConfig(): array
+    {
+        return $this->withOperatingSystems(['virt_type' => 'kvm', 'os_map' => []]);
+    }
+
+    public function withOperatingSystems(array $config): array
+    {
+        $liveTemplates = $this->operatingSystemTemplates();
+        $templates = $liveTemplates[$config['virt_type']] ?? [];
+        if (!$templates) {
+            throw new \DomainException('قالب سیستم‌عامل از سرور مقصد دریافت نشد.');
+        }
+        $catalog = $this->db->fetchAll('SELECT slug, name FROM vn_os_templates WHERE is_active = 1');
+        $map = $this->resolveOsMap($templates, $catalog, $config['os_map']);
+        $mapped = array_flip($map);
+        $additional = [];
+        foreach ($templates as $id => $template) {
+            if (isset($mapped[$id])) {
+                continue;
+            }
+            $slug = 'virtualizor-os-' . $id;
+            $map[$slug] = $id;
+            $additional[$slug] = [
+                'slug' => $slug,
+                'name' => $template['name'],
+                'family' => stripos(($template['distro'] ?? '') . ' ' . $template['name'], 'win') !== false
+                    ? 'windows' : 'linux',
+                'price_extra_irr' => 0,
+            ];
+        }
+        $config['os_map'] = $config['os_map_overrides'] = $map;
+        $config['virtualizor_os_templates'] = $additional;
+        return $config;
+    }
+
     public static function customBuildFields(): array
     {
         return [

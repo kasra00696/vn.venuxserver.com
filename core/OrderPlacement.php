@@ -28,6 +28,9 @@ final class OrderPlacement
             if (!$lockedProduct) {
                 throw new \DomainException('این محصول دیگر برای سفارش در دسترس نیست.');
             }
+            if (!empty($lockedProduct['custom_only']) && empty($specs['is_custom'])) {
+                throw new \DomainException('این محصول فقط برای سفارش سفارشی فعال است.');
+            }
             if (!empty($specs['is_custom'])) {
                 $group = $this->db->fetchOne('SELECT * FROM vn_product_groups WHERE id = ? FOR UPDATE', [$lockedProduct['group_id']]);
                 if (!$group || !$group['is_active'] || !$group['allow_custom_specs'] || $lockedProduct['is_free'] || $lockedProduct['is_onetime']

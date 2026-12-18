@@ -55,7 +55,7 @@ register_shutdown_function(static function () use ($pdo, $name) {
 });
 $pdo->exec("USE $name");
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === [1,2,3,4,5,6,7,8,9,10,11] && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === [1,2,3,4,5,6,7,8,9,10,11,12] && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -299,3 +299,44 @@ check($snapshot['server_id'] === $node && json_decode($snapshot['module_config']
     'Custom order retains selected server and applied module configuration');
 $db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"backups":5}}'], 'id = ?', [$group]);
 check(rejected($customOrder), 'Custom order rejects group changes before reservation');
+
+$standaloneNode = $db->insert('vn_module_servers', [
+    'name' => 'Standalone fixture', 'module' => 'virtualizor', 'hostname' => '127.0.0.1',
+    'port' => 34928, 'is_ssl' => 0, 'api_key' => 'fixture', 'api_secret' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
+]);
+$standaloneGroup = $db->insert('vn_product_groups', [
+    'name' => 'Group with no plans', 'slug' => 'standalone-fixture', 'module' => 'virtualizor',
+    'server_id' => $standaloneNode, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
+    'custom_settings' => '{"bounds":{"cpu":{"default":3}},"module_overrides":{"swap_mb":512}}',
+]);
+$db->query('DELETE FROM vn_schema_migrations WHERE version = 12');
+check($migrations->run() === [12], 'Migration enables direct custom orders for existing groups with no plans');
+SalesCatalog::syncGroupProducts($pdo, $standaloneGroup);
+$standaloneProducts = $catalog->customProducts($standaloneGroup);
+check(count($standaloneProducts) === 1 && !$catalog->isReady($standaloneProducts[0])
+    && $standaloneProducts[0]['server_id'] === $standaloneNode, 'Direct custom identity is stable and cannot be sold as a fixed plan');
+$standalonePath = SalesCatalog::customUrl('standalone-fixture', $standaloneNode);
+$standalonePage = renderPage($standalonePath, $router->dispatch(...));
+check(str_contains($standalonePage, 'data-resource-quote') && !str_contains($standalonePage, 'پلن پایه'),
+    'Existing group without products renders a standalone resource form');
+$priorCredential = getenv('VNSERVER_CREDENTIAL_KEY');
+putenv('VNSERVER_CREDENTIAL_KEY=' . base64_encode(random_bytes(32)));
+$standalone = $standaloneProducts[0];
+$standaloneCheckout = renderPage('/order/checkout?' . http_build_query([
+    'product' => $standalone['slug'], 'custom_server_id' => $standaloneNode, 'os_template' => 'virtualizor-os-900',
+] + $resources), $router->dispatch(...));
+putenv($priorCredential === false ? 'VNSERVER_CREDENTIAL_KEY' : 'VNSERVER_CREDENTIAL_KEY=' . $priorCredential);
+check(str_contains($standaloneCheckout, 'name="checkout_key"') && str_contains($standaloneCheckout, 'Fixture Linux'),
+    'Standalone checkout loads operating systems from its module server');
+$standaloneSession = end($_SESSION['order_checkouts']);
+$standalonePrice = $quotes->calculate($standalone, $resources);
+$standalonePrice['custom_preset_source'] = $standalone['module_config'];
+$standalone['module_config'] = $standaloneSession['standalone_config'];
+$standalone['module_config'] = CustomBuild::moduleConfig($standalone, 'nvme');
+$standaloneOrder = (new OrderPlacement($db, $engine))->place(
+    bin2hex(random_bytes(32)), 7, $standalone, ['is_custom' => true, 'os_template' => '900'] + $standalonePrice['specs'],
+    $standalonePrice, $standalonePrice['total_irr'], false
+);
+$standaloneSnapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$standaloneOrder]), true, 512, JSON_THROW_ON_ERROR);
+check(json_decode($standaloneSnapshot['module_config'], true)['swap_mb'] === 512,
+    'Standalone order retains the group overrides in its delivery snapshot');

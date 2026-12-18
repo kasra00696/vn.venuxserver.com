@@ -30,6 +30,10 @@ $action = $_GET['act'] ?? basename($path);
 if ($action === 'suspend' || $action === 'unsuspend') $_SESSION['suspended'] = $action === 'suspend';
 if (isset($_GET['delete']) || $_SERVER['REQUEST_METHOD'] === 'DELETE') $_SESSION['deleted'] = true;
 if ($path === '/index.php') {
+    if ($action === 'ostemplates') {
+        echo json_encode(['oslist' => ['kvm' => [900 => ['name' => 'Fixture Linux', 'osid' => 900]]]]);
+        exit;
+    }
     if (isset($_POST['cores'])) $_SESSION['cpu'] = (int)$_POST['cores'];
     $vps = ['vpsid' => 42, 'hostname' => 'example.test', 'uid' => 1, 'virt' => 'kvm',
         'suspended' => (int)$_SESSION['suspended'], 'cores' => $_SESSION['cpu'], 'ram' => 1024, 'space' => 20, 'bandwidth' => 100];

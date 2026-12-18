@@ -92,6 +92,16 @@ abstract class BaseServiceModule
         return [];
     }
 
+    public static function supportsStandaloneCustomBuild(): bool
+    {
+        return false;
+    }
+
+    public function standaloneCustomConfig(): array
+    {
+        throw new \DomainException('تنظیمات تحویل این ماژول به پلن پایه نیاز دارد.');
+    }
+
     public static function customBuildDefaults(array $product): array
     {
         $config = json_decode($product['module_config'] ?? '', true) ?: [];

@@ -4,6 +4,8 @@ use VnServer\Core\PersianDate;
 $storeGroupSlug = $group['slug'] ?? null;
 $groupStoreUrl = '/client/store' . ($group ? '?' . http_build_query(['group' => $storeGroupSlug]) : '');
 $customStorePage = true;
+$orderError = $_SESSION['flash_error'] ?? null;
+unset($_SESSION['flash_error']);
 require __DIR__ . '/layout/header.php';
 ?>
 <section class="custom-order" aria-labelledby="custom-order-title">
@@ -14,6 +16,9 @@ require __DIR__ . '/layout/header.php';
       <p><?= htmlspecialchars($group['name']) ?></p>
     <?php endif; ?>
   </header>
+  <?php if ($orderError): ?>
+    <p role="alert" class="custom-order-card custom-order-status"><?= htmlspecialchars($orderError) ?></p>
+  <?php endif; ?>
 
   <?php if (count($serverLinks) > 1 || (!$baseProduct && $serverLinks)): ?>
     <nav aria-label="انتخاب سرور" class="custom-order-servers">

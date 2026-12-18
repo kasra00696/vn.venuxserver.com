@@ -34,6 +34,10 @@ final class SchemaMigrations
                 9 => fn() => $this->ensureColumns('vn_ticket_replies', ['attachments' => 'JSON NULL']),
                 10 => $this->addTicketReads(...),
                 11 => $this->addCustomBuildSettings(...),
+                12 => function (): void {
+                    $this->ensureColumns('vn_products', ['custom_only' => 'TINYINT(1) NOT NULL DEFAULT 0']);
+                    SalesCatalog::syncGroupProducts($this->pdo);
+                },
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

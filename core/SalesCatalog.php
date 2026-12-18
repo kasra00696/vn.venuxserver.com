@@ -18,6 +18,18 @@ final class SalesCatalog
 
     public function __construct(private Database $db) {}
 
+    // Internal product identity for orders and services sold directly from a group.
+    public static function syncGroupProducts(\PDO $pdo, ?int $groupId = null): void
+    {
+        $query = $pdo->prepare("INSERT INTO vn_products (group_id, name, slug, module, custom_only)
+            SELECT id, name, CONCAT(':custom-group:', id), module, 1
+            FROM vn_product_groups WHERE allow_custom_specs = 1 AND custom_preset_id IS NULL
+                AND (? IS NULL OR id = ?)
+            ON DUPLICATE KEY UPDATE name = IF(vn_products.custom_only = 1, VALUES(name), vn_products.name),
+                module = IF(vn_products.custom_only = 1, VALUES(module), vn_products.module)");
+        $query->execute([$groupId, $groupId]);
+    }
+
     public function products(): array
     {
         return array_values(array_filter(
@@ -37,12 +49,24 @@ final class SalesCatalog
         return $this->db->fetchOne(self::PRODUCT_QUERY . ' AND p.id = ?', [(int)$id]);
     }
 
-    public function isReady(array $product): bool
+    public function isReady(array $product, bool $custom = false): bool
     {
+        $standalone = !empty($product['custom_only']);
+        $module = ModuleRegistry::classes()[$product['module']] ?? null;
+        if ($standalone && (!$custom || !$module || !$module::supportsStandaloneCustomBuild())) {
+            return false;
+        }
         $registry = new ModuleRegistry($this->db);
         $target = $registry->target($product);
         $checkout = ModuleCheckout::for($product['module'], $this->db);
-        if (!$target || !$registry->driver($target) || !$checkout->ready() || !($this->available[$target['id']] ??= Capacity::remaining($this->db, $target))) {
+        if (!$target || !$registry->driver($target) || !($this->available[$target['id']] ??= Capacity::remaining($this->db, $target))) {
+            return false;
+        }
+        if ($standalone) {
+            // Delivery settings are read from the target module at checkout.
+            return true;
+        }
+        if (!$checkout->ready()) {
             return false;
         }
         try {
@@ -74,7 +98,7 @@ final class SalesCatalog
             return null;
         }
         $product['server_id'] = (int)$target['id'];
-        return $this->isReady($product) ? $product : null;
+        return $this->isReady($product, true) ? $product : null;
     }
 
     public function customProducts(mixed $group = ''): array
@@ -82,7 +106,7 @@ final class SalesCatalog
         $products = [];
         $serversByModule = [];
         $byId = is_int($group);
-        $query = self::PRODUCT_QUERY . ' AND t.id IS NOT NULL' . ($byId ? ' AND g.id = ?' : '') . ' ORDER BY p.sort_order, p.id';
+        $query = self::PRODUCT_QUERY . ' AND t.id IS NOT NULL' . ($byId ? ' AND g.id = ?' : '') . ' ORDER BY p.custom_only, p.sort_order, p.id';
         foreach ($this->db->fetchAll($query, $byId ? [$group] : []) as $product) {
             if (!$byId && $group !== '' && !in_array($group, [$product['group_slug'], (string)$product['group_id']], true)) {
                 continue;

@@ -50,7 +50,7 @@ class OrderController
         if ($isCustom && $product) {
             $product = $this->catalog->customProduct($product, $selection['custom_server_id'] ?? null);
         }
-        if (!$product || !$this->catalog->isReady($product)) {
+        if (!$product || !$this->catalog->isReady($product, $isCustom)) {
             $this->result(false, 'پلن انتخابی در حال حاضر قابل سفارش نیست.', '/client/store', 404);
         }
 
@@ -76,17 +76,31 @@ class OrderController
         }
 
 
+        $standaloneConfig = null;
+        $backUrl = $isCustom ? SalesCatalog::customUrl($product['group_slug'], (int)$product['server_id']) : '/client/store';
         try {
             $priceData = $this->quotes->calculate($product, $selection, $userId);
+            if (!empty($product['custom_only'])) {
+                $registry = new ModuleRegistry($this->db);
+                $target = $registry->target($product);
+                $driver = $target ? $registry->driver($target) : null;
+                if (!$driver || !$checkout->ready()) {
+                    throw new \DomainException('آماده‌سازی تحویل روی این سرور موقتاً در دسترس نیست.');
+                }
+                $standaloneConfig = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
+                $product['module_config'] = $standaloneConfig;
+            }
             extract($checkout->quote($product, $priceData), EXTR_SKIP);
             if (!PricingEngine::payable($priceData['total_irr'], $priceData['is_free'])) {
                 throw new \DomainException('مبلغ نهایی با این سیستم‌عامل قابل پرداخت نیست.');
             }
             if ($preview && !isset($_GET['coupon']) && !isset($_GET['os_template']) && $preview['amount'] !== $priceData['total_irr']) {
-                $_SESSION['flash_error'] = 'قیمت پیش‌فاکتور تغییر کرده است. قبل از ثبت سفارش مبلغ جدید را بررسی کنید.';
+                $_SESSION['flash_error'] = $standaloneConfig !== null
+                    ? 'مبلغ نهایی شامل هزینهٔ سیستم‌عامل انتخابی است. مبلغ را قبل از ثبت سفارش بررسی کنید.'
+                    : 'قیمت پیش‌فاکتور تغییر کرده است. قبل از ثبت سفارش مبلغ جدید را بررسی کنید.';
             }
         } catch (\DomainException $error) {
-            $this->result(false, $error->getMessage(), '/client/store', 422);
+            $this->result(false, $error->getMessage(), $backUrl, 422);
         }
         $checkoutParams = ['product' => $product['slug'], 'billing_cycle' => $priceData['billing_cycle']];
         if ($isCustom) {
@@ -103,12 +117,13 @@ class OrderController
             'os' => $selectedOs ?? '',
             'custom_server_id' => $isCustom ? (string)$product['server_id'] : null,
             'custom_module_config' => $isCustom ? hash('sha256', CustomBuild::moduleConfig($product, $priceData['specs']['disk_type'])) : null,
+            'standalone_config' => $standaloneConfig,
         ];
         $_SESSION['order_checkouts'] = array_slice($checkouts, -20, null, true);
         $currentUser = $_SESSION['venux_user'] ?? [];
         $pageTitle = 'تکمیل سفارش و پرداخت نهایی (' . ($product['name'] ?? 'سرور ابری') . ') | پرتال مشتریان ونوکس';
 
-        require_once dirname(__DIR__) . '/views/client/checkout.php';
+        require dirname(__DIR__) . '/views/client/checkout.php';
     }
 
     /**
@@ -157,6 +172,14 @@ class OrderController
             }
         }
 
+        $presetSource = $product['module_config'] ?? null;
+        if (!empty($product['custom_only'])) {
+            if (!$custom || !is_string($quote['standalone_config'] ?? null)) {
+                $this->result(false, 'پیش‌فاکتور سفارش سفارشی را دوباره بگیرید.', '/client/store', 409);
+            }
+            $product['module_config'] = $quote['standalone_config'];
+        }
+
         $registry = new ModuleRegistry($this->db);
         $target = $registry->target($product);
         $driver = $target ? $registry->driver($target) : null;
@@ -203,7 +226,7 @@ class OrderController
             if (!hash_equals($quote['custom_module_config'], hash('sha256', $moduleConfig))) {
                 $this->result(false, 'پیش‌تنظیم ماژول تغییر کرده است. پیش‌فاکتور جدید بگیرید.', $customUrl, 409);
             }
-            $calc['custom_preset_source'] = $product['module_config'] ?? null;
+            $calc['custom_preset_source'] = $presetSource;
             $product['module_config'] = $moduleConfig;
         }
         $specs = array_replace(['is_custom' => $custom, 'pricing_template_id' => $custom ? $product['custom_template_id'] : null], $calc['specs'], [

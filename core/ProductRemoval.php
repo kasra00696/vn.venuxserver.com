@@ -11,7 +11,7 @@ final class ProductRemoval
         $this->db->beginTransaction();
         try {
             // Checkout locks this same row before creating an order.
-            $product = $this->db->fetchOne('SELECT archived_at FROM vn_products WHERE id = ? FOR UPDATE', [$id]);
+            $product = $this->db->fetchOne('SELECT archived_at FROM vn_products WHERE id = ? AND custom_only = 0 FOR UPDATE', [$id]);
             if (!$product) {
                 throw new \DomainException('محصول پیدا نشد.');
             }

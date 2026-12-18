@@ -157,7 +157,7 @@ final class PricingController extends AdminController
             LEFT JOIN `vn_products` p ON d.product_id = p.id
             ORDER BY d.id DESC
         ");
-        $products = $this->db->fetchAll("SELECT id, name, category FROM `vn_products` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC");
+        $products = $this->db->fetchAll("SELECT id, name, category FROM `vn_products` WHERE `is_active` = 1 AND custom_only = 0 ORDER BY `sort_order` ASC, `id` ASC");
 
         require_once dirname(__DIR__, 2) . '/views/admin/discounts.php';
     }

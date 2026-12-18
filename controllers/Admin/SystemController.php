@@ -10,7 +10,7 @@ final class SystemController extends AdminController
         $adminSlug = $this->adminSlug;
 
         $serversCount      = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_module_servers`");
-        $productsCount     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_products` WHERE archived_at IS NULL");
+        $productsCount     = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_products` WHERE archived_at IS NULL AND custom_only = 0");
         $discountsCount    = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_discounts`");
         $departmentsCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_ticket_departments`");
         $osTemplatesCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_os_templates`");
@@ -19,7 +19,7 @@ final class SystemController extends AdminController
         // بارگذاری داده‌های کلیه بخش‌های پیکربندی جهت مدیریت یکپارچه
         $servers   = $this->db->fetchAll("SELECT * FROM `vn_module_servers` ORDER BY `id` DESC");
         $groups    = $this->db->fetchAll("
-            SELECT g.*, (SELECT COUNT(*) FROM `vn_products` p WHERE p.group_id = g.id) as products_count
+            SELECT g.*, (SELECT COUNT(*) FROM `vn_products` p WHERE p.group_id = g.id AND p.custom_only = 0) as products_count
             FROM `vn_product_groups` g
             ORDER BY g.sort_order ASC, g.id ASC
         ");
@@ -29,7 +29,7 @@ final class SystemController extends AdminController
             LEFT JOIN `vn_product_groups` g ON p.group_id = g.id
             LEFT JOIN `vn_module_servers` s ON p.server_id = s.id
             LEFT JOIN `vn_pricing_templates` t ON p.pricing_template_id = t.id
-            WHERE p.archived_at IS NULL
+            WHERE p.archived_at IS NULL AND p.custom_only = 0
             ORDER BY p.sort_order ASC, p.id ASC
         ");
         $pricingTemplates = $this->db->fetchAll("

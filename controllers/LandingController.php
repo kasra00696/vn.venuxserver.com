@@ -55,7 +55,7 @@ class LandingController
             if ($custom && $product) {
                 $product = $catalog->customProduct($product, $data['custom_server_id'] ?? null);
             }
-            if (!$product || !$catalog->isReady($product)) {
+            if (!$product || !$catalog->isReady($product, $custom)) {
                 throw new \DomainException('پلن انتخابی در حال حاضر قابل سفارش نیست.');
             }
             $fixed = $data['adjust_resource'] ?? null;
@@ -75,7 +75,9 @@ class LandingController
                 $data = array_replace($data, $proposal);
             }
             $price = (new OrderQuote($this->pricingEngine))->calculate($product, $data, $_SESSION['venux_user']['id'] ?? null);
-            ModuleCheckout::for($product['module'], $this->db)->quote($product, $price);
+            if (empty($product['custom_only'])) {
+                ModuleCheckout::for($product['module'], $this->db)->quote($product, $price);
+            }
             $selection = [
                 'product_id' => (int)$product['id'],
                 'billing_cycle' => $price['billing_cycle'],

@@ -45,36 +45,7 @@ final class Admin
 
     public function activate(array $moduleConfig, VirtualizorModule $driver, callable $fail): array
     {
-        $liveTemplates = $driver->operatingSystemTemplates();
-        if ($liveTemplates === null) {
-            throw new \DomainException('دریافت قالب‌های سیستم‌عامل از Virtualizor ناموفق بود.');
-        }
-        $catalog = $this->db->fetchAll('SELECT slug, name FROM vn_os_templates WHERE is_active = 1');
-        $templates = $liveTemplates[$moduleConfig['virt_type']] ?? [];
-        if (!$templates) {
-            throw new \DomainException('Virtualizor برای نوع مجازی‌ساز انتخاب‌شده قالب فعالی برنگرداند.');
-        }
-        $resolved = $driver->resolveOsMap($templates, $catalog, $moduleConfig['os_map']);
-        $matchedIds = array_flip($resolved);
-        $productTemplates = [];
-        foreach ($templates as $osId => $template) {
-            if (isset($matchedIds[$osId])) {
-                continue;
-            }
-            $templateSlug = 'virtualizor-os-' . $osId;
-            $resolved[$templateSlug] = $osId;
-            $productTemplates[$templateSlug] = [
-                'slug' => $templateSlug,
-                'name' => $template['name'],
-                'family' => stripos(($template['distro'] ?? '') . ' ' . $template['name'], 'win') !== false
-                    ? 'windows' : 'linux',
-                'price_extra_irr' => 0,
-            ];
-        }
-        $moduleConfig['os_map'] = $resolved;
-        $moduleConfig['os_map_overrides'] = $moduleConfig['os_map'];
-        $moduleConfig['virtualizor_os_templates'] = $productTemplates;
-        return $moduleConfig;
+        return $driver->withOperatingSystems($moduleConfig);
     }
 
     public function retry(array $product, ?array $service, array $order, int $id, array &$patch): void
