@@ -223,9 +223,9 @@ require_once __DIR__ . '/layout/header.php';
             </button>
             <p id="auto-renew-terms">
               <?php if ($autoRenewEnabled || $canEnableAutoRenew): ?>
-                در روز سررسید تا
+                از زمان صدور فاکتور، موجودی کیف پول هر ۶ ساعت بررسی می‌شود. سقف برداشت هر دوره
                 <strong><?= number_format(intdiv($autoRenewEnabled ? (int)$service['auto_renew_limit_irr'] : $autoRenewOffer, 10)) ?> تومان</strong>
-                در هر دوره از کیف پول برداشت می‌شود. اگر موجودی کافی نباشد یا مبلغ تمدید از سقف بیشتر شود، پرداخت از درگاه در دسترس است.
+                است. اگر موجودی کافی نباشد یا مبلغ از سقف بیشتر شود، می‌توانید فاکتور را از درگاه پرداخت کنید.
               <?php else: ?>
                 تمدید خودکار در وضعیت فعلی این سرویس قابل فعال‌سازی نیست.
               <?php endif; ?>

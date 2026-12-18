@@ -178,6 +178,11 @@ final class ServiceController extends ClientController
             }
             $result = $this->coreBridge->walletRenewal($enabled ? 'enable' : 'disable', $request);
             if (($result['success'] ?? false) !== true || ($result['enabled'] ?? null) !== $enabled) {
+                if (($result['error_code'] ?? '') === 'RENEWAL_PERMISSION_REQUIRED') {
+                    error_log('Core denied wallet.renewal access for the sales integration');
+                } elseif (($result['error_code'] ?? '') === 'RENEWAL_SESSION_REQUIRED') {
+                    throw new \DomainException('نشست شما در کیف پول معتبر نیست. دوباره وارد حساب شوید.');
+                }
                 throw new \DomainException('تغییر تمدید خودکار توسط کیف پول تأیید نشد. دوباره تلاش کنید.');
             }
             $this->db->update('vn_services', ['auto_renew' => (int)$enabled,

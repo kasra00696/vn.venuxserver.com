@@ -211,14 +211,18 @@ foreach ($dueServices as $service) {
 $walletDeadline = microtime(true) + 20;
 foreach ($db->fetchAll("SELECT i.id, i.service_id FROM vn_invoices i JOIN vn_services s ON s.id = i.service_id
     WHERE i.type = 'renewal' AND i.status = 'unpaid' AND i.core_invoice_num IS NULL
-      AND i.due_date = s.next_due_date AND i.due_date <= ? AND s.is_recurring = 1 AND s.pending_operation IS NULL
+      AND i.due_date = s.next_due_date AND s.is_recurring = 1 AND s.pending_operation IS NULL
       AND (s.status = 'active' OR (s.status = 'suspended' AND s.suspend_reason = 'billing_overdue'))
       AND (i.check_after IS NULL OR i.check_after <= NOW())
       AND (i.payment_method = 'wallet_pending' OR (s.auto_renew = 1 AND s.auto_renew_limit_irr >= i.amount_irr))
-    ORDER BY (i.payment_method <=> 'wallet_pending') DESC, i.check_after, i.id LIMIT 40", [$today]) as $invoice) {
+    ORDER BY (i.payment_method <=> 'wallet_pending') DESC, i.check_after, i.id LIMIT 40") as $invoice) {
     if (microtime(true) >= $walletDeadline) break;
     try {
-        $renewal->payFromWallet((int)$invoice['service_id'], (int)$invoice['id']);
+        $serviceId = (int)$invoice['service_id'];
+        $invoiceId = (int)$invoice['id'];
+        if ($renewal->payFromWallet($serviceId, $invoiceId, $invoiceDays)) {
+            $renewal->payFromWallet($serviceId, $invoiceId, $invoiceDays);
+        }
     } catch (Throwable $error) {
         ++$errors;
         error_log("Wallet renewal {$invoice['id']} needs reconciliation");

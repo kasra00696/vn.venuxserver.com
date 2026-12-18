@@ -47,30 +47,32 @@ final class RenewalPayment
         return ($invoice['payment_method'] ?? null) === 'wallet_pending';
     }
 
-    public function payFromWallet(int $serviceId, int $invoiceId): void
+    // Returns true when the caller can immediately process a newly persisted intent.
+    public function payFromWallet(int $serviceId, int $invoiceId, int $leadDays): bool
     {
         $this->db->beginTransaction();
         try {
             $service = $this->db->fetchOne('SELECT * FROM vn_services WHERE id = ? FOR UPDATE', [$serviceId]);
             $invoice = $this->db->fetchOne("SELECT * FROM vn_invoices WHERE id = ? AND service_id = ?
-                AND type = 'renewal' AND status = 'unpaid' FOR UPDATE", [$invoiceId, $serviceId]);
+                AND type = 'renewal' AND status = 'unpaid' AND (check_after IS NULL OR check_after <= NOW())
+                FOR UPDATE", [$invoiceId, $serviceId]);
             if (!$service || !$invoice || (int)$invoice['user_id'] !== (int)$service['user_id']
                 || !self::eligible(['service_status' => $service['status'], 'due_date' => $invoice['due_date']] + $service)
-                || $invoice['due_date'] > date('Y-m-d') || $invoice['core_invoice_num']) {
+                || $invoice['core_invoice_num']) {
                 $this->db->commit();
-                return;
+                return false;
             }
             $amount = (int)$invoice['amount_irr'];
             if (!self::walletPending($invoice)) {
                 if (!$service['auto_renew'] || $amount > (int)$service['auto_renew_limit_irr']
                     || !PricingEngine::payable($amount, false) || !$this->previousAttemptsClear($invoice)) {
                     $this->db->commit();
-                    return;
+                    return false;
                 }
                 // Persist the intent before contacting Core, so an uncertain response cannot allow another payment.
                 $this->db->update('vn_invoices', ['payment_method' => 'wallet_pending', 'check_after' => null], 'id = ?', [$invoiceId]);
                 $this->db->commit();
-                return;
+                return true;
             }
 
             $request = [
@@ -80,7 +82,12 @@ final class RenewalPayment
             $response = $this->bridge->walletRenewal('verify', $request);
             $charge = [];
             if (($response['error_code'] ?? '') === 'RENEWAL_NOT_FOUND') {
-                $charge = $this->bridge->walletRenewal('charge', $request);
+                if (!empty($invoice['created_at'])) {
+                    $issued = new \DateTimeImmutable(substr($invoice['created_at'], 0, 10));
+                    $originalWindow = (int)$issued->diff(new \DateTimeImmutable($invoice['due_date']))->format('%r%a');
+                    $leadDays = max($leadDays, min($originalWindow, BillingDates::MAX_RENEWAL_DAYS));
+                }
+                $charge = $this->bridge->walletRenewal('charge', $request + ['lead_days' => $leadDays]);
                 $response = $this->bridge->walletRenewal('verify', $request);
             }
             $number = $response['invoice_num'] ?? '';
@@ -94,14 +101,15 @@ final class RenewalPayment
                     'core_invoice_num' => $number, 'paid_at' => date('Y-m-d H:i:s'), 'check_after' => null], 'id = ?', [$invoiceId]);
             } else {
                 $safe = ($response['error_code'] ?? '') === 'RENEWAL_NOT_FOUND' && in_array($charge['error_code'] ?? '', [
-                    'INSUFFICIENT_BALANCE', 'RENEWAL_DISABLED', 'RENEWAL_LIMIT', 'RENEWAL_PERIOD',
+                    'INSUFFICIENT_BALANCE', 'RENEWAL_DISABLED', 'RENEWAL_LIMIT', 'RENEWAL_PERIOD', 'RENEWAL_TOO_EARLY',
                 ], true);
                 $this->db->update('vn_invoices', [
                     'payment_method' => $safe ? null : 'wallet_pending',
-                    'check_after' => date('Y-m-d H:i:s', time() + ($safe ? 900 : 60)),
+                    'check_after' => date('Y-m-d H:i:s', time() + ($safe ? 6 * 3600 : 60)),
                 ], 'id = ?', [$invoiceId]);
             }
             $this->db->commit();
+            return false;
         } catch (\Throwable $error) {
             if ($this->db->getPdo()->inTransaction()) $this->db->rollBack();
             throw $error;
