@@ -1,0 +1,58 @@
+.vn-access-card {
+    padding: clamp(14px, 3vw, 24px);
+    border: 1px solid var(--border-subtle);
+    border-radius: 20px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+}
+.vn-access-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-block-end: 14px;
+    font-size: .95rem;
+    font-weight: 800;
+}
+.vn-access-heading svg { flex: none; color: var(--accent-vivid); }
+.vn-access-rows { display: grid; gap: 8px; }
+.vn-access-row {
+    display: grid;
+    grid-template-columns: minmax(8rem, 24%) minmax(0, 1fr) auto;
+    grid-template-areas: "label value actions";
+    align-items: center;
+    gap: 6px 12px;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--bg-surface);
+}
+.vn-access-label { grid-area: label; color: var(--text-secondary); font-size: .8rem; font-weight: 700; }
+.vn-access-value, .vn-access-placeholder { grid-area: value; min-width: 0; overflow-wrap: anywhere; }
+.vn-access-value { font-size: .87rem; font-weight: 700; user-select: text; text-align: right; }
+.vn-access-placeholder { color: var(--text-muted); font-size: .8rem; }
+.vn-access-actions { grid-area: actions; display: flex; flex-wrap: wrap; gap: 6px; }
+.vn-access-actions button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 9px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 9px;
+    background: var(--bg-card);
+    color: var(--accent-vivid);
+    font-size: .78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.vn-access-actions button:hover { border-color: var(--accent-vivid); }
+.vn-access-actions button:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 2px; }
+.vn-access-status { color: var(--text-secondary); font-size: .8rem; }
+.vn-access-status:not(:empty) { margin-block-start: 10px; }
+.vn-access-value[hidden], .vn-access-placeholder[hidden] { display: none; }
+
+@media (max-width: 640px) {
+    .vn-access-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "label actions" "value value";
+    }
+}

@@ -2,6 +2,7 @@
 use VnServer\Core\PersianDate;
 
 $pageTitle = 'مدیریت سرور ' . htmlspecialchars($service['server_name']) . ' | ونوکس سرور';
+$showServerAccess = true;
 require_once __DIR__ . '/layout/header.php';
 ?>
 
@@ -136,37 +137,31 @@ require_once __DIR__ . '/layout/header.php';
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     
     <!-- Left Column: Credentials & Specs (Span 8) -->
-    <div class="lg:col-span-8 space-y-6">
+    <div class="lg:col-span-8 min-w-0 space-y-6">
       
-      <!-- TITANIUM OBSIDIAN CREDENTIALS CARD (#0C1527 with #FFFFFF text in both themes) -->
-      <div id="server-access" class="p-6 sm:p-8 rounded-3xl bg-[#0C1527] text-white border border-slate-700/60 shadow-xl space-y-5 relative overflow-hidden">
-        <div class="absolute -top-10 -left-10 w-32 h-32 bg-blue-500/20 rounded-full blur-2xl pointer-events-none"></div>
-
-        <div class="flex items-center justify-between pb-3 border-b border-slate-700/60">
-          <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            <h3 class="text-sm font-bold text-white">اطلاعات امنیتی و دسترسی مستقیم به سرور</h3>
-          </div>
+      <section id="server-access" class="vn-access-card" aria-labelledby="server-access-title">
+        <div class="vn-access-heading">
+          <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <h2 id="server-access-title">اطلاعات دسترسی به سرور</h2>
         </div>
 
-        <div class="space-y-3.5 text-xs">
-          <!-- Main IP -->
-          <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-900/80 border border-slate-800">
-            <span class="text-slate-300 font-medium">آدرس IP سرور:</span>
-            <div class="flex items-center gap-2">
-              <span id="ip-address-val" class="font-mono text-cyan-400 font-bold text-sm tracking-wider select-all">
-                <?= htmlspecialchars($service['ip_address'] ?? 'در انتظار تخصیص IP') ?>
-              </span>
-              <button type="button" onclick="copyToClipboard('<?= htmlspecialchars($service['ip_address'] ?? '') ?>', 'آدرس IP')" class="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] cursor-pointer" title="کپی IP">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-              </button>
-            </div>
+        <div class="vn-access-rows">
+          <?php $serverIp = $service['ip_address'] ?? ''; ?>
+          <div class="vn-access-row">
+            <span class="vn-access-label">آدرس IP سرور</span>
+            <?php if ($serverIp !== ''): ?>
+              <code class="vn-access-value" id="ip-address-val" dir="ltr"><?= htmlspecialchars($serverIp) ?></code>
+              <div class="vn-access-actions">
+                <button type="button" data-access-copy="ip-address-val" aria-label="کپی آدرس IP">کپی</button>
+              </div>
+            <?php else: ?>
+              <span class="vn-access-placeholder">در انتظار تخصیص IP</span>
+            <?php endif; ?>
           </div>
-
           <?php if (isset($accessView)) require $accessView; ?>
         </div>
-      </div>
-
+        <p class="vn-access-status" role="status" aria-atomic="true"></p>
+      </section>
       <!-- Hardware Specs Card -->
       <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-5">
         <div class="flex items-center gap-2 pb-3 border-b border-[var(--border-subtle)]">
@@ -234,54 +229,7 @@ require_once __DIR__ . '/layout/header.php';
 
 </div>
 
-<div id="toast-notify" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-slate-900 border border-emerald-500/40 text-emerald-300 text-xs font-bold shadow-2xl transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2">
-  <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
-  <span id="toast-text">کپی شد!</span>
-</div>
-
-<script>
-function showToast(msg) {
-  const toast = document.getElementById('toast-notify');
-  const txt = document.getElementById('toast-text');
-  if (toast && txt) {
-    txt.innerText = msg;
-    toast.classList.remove('opacity-0', 'pointer-events-none');
-    toast.classList.add('opacity-100');
-    setTimeout(() => {
-      toast.classList.remove('opacity-100');
-      toast.classList.add('opacity-0', 'pointer-events-none');
-    }, 3000);
-  }
-}
-
-function copyToClipboard(text, label) {
-  if (!text) return;
-  navigator.clipboard.writeText(text).then(() => {
-    showToast(`${label} با موفقیت در کلیپ‌بورد کپی شد.`);
-  }).catch(() => {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    showToast(`${label} در کلیپ‌بورد کپی شد.`);
-  });
-}
-
-
-
-function togglePasswordVisibility() {
-  const text = document.getElementById('pwd-text');
-  if (text) {
-    if (text.classList.contains('blur-sm')) {
-      text.classList.remove('blur-sm');
-    } else {
-      text.classList.add('blur-sm');
-    }
-  }
-}
-</script>
+<script src="/assets/js/server-access.js" defer></script>
 
 <?php endif; ?>
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

@@ -46,7 +46,7 @@
               </div>
             <?php endif; ?>
 
-            <section aria-labelledby="ptero-account-title" class="rounded-2xl border border-slate-700 bg-slate-900/70 p-4 sm:p-5 space-y-4">
+            <section aria-labelledby="ptero-account-title" class="rounded-2xl border border-slate-700 bg-slate-900/90 p-4 sm:p-5 space-y-4 text-slate-300">
               <h4 id="ptero-account-title" class="text-sm font-bold text-white">ورود به پنل Pterodactyl</h4>
               <?php $panelUsername = $moduleData['ptero_username'] ?? $service['user_email'] ?? ''; ?>
               <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950/50 p-3">
