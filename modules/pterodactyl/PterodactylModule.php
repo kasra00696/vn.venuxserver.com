@@ -195,6 +195,24 @@ class PterodactylModule extends BaseServiceModule
         ];
     }
 
+    public static function customBuildHints(): array
+    {
+        return [
+            'swap_mb' => 'حافظهٔ کمکی روی دیسک. برای یک گیگابایت، ۱۰۲۴ وارد کنید.',
+            'io_weight' => 'از ۱۰ تا ۱۰۰۰. عدد بیشتر یعنی اولویت بالاتر هنگام شلوغی دیسک.',
+            'allocations' => 'تعداد آدرس و پورت‌هایی که سرور می‌تواند استفاده کند.',
+            'databases' => 'تعداد پایگاه‌های داده‌ای که مشتری می‌تواند بسازد.',
+            'backups' => 'تعداد نسخه‌های پشتیبان قابل نگهداری برای هر سرویس.',
+        ];
+    }
+
+    public static function customBuildDefaults(array $product): array
+    {
+        return parent::customBuildDefaults($product) + [
+            'swap_mb' => 0, 'io_weight' => 500, 'allocations' => 1, 'databases' => 1, 'backups' => 2,
+        ];
+    }
+
     public static function resourceLabels(): array
     {
         return ['cpu' => 'سهم CPU (معادل هسته)', 'disk_gb' => 'سقف فضای دیسک (گیگابایت)'];

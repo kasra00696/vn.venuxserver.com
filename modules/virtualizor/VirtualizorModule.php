@@ -210,6 +210,28 @@ class VirtualizorModule extends BaseServiceModule
         ];
     }
 
+    public static function customBuildHints(): array
+    {
+        return [
+            'cpu_percent' => 'حد استفاده از پردازنده را تعیین می‌کند. تعداد هسته را مشتری انتخاب می‌کند.',
+            'swap_mb' => 'فضای کمکی هنگام پر شدن رم. برای یک گیگابایت، ۱۰۲۴ وارد کنید.',
+            'bandwidth_gb' => 'حجم مجاز انتقال داده در دورهٔ محاسبهٔ پنل.',
+            'speed_mbps' => 'حداکثر سرعت اتصال به شبکه.',
+            'storage_ssd' => 'نام مخزن SSD در پنل مقصد را برای ارائهٔ این نوع دیسک وارد کنید.',
+            'storage_nvme' => 'نام مخزن NVMe در پنل مقصد را برای ارائهٔ این نوع دیسک وارد کنید.',
+        ];
+    }
+
+    public static function customBuildDefaults(array $product): array
+    {
+        $config = json_decode($product['module_config'] ?? '', true) ?: [];
+        $defaults = parent::customBuildDefaults($product);
+        if (!empty($config['storage'])) {
+            $defaults['storage_' . $product['disk_type']] = $config['storage'];
+        }
+        return $defaults + ['cpu_percent' => 100, 'swap_mb' => 0, 'bandwidth_gb' => 0, 'speed_mbps' => 0];
+    }
+
     public static function customDiskTypes(array $product, array $overrides): array
     {
         $types = parent::customDiskTypes($product, $overrides);

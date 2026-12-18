@@ -58,6 +58,14 @@ equal(json_decode(CustomBuild::moduleConfig($product, 'nvme'), true), [
 ], 'Apply module overrides and preserve OS mapping');
 
 $limits = CustomBuild::limits($product, $rates, 'ssd');
+$inline = CustomBuild::fromForm(['bounds' => ['cpu' => ['min' => '2', 'max' => '6', 'interval' => '2', 'default' => '4']]], 'virtualizor');
+$inlineProduct = ['custom_settings' => json_encode($inline, JSON_THROW_ON_ERROR)] + $product;
+$cpu = CustomBuild::limits($inlineProduct, $rates, 'ssd')['cpu'];
+equal([$cpu['min'], $cpu['max'], $cpu['step'], $cpu['value']], [2, 6, 2, 4], 'Inline defaults and absolute increments start at the selected minimum');
+$driver = ModuleRegistry::classes()['virtualizor'];
+$inherited = $driver::customBuildDefaults($product);
+equal($inherited['storage_ssd'], 'base-pool', 'Preview shows the inherited storage for the preset disk');
+equal(isset($inherited['os_map']), false, 'Preview excludes private module configuration');
 $wanted = ['cpu' => 2, 'ram_gb' => 8, 'disk_gb' => 40, 'ips' => 1, 'disk_type' => 'ssd'];
 equal(CustomBuild::suggest($limits, $settings['ratios'], ['cpu' => 4] + $wanted, 'cpu'),
     ['cpu' => 4, 'ram_gb' => 16, 'disk_gb' => 80], 'CPU change adjusts RAM and disk');

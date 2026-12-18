@@ -87,6 +87,17 @@ abstract class BaseServiceModule
         return [];
     }
 
+    public static function customBuildHints(): array
+    {
+        return [];
+    }
+
+    public static function customBuildDefaults(array $product): array
+    {
+        $config = json_decode($product['module_config'] ?? '', true) ?: [];
+        return array_intersect_key($config, static::customBuildFields());
+    }
+
     public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
     {
         return array_replace($preset, $overrides);

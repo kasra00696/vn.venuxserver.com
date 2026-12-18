@@ -34,6 +34,7 @@ document.getElementById('product-group-filter')?.addEventListener('change', even
 })();
 
 function openNewGroupModal() {
+  groupModal.scrollTop = 0;
   document.getElementById('group_id').value = '';
   document.getElementById('group_name').value = '';
   document.getElementById('group_slug').value = '';
@@ -57,6 +58,7 @@ function closeGroupModal() {
 }
 
 function editGroup(g) {
+  groupModal.scrollTop = 0;
   document.getElementById('group_id').value = g.id || '';
   document.getElementById('group_name').value = g.name || '';
   document.getElementById('group_slug').value = g.slug || '';
@@ -93,11 +95,107 @@ const groupModal = document.getElementById('modal-group');
 const groupCustomSettings = groupModal.querySelectorAll('[data-custom-setting]');
 
 function loadGroupCustomSettings(settings, selectedModule) {
+  groupModal.querySelectorAll('details').forEach(details => { details.open = false; });
   groupCustomSettings.forEach(input => {
     const module = input.closest('[data-group-custom-module]')?.dataset.groupCustomModule;
     const values = module && module !== selectedModule ? {} : settings;
     input.value = input.dataset.customSetting.split('.').reduce((object, key) => object?.[key], values) ?? '';
   });
+  groupModal.querySelectorAll('[data-build-ratio]').forEach(row => {
+    const range = settings.ratios?.[row.dataset.buildRatio];
+    const selector = row.querySelector('select');
+    selector.value = !range ? 'off' : range.min === range.max ? 'fixed' : 'range';
+    syncRatio(row);
+  });
+  updateIntervals([]);
+}
+
+function syncRatio(row) {
+  const mode = row.querySelector('select').value;
+  const [low, high] = row.querySelectorAll('input');
+  low.disabled = high.disabled = mode === 'off';
+  low.closest('label').hidden = mode === 'off';
+  high.closest('label').hidden = mode !== 'range';
+  low.closest('label').querySelector('span').textContent = mode === 'fixed' ? 'مقدار ثابت' : 'حداقل';
+  low.required = mode === 'fixed';
+  if (mode === 'fixed') high.value = low.value;
+}
+
+const formatBuildNumber = value => Number(value).toLocaleString('fa-IR');
+
+function updateIntervals(disks) {
+  groupModal.querySelectorAll('[data-build-interval]').forEach(input => {
+    const disk = input.dataset.buildInterval === 'disk_gb';
+    const unit = Number(disk && disks[0] === 'ssd' ? input.dataset.ssd : input.dataset.unit);
+    const legacy = input.previousElementSibling.value;
+    input.min = input.step = 1;
+    input.max = 65535;
+    input.placeholder = unit * (legacy || 1);
+    const unitLabel = input.dataset.buildInterval === 'cpu' ? 'هسته' : 'گیگابایت';
+    const values = disk ? disks.map(type => {
+      const base = type === 'ssd' ? input.dataset.ssd : input.dataset.unit;
+      return type.toUpperCase() + ' ' + formatBuildNumber(input.value || base * (legacy || 1));
+    }) : [formatBuildNumber(input.value || input.placeholder)];
+    input.nextElementSibling.textContent = values.join('، ') + ' ' + unitLabel;
+  });
+}
+
+const buildForm = groupModal.querySelector('form');
+const buildPreview = document.getElementById('group-build-preview');
+const baseSummary = document.getElementById('group-base-summary');
+let buildTimer;
+let buildRequest;
+
+function previewGroup() {
+  clearTimeout(buildTimer);
+  buildRequest?.abort();
+  if (document.getElementById('group-custom-template-box').disabled) return;
+  buildPreview.dataset.error = 'false';
+  buildPreview.textContent = 'در حال بررسی منابع…';
+  const invalid = buildForm.querySelector('.build-section input:invalid');
+  if (invalid) {
+    buildPreview.textContent = invalid.required && !invalid.value ? 'برای رابطهٔ ثابت، مقدار را وارد کنید.' : 'مقدار واردشده را در محدودهٔ مجاز انتخاب کنید.';
+    buildPreview.dataset.error = 'true';
+    return;
+  }
+  buildTimer = setTimeout(async () => {
+    buildRequest = new AbortController();
+    const {signal} = buildRequest;
+    try {
+      const response = await fetch(buildForm.dataset.preview, {
+        method: 'POST', headers: {Accept: 'application/json'}, body: new FormData(buildForm), signal
+      });
+      const result = await response.json();
+      if (signal.aborted) return;
+      if (!response.ok || !result.success) throw new Error(result.message || 'پیش‌نمایش در دسترس نیست.');
+      baseSummary.textContent = result.name ? 'نمونه بر اساس پلن «' + result.name + '» است.' : 'برای فروش، یک پلن دوره‌ای فعال به این گروه اضافه کنید.';
+      const examples = Object.entries(result.examples);
+      const lines = examples.map(([type, {initial}]) =>
+        type.toUpperCase() + ' · ' + formatBuildNumber(initial.cpu) + ' هسته، ' +
+        formatBuildNumber(initial.ram_gb) + ' گیگابایت رم و ' + formatBuildNumber(initial.disk_gb) + ' گیگابایت دیسک'
+      );
+      buildPreview.textContent = ['مشتری در شروع این ترکیب را می‌بیند', ...lines].join('\n');
+      updateIntervals(Object.keys(result.examples));
+      const limits = examples[0]?.[1].limits ?? {};
+      for (const [key, range] of Object.entries(limits)) {
+        for (const edge of ['min', 'max', 'default']) {
+          const input = buildForm.elements.namedItem('bounds[' + key + '][' + edge + ']');
+          input.placeholder = edge === 'default' ? examples[0][1].initial[key] : range[edge];
+        }
+      }
+      groupModal.querySelectorAll('[data-group-custom-module]:not([hidden]) input').forEach(input => {
+        const key = input.dataset.customSetting.split('.')[1];
+        const value = result.defaults[key];
+        const caption = input.closest('label').querySelector('[data-inherited]');
+        caption.textContent = value == null || value === '' ? 'مقدار پایه تعیین نشده' : 'مقدار پلن · ' + value;
+      });
+    } catch (error) {
+      if (signal.aborted) return;
+      buildPreview.dataset.error = 'true';
+      buildPreview.textContent = error instanceof SyntaxError || error instanceof TypeError
+        ? 'دریافت پیش‌نمایش انجام نشد. اتصال و وضعیت ورود را بررسی کنید.' : error.message;
+    }
+  }, 250);
 }
 
 function refreshGroupCustomFields() {
@@ -136,9 +234,22 @@ function refreshGroupCustomFields() {
   url.value = valid ? new URL(path, location.origin).href : '';
   link.href = path;
   link.hidden = !valid;
+  previewGroup();
 }
 
 groupModal.addEventListener('input', event => {
+  const input = event.target;
+  const ratio = input.closest('[data-build-ratio]');
+  if (ratio) syncRatio(ratio);
+  if (input.hasAttribute('data-build-interval')) {
+    input.previousElementSibling.value = '';
+    input.nextElementSibling.textContent = '';
+  }
+  if (['group_module', 'group_server_id', 'group_custom_preset_id'].includes(input.id)) {
+    baseSummary.textContent = '';
+    groupModal.querySelectorAll('[data-inherited]').forEach(label => { label.textContent = ''; });
+  }
+  if (input.closest('.build-section')) previewGroup();
   if (['group_name', 'group_slug', 'group_module', 'group_server_id', 'group_custom_preset_id'].includes(event.target.id)) {
     refreshGroupCustomFields();
   }

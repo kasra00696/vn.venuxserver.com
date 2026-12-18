@@ -3,6 +3,8 @@
 namespace VnServer\Controllers\Admin;
 
 use VnServer\Core\CustomBuild;
+use VnServer\Core\ModuleRegistry;
+use VnServer\Core\PricingEngine;
 
 use VnServer\Core\PageWindow;
 use VnServer\Core\ProductRemoval;
@@ -309,6 +311,66 @@ final class ProductController extends AdminController
         exit;
     }
 
+    private function groupPreview(array $settings, string $module, ?int $groupId, ?int $serverId, ?int $presetId): array
+    {
+        $driver = ModuleRegistry::classes()[$module] ?? null;
+        if (!$driver) {
+            throw new \DomainException('برای ساخت اختصاصی یک ماژول فعال انتخاب کنید.');
+        }
+        $registry = new ModuleRegistry($this->db);
+        $plans = $this->db->fetchAll("SELECT * FROM vn_products WHERE group_id = ? AND module = ?
+            AND is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0
+            ORDER BY sort_order, id", [$groupId, $module]);
+        $preset = null;
+        foreach ($plans as $plan) {
+            if ($presetId && (int)$plan['id'] !== $presetId) continue;
+            $node = $registry->target($plan);
+            if ($node && (!$serverId || (int)$node['id'] === $serverId)) {
+                $preset = $plan;
+                break;
+            }
+        }
+        if (!$preset && $presetId) {
+            throw new \DomainException('پلن پایه باید فعال و به سرور و ماژول همین گروه متصل باشد.');
+        }
+        $rates = (new PricingEngine())->getActiveRates();
+        $defaults = $preset ? $driver::customBuildDefaults($preset) : [];
+        $product = $preset ?? ['module' => $module, 'disk_type' => 'nvme'];
+        $product['custom_settings'] = json_encode($settings, JSON_THROW_ON_ERROR);
+        $product['custom_preset_id'] = $presetId;
+        $product['group_module'] = $module;
+        $examples = [];
+        foreach (CustomBuild::diskTypes($product) as $type) {
+            foreach (CustomBuild::RESOURCES as $key => [$label, $rateKey]) {
+                $interval = $settings['bounds'][$key]['interval'] ?? null;
+                $base = max(1, (int)($rates[$rateKey ?? "disk_{$type}_gb"]['step_value'] ?? 1));
+                if ($interval && $interval % $base !== 0) {
+                    throw new \DomainException("فاصلهٔ انتخاب برای $label باید مضربی از $base باشد.");
+                }
+            }
+            $limits = CustomBuild::limits($product, $rates, $type);
+            $initial = CustomBuild::suggest($limits, $settings['ratios'] ?? [], []);
+            if (!$initial) {
+                throw new \DomainException('برای ' . strtoupper($type) . ' ترکیب قابل فروش پیدا نشد. بازهٔ منابع را بیشتر کنید یا نسبت‌ها را تغییر دهید.');
+            }
+            $examples[$type] = ['initial' => $initial, 'limits' => $limits];
+        }
+        return ['name' => $preset['name'] ?? null, 'defaults' => $defaults, 'examples' => $examples];
+    }
+
+    public function previewGroup(): void
+    {
+        $this->requireAdminAuth();
+        $module = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
+        try {
+            $preview = $this->groupPreview(CustomBuild::fromForm($_POST, $module), $module,
+                (int)($_POST['id'] ?? 0), (int)($_POST['server_id'] ?? 0) ?: null, (int)($_POST['custom_preset_id'] ?? 0) ?: null);
+            Router::json(['success' => true] + $preview);
+        } catch (\DomainException $error) {
+            Router::json(['success' => false, 'message' => $error->getMessage()], 422);
+        }
+    }
+
     public function saveGroup(): void
     {
         $this->requireAdminAuth();
@@ -344,23 +406,8 @@ final class ProductController extends AdminController
                 throw new \DomainException('برای سفارش اختصاصی، ماژول و الگوی نرخ فعال انتخاب کنید.');
             }
             $settings = $allowCustom ? CustomBuild::fromForm($_POST, $module) : [];
-            if ($presetId !== null) {
-                $preset = $this->db->fetchOne("SELECT * FROM vn_products WHERE id = ? AND group_id = ? AND module = ?
-                    AND is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0", [$presetId, $id, $module]);
-                $target = $preset ? $registry->target($preset) : null;
-                if (!$target || ($serverId !== null && (int)$target['id'] !== $serverId)) {
-                    throw new \DomainException('پیش‌تنظیم باید پلن دوره‌ای فعال همین گروه و همین سرور باشد.');
-                }
-                $preset['custom_settings'] = json_encode($settings, JSON_THROW_ON_ERROR);
-                $preset['custom_preset_id'] = $presetId;
-                $preset['group_module'] = $module;
-                $rates = (new \VnServer\Core\PricingEngine())->getActiveRates();
-                foreach (CustomBuild::diskTypes($preset) as $type) {
-                    $limits = CustomBuild::limits($preset, $rates, $type);
-                    if (CustomBuild::suggest($limits, $settings['ratios'] ?? [], []) === null) {
-                        throw new \DomainException('گام‌ها و نسبت‌های منابع برای دیسک ' . strtoupper($type) . ' هیچ ترکیب معتبری ندارند.');
-                    }
-                }
+            if ($allowCustom) {
+                $this->groupPreview($settings, $module, $id, $serverId, $presetId);
             }
         } catch (\DomainException $error) {
             $_SESSION['flash_error'] = $error->getMessage();

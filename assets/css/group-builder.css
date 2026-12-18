@@ -1,0 +1,74 @@
+#modal-group > div {
+  width: min(100%, 46rem);
+  max-width: 46rem;
+  color: var(--text-primary);
+}
+
+#modal-group .panel-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: .55rem .7rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: .75rem;
+  color: var(--text-primary);
+}
+
+#modal-group :is(fieldset, label, select) { min-width: 0; }
+#modal-group [hidden] { display: none !important; }
+#modal-group #group-custom-url { width: auto; flex: 1; }
+#group-custom-template-box { line-height: 1.9; }
+#group-custom-template-box .build-section {
+  padding: 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+}
+
+.build-section :is(summary, h4) {
+  font-size: .875rem;
+  font-weight: 800;
+}
+
+.build-section summary { cursor: pointer; }
+.build-section summary::marker { color: var(--accent-vivid); }
+.build-section p, .build-section small {
+  display: block;
+  color: var(--text-secondary);
+  margin-top: .4rem;
+  font-size: .75rem;
+  font-weight: 400;
+}
+
+.build-defaults, .build-options, .build-range {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .85rem;
+  margin-top: 1rem;
+}
+
+.build-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.build-section label { font-weight: 600; }
+.build-section .panel-field { display: block; margin-top: .3rem; }
+.build-range legend { font-weight: 800; margin-bottom: .35rem; }
+.build-section [data-inherited] { color: var(--accent-vivid); }
+.build-preview {
+  margin-top: 1rem;
+  padding: .7rem 1rem;
+  background: var(--accent-vivid-soft);
+  border-inline-start: 3px solid var(--accent-vivid);
+  border-radius: .65rem;
+  white-space: pre-line;
+  font-weight: 600;
+  line-height: 2;
+}
+.build-preview[data-error="true"] { border-color: #e97b42; }
+
+@media (max-width: 620px) {
+  #modal-group > div { padding: 1rem; }
+  #group-custom-template-box .build-section { padding: .75rem; }
+  .build-options, .build-defaults { grid-template-columns: 1fr; gap: .5rem; }
+  .build-range { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .build-range label:first-of-type { grid-column: 1 / -1; }
+}

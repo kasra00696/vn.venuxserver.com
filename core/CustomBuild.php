@@ -28,7 +28,7 @@ final class CustomBuild
         $settings = [];
         foreach (['bounds' => self::RESOURCES, 'ratios' => self::RATIOS] as $section => $definitions) {
             foreach ($definitions as $key => [$label]) {
-                foreach ($section === 'bounds' ? ['min', 'max', 'step'] : ['min', 'max'] as $edge) {
+                foreach ($section === 'bounds' ? ['min', 'max', 'step', 'interval', 'default'] : ['min', 'max'] as $edge) {
                     $value = self::optionalInt($input[$section][$key][$edge] ?? '', 1, 65535, $label);
                     if ($value !== null) {
                         $settings[$section][$key][$edge] = $value;
@@ -96,16 +96,22 @@ final class CustomBuild
             $rate = $rates[$rateKey ?? "disk_{$diskType}_gb"] ?? [];
             $range = $bounds[$key] ?? [];
             $origin = (int)($rate['min_value'] ?? 0);
-            $step = max(1, (int)($rate['step_value'] ?? 1)) * ($range['step'] ?? 1);
+            $baseStep = max(1, (int)($rate['step_value'] ?? 1));
+            $step = $range['interval'] ?? ($baseStep * ($range['step'] ?? 1));
+            if ($step % $baseStep !== 0) {
+                return [];
+            }
             $lower = max(1, $origin, (int)($product['min_' . $suffix] ?? $min), $range['min'] ?? 1);
             $productMax = (int)($product['max_' . $suffix] ?? $max);
             $upper = min($productMax, (int)($rate['max_value'] ?? $productMax), $range['max'] ?? PHP_INT_MAX);
-            $min = $origin + self::ceilDiv($lower - $origin, $step) * $step;
+            // Older groups use a multiplier anchored to the global minimum.
+            $alignment = isset($range['interval']) ? $baseStep : $step;
+            $min = $origin + self::ceilDiv($lower - $origin, $alignment) * $alignment;
             $max = $min <= $upper ? $min + intdiv($upper - $min, $step) * $step : $upper;
             if ($min > $max) {
                 return [];
             }
-            $value = self::nearest((int)($product['default_' . $suffix] ?? $min), $min, $max, $step);
+            $value = self::nearest((int)($range['default'] ?? $product['default_' . $suffix] ?? $min), $min, $max, $step);
             $fields[$key] = compact('label', 'min', 'max', 'step', 'value');
         }
         return $fields;
