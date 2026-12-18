@@ -17,7 +17,15 @@ check(count((new SystemHealth($db))->stalled()) >= 1, 'review queue visible');
 $window = new PageWindow('2');
 check(count($window->rows(range(1,51))) === 50 && $window->hasNext && $window->limitSql() === 'LIMIT 51 OFFSET 50', 'page boundaries');
 $ticketId = $db->insert('vn_tickets',['ticket_number'=>'FIXTURE','subject'=>'help','user_id'=>7]);
-for ($i=1; $i<=51; ++$i) $db->insert('vn_ticket_replies',['ticket_id'=>$ticketId,'user_id'=>7,'message'=>"message-$i."]);
+$firstReply = $db->insert('vn_ticket_replies', [
+    'ticket_id' => $ticketId, 'user_id' => 7, 'message' => 'message-1.',
+    'attachment_path' => '/uploads/tickets/att_a1.txt',
+]);
+for ($i=2; $i<=50; ++$i) $db->insert('vn_ticket_replies',['ticket_id'=>$ticketId,'user_id'=>7,'message'=>"message-$i."]);
+$staffReply = $db->insert('vn_ticket_replies', [
+    'ticket_id' => $ticketId, 'user_id' => 1, 'is_admin' => 1, 'message' => 'message-51.',
+    'attachments' => '[{"file":"att_a2.txt","label":"support.txt"}]',
+]);
 $_SESSION['venux_user'] = ['id'=>7, 'username'=>'sample'];
 $_SESSION['venux_core_sso_confirmed_at'] = time();
 $db->insert('vn_system_logs', ['channel'=>'cron','level'=>'error','message'=>'test']);
@@ -109,8 +117,11 @@ check(str_contains($firstProducts, '?page=2&amp;group=' . $otherGroup . '&amp;q=
 renderPage('/admin/services?q=demo', (new Admin\ServiceController())->services(...));
 $queue = renderPage('/admin/services?tab=orders', (new Admin\ServiceController())->services(...));
 check(str_contains($queue, 'value="cancel-order"'), 'cancel control in admin queue');
-$messages = renderPage('/admin/tickets/1',fn()=>(new Admin\TicketController())->ticketDetail(['id'=>$ticketId]));
-check(str_contains($messages,'message-51.') && !str_contains($messages,'message-1.'), 'latest messages first page');
+$db->update('vn_tickets', ['status' => 'answered'], 'id = ?', [$ticketId]);
+$messages = renderPage("/admin/tickets/$ticketId", fn() => (new Admin\TicketController())->ticketDetail(['id'=>$ticketId]));
+check(str_contains($messages, 'message-51.') && !str_contains($messages, 'message-1.')
+    && str_contains($messages, "/ticket-attachments/$staffReply?file=0")
+    && str_contains($messages, "action=\"/admin/tickets/$ticketId/reply\""), 'staff can reopen an answered ticket and see the reply form and attachment');
 $logs = renderPage('/admin/logs?filter=errors', (new Admin\SystemController())->logs(...));
 check(str_contains($logs,'vn-level-rose'), 'error level label');
 $db->update('vn_services', ['pending_operation' => json_encode([
@@ -188,8 +199,6 @@ $cards = renderPage('/client/services', (new Client\ServiceController())->servic
 check(!str_contains($cards, "/client/services/$waiting?cancel=1") && str_contains($cards, "/client/services/$oneTime?cancel=1"),
     'customer cancellation link only after activation');
 renderPage('/client/tickets', (new Client\TicketController())->tickets(...));
-$older = renderPage('/client/tickets/1?page=2',fn()=>(new Client\TicketController())->ticketDetail(['id'=>$ticketId]));
-check(str_contains($older,'message-1.') && !str_contains($older,'message-51.'), 'earlier replies on second page');
 $router = new \VnServer\Core\Router();
 require dirname(__DIR__) . '/routes/public.php';
 require dirname(__DIR__) . '/routes/auth.php';
@@ -198,6 +207,11 @@ require dirname(__DIR__) . '/routes/admin.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 \VnServer\Core\ClientSessions::refreshCurrent();
 $_SERVER['REQUEST_METHOD'] = 'GET';
+$older = renderPage("/client/tickets/$ticketId?page=2", $router->dispatch(...));
+check(str_contains($older, 'message-1.') && !str_contains($older, 'message-51.')
+    && str_contains($older, "/ticket-attachments/$firstReply?file=0")
+    && str_contains($older, "action=\"/client/tickets/$ticketId/reply\"")
+    && str_contains($older, 'name="attachments[]"'), 'customer can reopen an answered ticket from its paginated URL and see legacy files and the reply form');
 $emptyOrderPage = renderPage('/client/orders?page=2', $router->dispatch(...));
 check(str_contains($emptyOrderPage, 'سفارشی در این صفحه نیست.')
     && str_contains($emptyOrderPage, 'href="?page=1#order-tracking"'), 'order route paginates independently of invoices');

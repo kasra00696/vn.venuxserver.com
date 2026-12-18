@@ -4,7 +4,17 @@
     if (!input?.form) return;
 
     const countField = input.form.elements.namedItem('attachment_count');
-    const {maxFiles, maxBytes, serverFiles, serverFileBytes, serverPostBytes} = input.dataset;
+    const {maxFiles, maxBytes, serverFiles} = input.dataset;
+
+    function uploadLimitBytes(value) {
+        const match = /^(\d+)\s*([KMG]?)$/i.exec(value.trim());
+        if (!match) return 0;
+        const exponent = ['', 'K', 'M', 'G'].indexOf(match[2].toUpperCase());
+        return Number(match[1]) * 1024 ** exponent;
+    }
+
+    const serverFileBytes = uploadLimitBytes(input.dataset.serverFileLimit ?? input.dataset.serverFileBytes ?? '');
+    const serverPostBytes = uploadLimitBytes(input.dataset.serverPostLimit ?? input.dataset.serverPostBytes ?? '');
 
     function validate() {
         const files = Array.from(input.files);
@@ -18,8 +28,8 @@
             error = 'حجم هر پیوست می‌تواند حداکثر ۵ مگابایت باشد.';
         } else if (files.length > Number(serverFiles)) {
             error = 'تعداد فایل‌ها از سقف بارگذاری سرور بیشتر است.';
-        } else if ((Number(serverFileBytes) > 0 && files.some(file => file.size > Number(serverFileBytes))) ||
-                   (Number(serverPostBytes) > 0 && totalBytes >= Number(serverPostBytes))) {
+        } else if ((serverFileBytes > 0 && files.some(file => file.size > serverFileBytes)) ||
+                   (serverPostBytes > 0 && totalBytes >= serverPostBytes)) {
             error = 'حجم فایل‌ها از سقف بارگذاری سرور بیشتر است.';
         }
         input.setCustomValidity(error);
