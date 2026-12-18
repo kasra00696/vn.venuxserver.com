@@ -101,6 +101,9 @@
 .vn-account-identity { padding: 6px 12px 9px; margin-block-end: 4px; border-block-end: 1px solid var(--border-subtle); }
 .vn-account-identity strong { display: block; overflow-wrap: anywhere; }
 .vn-account-identity small { display: block; color: var(--text-secondary); }
+.vn-account-logout { margin-block-start: 4px; padding-block-start: 4px; border-block-start: 1px solid var(--border-subtle); }
+.vn-account-logout button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary); font: inherit; font-size: .9rem; text-align: start; cursor: pointer; }
+.vn-account-logout button:hover, .vn-account-logout button:focus-visible { color: var(--accent-vivid); background: var(--accent-vivid-soft); }
 .vn-theme, .vn-mobile-toggle { width: 42px; height: 42px; display: grid; place-items: center; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 11px; cursor: pointer; }
 .vn-theme:hover, .vn-mobile-toggle:hover { border-color: var(--border-hover); }
 .vn-theme span::before { content: '☾'; font: 700 1.35rem/1 "Segoe UI Symbol", sans-serif; }

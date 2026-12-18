@@ -11,6 +11,10 @@
       </div>
       <a href="/client">پنل کاربری</a>
       <a href="/client/profile">پروفایل من</a>
+      <form class="vn-account-logout" action="/auth/logout" method="post">
+        <?= \VnServer\Core\Csrf::field() ?>
+        <button type="submit">خروج از حساب</button>
+      </form>
     </div>
   </details>
 <?php else: ?>
