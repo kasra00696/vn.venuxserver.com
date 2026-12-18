@@ -274,8 +274,11 @@ http_response_code(200);
 $builder = renderPage($customPath, $router->dispatch(...));
 check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset')
     && str_contains($builder, 'data-quote-price') && str_contains($builder, 'data-resource-step')
-    && !str_contains($builder, 'name="disk_type"'),
-    'Group and server route renders resources without a customer disk type selector');
+    && !str_contains($builder, 'name="disk_type"')
+    && str_contains($builder, 'method="post" action="/order/process"')
+    && str_contains($builder, 'name="checkout_key"') && str_contains($builder, 'name="coupon_code"')
+    && str_contains($builder, 'name="os_template"'),
+    'Group and server builder includes the checkout fields and submits directly to order processing');
 $missingServer = renderPage(SalesCatalog::customUrl('custom-fixtures', $node + 1), $router->dispatch(...));
 check(http_response_code() === 404 && !str_contains($missingServer, 'name="custom_server_id"'), 'Unknown server route cannot fall back to another preset');
 http_response_code(200);

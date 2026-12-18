@@ -10,7 +10,7 @@ final class Checkout extends \VnServer\Core\ModuleCheckout
         return \VnServer\Core\ServiceCredentials::available();
     }
 
-    public function quote(array $product, array &$priceData): array
+    public function quote(array $product, array &$priceData, string $selectedOs = ''): array
     {
         $osTemplates = $this->db->fetchAll("SELECT * FROM `vn_os_templates` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC");
         $config = json_decode($product['module_config'] ?? '{}', true) ?: [];
@@ -19,7 +19,6 @@ final class Checkout extends \VnServer\Core\ModuleCheckout
         if (!$osTemplates) {
             throw new \DomainException('سیستم‌عامل قابل تحویل برای محصول تنظیم نشده است.');
         }
-        $selectedOs = is_string($_GET['os_template'] ?? null) ? $_GET['os_template'] : '';
         $osSlugs = array_column($osTemplates, 'slug');
         if (!in_array($selectedOs, $osSlugs, true)) {
             $defaultSlug = empty($config['os_template'])

@@ -51,6 +51,7 @@
 | `/client/store/custom/{group}` | `GET` | فرم سفارش سفارشی با تنظیمات گروه |
 | `/client/store/custom/{group}/{server}` | `GET` | ساخت سرویس اختصاصی روی سرور مشخص |
 | `/order/checkout` | `GET` | نمایش تسویه و اطلاعات سفارش |
+| `/order/custom-quote` | `POST` | قیمت نهایی، گزینه‌های تحویل و کلید خرید در فرم سفارش سفارشی |
 | `/order/process` | `POST` | ثبت سفارش و شروع جریان پرداخت یا تحویل |
 | `/order/callback` | `GET` | بازگشت از درگاه و بررسی نتیجهٔ پرداخت |
 | `/client/orders/{id}/pay` | `POST` | ادامهٔ پرداخت سفارش موجود |

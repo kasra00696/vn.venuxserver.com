@@ -13,7 +13,7 @@ class ModuleCheckout
         return $class && is_subclass_of($class, self::class) ? new $class($db) : new self($db);
     }
 
-    public function quote(array $product, array &$priceData): array { return []; }
+    public function quote(array $product, array &$priceData, string $selectedOs = ''): array { return []; }
     public function ready(): bool { return true; }
     public function serverName(string $name, array $product): string { return $name; }
     public function operatingSystem(array $product, string $hostname): array { return [null, null]; }

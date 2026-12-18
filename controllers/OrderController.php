@@ -15,6 +15,7 @@ use VnServer\Core\OrderDelivery;
 use VnServer\Core\OrderQuote;
 use VnServer\Core\SalesCatalog;
 use VnServer\Core\CustomBuild;
+use VnServer\Core\ModuleCheckout;
 
 class OrderController
 {
@@ -60,8 +61,7 @@ class OrderController
             exit;
         }
 
-        $productId = (int)$product['id'];
-        $checkout = \VnServer\Core\ModuleCheckout::for($product['module'], $this->db);
+        $checkout = ModuleCheckout::for($product['module'], $this->db);
         $userId = (int)$_SESSION['venux_user']['id'];
         $userToken = $_SESSION['venux_token'] ?? null;
 
@@ -81,16 +81,14 @@ class OrderController
         try {
             $priceData = $this->quotes->calculate($product, $selection, $userId);
             if (!empty($product['custom_only'])) {
-                $registry = new ModuleRegistry($this->db);
-                $target = $registry->target($product);
-                $driver = $target ? $registry->driver($target) : null;
-                if (!$driver || !$checkout->ready()) {
+                if (!$checkout->ready()) {
                     throw new \DomainException('آماده‌سازی تحویل روی این سرور موقتاً در دسترس نیست.');
                 }
-                $standaloneConfig = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
+                $standaloneConfig = $this->customDeliveryConfig($product);
                 $product['module_config'] = $standaloneConfig;
             }
-            extract($checkout->quote($product, $priceData), EXTR_SKIP);
+            $requestedOs = is_string($_GET['os_template'] ?? null) ? $_GET['os_template'] : '';
+            extract($checkout->quote($product, $priceData, $requestedOs), EXTR_SKIP);
             if (!PricingEngine::payable($priceData['total_irr'], $priceData['is_free'])) {
                 throw new \DomainException('مبلغ نهایی با این سیستم‌عامل قابل پرداخت نیست.');
             }
@@ -107,23 +105,104 @@ class OrderController
             $checkoutParams += ['is_custom' => '1', 'custom_server_id' => $product['server_id']] + $priceData['specs'];
         }
         $checkoutParams += array_filter(['coupon' => $selection['coupon'], 'os_template' => $selectedOs ?? '']);
-        $checkoutKey = bin2hex(random_bytes(32));
-        $now = time();
-        $checkouts = array_filter($_SESSION['order_checkouts'] ?? [], static fn(array $checkout) => $checkout['expires'] >= $now);
-        $checkouts[$checkoutKey] = [
-            'expires' => $preview['expires'] ?? $now + 1800, 'user' => $userId, 'product' => $productId,
-            'amount' => $priceData['total_irr'], 'custom' => $isCustom, 'specs' => $priceData['specs'],
-            'cycle' => $priceData['billing_cycle'], 'coupon' => $priceData['coupon_code'],
-            'os' => $selectedOs ?? '',
-            'custom_server_id' => $isCustom ? (string)$product['server_id'] : null,
-            'custom_module_config' => $isCustom ? hash('sha256', CustomBuild::moduleConfig($product, $priceData['specs']['disk_type'])) : null,
-            'standalone_config' => $standaloneConfig,
-        ];
-        $_SESSION['order_checkouts'] = array_slice($checkouts, -20, null, true);
+        $checkoutKey = $this->rememberCheckout($userId, $product, $priceData, $isCustom,
+            $selectedOs ?? '', $standaloneConfig, $preview['expires'] ?? time() + 1800);
         $currentUser = $_SESSION['venux_user'] ?? [];
         $pageTitle = 'تکمیل سفارش و پرداخت نهایی (' . ($product['name'] ?? 'سرور ابری') . ') | پرتال مشتریان ونوکس';
 
         require dirname(__DIR__) . '/views/client/checkout.php';
+    }
+
+    public function customQuote(): void
+    {
+        header('Cache-Control: no-store');
+        $userId = (int)($_SESSION['venux_user']['id'] ?? 0);
+        if (!$userId || empty($_SESSION['venux_core_sso_confirmed_at'])) {
+            Router::json(['success' => false, 'message' => 'نشست شما پایان یافته است. دوباره وارد حساب شوید.'], 401);
+        }
+        \VnServer\Core\Csrf::check();
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($input) || !is_string($input['os_template'] ?? '') || !is_string($input['coupon_code'] ?? '')) {
+            Router::json(['success' => false, 'message' => 'ورودی استعلام معتبر نیست.'], 400);
+        }
+
+        try {
+            $product = $this->catalog->find($input['product_id'] ?? null);
+            $product = $product ? $this->catalog->customProduct($product, $input['custom_server_id'] ?? null) : null;
+            if (!$product) {
+                throw new \DomainException('سفارش سفارشی این سرور در دسترس نیست.');
+            }
+            $input['is_custom'] = '1';
+            $input['coupon'] = trim($input['coupon_code'] ?? '');
+            $price = $this->quotes->calculate($product, $this->quotes->adjustCustomResources($product, $input), $userId);
+            if ($input['coupon'] !== '' && !$price['coupon_valid']) {
+                throw new \DomainException($price['coupon_message'] ?? 'کد تخفیف معتبر نیست.');
+            }
+            $checkout = ModuleCheckout::for($product['module'], $this->db);
+            if (!$checkout->ready()) {
+                throw new \DomainException('آماده‌سازی تحویل روی این سرور موقتاً در دسترس نیست.');
+            }
+            $standaloneConfig = null;
+            if (!empty($product['custom_only'])) {
+                $standaloneConfig = $this->customDeliveryConfig($product);
+                $product['module_config'] = $standaloneConfig;
+            }
+            $options = $checkout->quote($product, $price, $input['os_template'] ?? '');
+            if (!PricingEngine::payable($price['total_irr'], $price['is_free'])) {
+                throw new \DomainException('مبلغ نهایی با این سیستم‌عامل قابل پرداخت نیست.');
+            }
+            $os = $options['selectedOs'] ?? '';
+            $key = $this->rememberCheckout($userId, $product, $price, true, $os, $standaloneConfig, time() + 1800);
+            Router::json($price + [
+                'checkout_key' => $key,
+                'selected_os' => $os,
+                'operating_systems' => array_map(static fn(array $os) => [
+                    'slug' => $os['slug'],
+                    'name' => $os['name'] . (!empty($os['badge']) ? ' (' . $os['badge'] . ')' : ''),
+                ], $options['osTemplates'] ?? []),
+            ]);
+        } catch (\DomainException $error) {
+            Router::json(['success' => false, 'message' => $error->getMessage()], 422);
+        } catch (\Throwable $error) {
+            error_log('Custom order quote failed: ' . get_class($error));
+            Router::json(['success' => false, 'message' => 'استعلام قیمت در دسترس نیست. دوباره تلاش کنید.'], 503);
+        }
+    }
+
+    private function customDeliveryConfig(array $product): string
+    {
+        $serverId = (int)$product['server_id'];
+        $cached = $_SESSION['custom_delivery_config'] ?? [];
+        if (($cached['server'] ?? null) === $serverId && $cached['expires'] > time()) {
+            return $cached['config'];
+        }
+        $registry = new ModuleRegistry($this->db);
+        $target = $registry->target($product);
+        $driver = $target ? $registry->driver($target) : null;
+        if (!$driver) {
+            throw new \DomainException('آماده‌سازی تحویل روی این سرور موقتاً در دسترس نیست.');
+        }
+        $config = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
+        $_SESSION['custom_delivery_config'] = ['server' => $serverId, 'expires' => time() + 120, 'config' => $config];
+        return $config;
+    }
+
+    private function rememberCheckout(
+        int $userId, array $product, array $price, bool $custom, string $os, ?string $standaloneConfig, int $expires
+    ): string {
+        $key = bin2hex(random_bytes(32));
+        $now = time();
+        $checkouts = array_filter($_SESSION['order_checkouts'] ?? [], static fn(array $quote) => $quote['expires'] >= $now);
+        $checkouts[$key] = [
+            'expires' => $expires, 'user' => $userId, 'product' => (int)$product['id'],
+            'amount' => $price['total_irr'], 'custom' => $custom, 'specs' => $price['specs'],
+            'cycle' => $price['billing_cycle'], 'coupon' => $price['coupon_code'],
+            'os' => $os, 'custom_server_id' => $custom ? (string)$product['server_id'] : null,
+            'custom_module_config' => $custom ? hash('sha256', CustomBuild::moduleConfig($product, $price['specs']['disk_type'])) : null,
+            'standalone_config' => $standaloneConfig,
+        ];
+        $_SESSION['order_checkouts'] = array_slice($checkouts, -20, null, true);
+        return $key;
     }
 
     /**
@@ -161,21 +240,22 @@ class OrderController
         }
 
         $custom = !empty($_POST['is_custom']);
+        $returnUrl = '/client/store';
         if ($custom !== $quote['custom']) {
             $this->result(false, 'نوع سفارش تغییر کرده است. قیمت را دوباره بررسی کنید.', '/client/store', 409);
         }
         if ($custom) {
-            $customUrl = isset($product['group_slug']) ? SalesCatalog::customUrl($product['group_slug']) : '/client/store';
+            $returnUrl = isset($product['group_slug']) ? SalesCatalog::customUrl($product['group_slug'], (int)$quote['custom_server_id'] ?: null) : $returnUrl;
             $product = $this->catalog->customProduct($product, $quote['custom_server_id'] ?? null);
             if (!$product || empty($quote['custom_module_config'])) {
-                $this->result(false, 'سرور یا پیش‌تنظیم سفارش تغییر کرده است. دوباره قیمت را بررسی کنید.', $customUrl, 409);
+                $this->result(false, 'سرور یا پیش‌تنظیم سفارش تغییر کرده است. دوباره قیمت را بررسی کنید.', $returnUrl, 409);
             }
         }
 
         $presetSource = $product['module_config'] ?? null;
         if (!empty($product['custom_only'])) {
             if (!$custom || !is_string($quote['standalone_config'] ?? null)) {
-                $this->result(false, 'پیش‌فاکتور سفارش سفارشی را دوباره بگیرید.', '/client/store', 409);
+                $this->result(false, 'پیش‌فاکتور سفارش سفارشی را دوباره بگیرید.', $returnUrl, 409);
             }
             $product['module_config'] = $quote['standalone_config'];
         }
@@ -185,7 +265,7 @@ class OrderController
         $driver = $target ? $registry->driver($target) : null;
         $checkout = \VnServer\Core\ModuleCheckout::for($product['module'], $this->db);
         if (!$driver || !$checkout->ready()) {
-            $this->result(false, 'زیرساخت محصول در دسترس نیست.', '/client/store', 503);
+            $this->result(false, 'زیرساخت محصول در دسترس نیست.', $returnUrl, 503);
         }
         $product['server_id'] = (int)$target['id'];
         if ($checkout::NEEDS_EMAIL) {
@@ -201,30 +281,30 @@ class OrderController
         $hostname = strtolower(trim($_POST['hostname'] ?? ''));
         $name = $checkout->serverName($name, $product);
         if ($name === '' || strlen($name) > 150 || preg_match('/[\x00-\x1f\x7f]/', $name)) {
-            $this->result(false, 'نام سرور معتبر نیست.', '/client/store', 400);
+            $this->result(false, 'نام سرور معتبر نیست.', $returnUrl, 400);
         }
         try {
             [$os, $osId] = $checkout->operatingSystem($product, $hostname);
         } catch (\DomainException $error) {
-            $this->result(false, $error->getMessage(), '/client/store', 400);
+            $this->result(false, $error->getMessage(), $returnUrl, 400);
         }
         $coupon = trim($_POST['coupon_code'] ?? '');
         try {
             $calc = $this->quotes->calculate($product, $_POST, $userId);
         } catch (\DomainException $error) {
-            $this->result(false, $error->getMessage(), '/client/store', 422);
+            $this->result(false, $error->getMessage(), $returnUrl, 422);
         }
         if ($coupon !== '' && empty($calc['coupon_valid'])) {
-            $this->result(false, $calc['coupon_message'] ?? 'کوپن معتبر نیست.', '/client/store', 400);
+            $this->result(false, $calc['coupon_message'] ?? 'کوپن معتبر نیست.', $returnUrl, 400);
         }
         if ($calc['specs'] !== $quote['specs'] || $cycle !== $quote['cycle']
             || $calc['coupon_code'] !== $quote['coupon'] || ($os['slug'] ?? '') !== $quote['os']) {
-            $this->result(false, 'جزئیات سفارش تغییر کرده است. پیش‌فاکتور جدید بگیرید.', '/client/store', 409);
+            $this->result(false, 'جزئیات سفارش تغییر کرده است. پیش‌فاکتور جدید بگیرید.', $returnUrl, 409);
         }
         if ($custom) {
             $moduleConfig = CustomBuild::moduleConfig($product, $calc['specs']['disk_type']);
             if (!hash_equals($quote['custom_module_config'], hash('sha256', $moduleConfig))) {
-                $this->result(false, 'پیش‌تنظیم ماژول تغییر کرده است. پیش‌فاکتور جدید بگیرید.', $customUrl, 409);
+                $this->result(false, 'پیش‌تنظیم ماژول تغییر کرده است. پیش‌فاکتور جدید بگیرید.', $returnUrl, 409);
             }
             $calc['custom_preset_source'] = $presetSource;
             $product['module_config'] = $moduleConfig;
@@ -235,10 +315,13 @@ class OrderController
         try {
             $product = $driver->prepareOrder($product, $specs);
         } catch (\DomainException $error) {
-            $this->result(false, $error->getMessage(), '/client/store', 503);
+            $this->result(false, $error->getMessage(), $returnUrl, 503);
         }
         $amount = $calc['total_irr'] + PricingEngine::wholeToman((int)($os['price_extra_irr'] ?? 0));
         if ($amount !== (int)$quote['amount']) {
+            if ($custom) {
+                $this->result(false, 'قیمت سفارش تغییر کرده است. مبلغ جدید را در فرم سفارش بررسی کنید.', $returnUrl, 409);
+            }
             $this->result(false, 'قیمت سفارش تغییر کرده است. قیمت جدید را تأیید کنید.', '/order/checkout?' . http_build_query([
                 'product_id' => $productId, 'os_template' => $os['slug'] ?? '',
                 'billing_cycle' => $cycle, 'coupon' => $coupon,
@@ -247,7 +330,7 @@ class OrderController
         }
         $free = $amount === 0 && (!empty($calc['is_free']) || $calc['coupon_discount_irr'] > 0);
         if (!PricingEngine::payable($amount, $free)) {
-            $this->result(false, 'مبلغ سفارش برای درگاه معتبر نیست. قیمت را با پشتیبانی بررسی کنید.', '/client/store', 400);
+            $this->result(false, 'مبلغ سفارش برای درگاه معتبر نیست. قیمت را با پشتیبانی بررسی کنید.', $returnUrl, 400);
         }
 
         try {
@@ -259,7 +342,7 @@ class OrderController
                 $this->continuePayment($existing);
             }
             if ($error instanceof \DomainException) {
-                $this->result(false, $error->getMessage(), '/client/store', 409);
+                $this->result(false, $error->getMessage(), $returnUrl, 409);
             }
             throw $error;
         }

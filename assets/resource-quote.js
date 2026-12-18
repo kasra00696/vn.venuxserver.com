@@ -7,10 +7,15 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
     const mobileBar = form.querySelector('[data-quote-mobile]');
     const period = form.querySelector('[data-quote-period]');
     const cycle = form.elements.billing_cycle;
+    const key = form.elements.checkout_key;
+    const os = form.elements.os_template;
+    const osField = form.querySelector('[data-os-field]');
+    const payment = form.querySelector('[data-quote-payment]');
+    const discount = form.querySelector('[data-quote-discount]');
     const optionSummaries = form.querySelectorAll('[data-summary-option]');
     let timer;
     let version = 0;
-    let checkoutUrl = null;
+    let submitting = false;
     let pendingAdjustment = '';
     const number = new Intl.NumberFormat('fa-IR');
     const labels = {cpu: 'پردازنده', ram_gb: 'رم', disk_gb: 'دیسک'};
@@ -75,38 +80,42 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
         const resource = pendingAdjustment;
         const request = ++version;
         clearTimeout(timer);
-        checkoutUrl = null;
+        key.value = '';
+        payment.hidden = true;
+        discount.hidden = true;
         setQuote('—');
         retry.hidden = true;
         adjustments.hidden = true;
         adjustments.textContent = '';
         period.textContent = cycle.selectedOptions[0].textContent.trim();
         updateResources();
-        if (!form.checkValidity()) {
+        if (sliders.some(({input}) => !input.validity.valid)) {
             showStatus('مقدار منابع را در بازهٔ مجاز وارد کنید.');
             return;
         }
         showStatus('در حال استعلام قیمت…');
         timer = setTimeout(async () => {
             try {
-                const selection = Object.fromEntries(new FormData(form));
+                const selection = Object.fromEntries(
+                    ['product_id', 'custom_server_id', 'cpu', 'ram_gb', 'disk_gb', 'ips', 'billing_cycle', 'coupon_code', 'os_template']
+                        .map(name => [name, form.elements[name].value])
+                );
                 if (resource) selection.adjust_resource = resource;
-                const response = await fetch('/api/pricing/calculate', {
+                const response = await fetch('/order/custom-quote', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': form.elements.csrf.value},
                     body: JSON.stringify(selection),
                     signal: AbortSignal.timeout(10000)
                 });
                 const data = await response.json();
-                if (!response.ok || !data.success || !data.checkout_url) {
+                if (!response.ok || !data.success || !data.checkout_key) {
                     throw new Error(data.message || 'استعلام قیمت در دسترس نیست.');
                 }
                 if (request !== version) return;
-                const url = new URL(data.checkout_url, location.origin);
-                if (url.origin !== location.origin || url.pathname !== '/order/checkout') {
-                    throw new Error('آدرس پیش‌فاکتور معتبر نیست.');
-                }
-                checkoutUrl = url.href;
+                os.replaceChildren(...data.operating_systems.map(option => new Option(option.name, option.slug)));
+                os.value = data.selected_os;
+                os.disabled = osField.hidden = os.options.length === 0;
+                os.required = !os.disabled;
                 if (resource) {
                     const changed = [];
                     for (const [key, label] of Object.entries(labels)) {
@@ -125,6 +134,13 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                 pendingAdjustment = '';
                 showStatus('');
                 updateResources();
+                key.value = data.checkout_key;
+                payment.textContent = data.is_free ? 'سفارش بدون پرداخت ثبت می‌شود.' : 'پرداخت از درگاه بانکی';
+                payment.hidden = false;
+                if (data.coupon_discount_irr > 0) {
+                    discount.textContent = 'تخفیف: ' + number.format(data.coupon_discount_irr / 10) + ' تومان';
+                    discount.hidden = false;
+                }
                 setQuote(number.format(data.total_toman) + ' تومان', true);
             } catch (error) {
                 if (request !== version) return;
@@ -139,6 +155,7 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
     form.addEventListener('input', event => {
         if (event.target.hasAttribute('data-resource-slider')) return;
         const name = event.target.name;
+        if (name === 'server_name' || name === 'hostname') return;
         calculate(name in labels ? name : '');
     });
     for (const {slider, input} of sliders) {
@@ -149,8 +166,17 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
     }
     retry.addEventListener('click', () => calculate());
     form.addEventListener('submit', event => {
-        event.preventDefault();
-        if (checkoutUrl) location.assign(checkoutUrl);
+        if (!key.value || submitting) {
+            event.preventDefault();
+            return;
+        }
+        submitting = true;
+        for (const submit of submits) submit.disabled = true;
+    });
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        submitting = false;
+        calculate();
     });
     mobileBar.hidden = false;
     calculate();

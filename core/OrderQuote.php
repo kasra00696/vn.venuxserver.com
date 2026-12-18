@@ -6,6 +6,25 @@ final class OrderQuote
 {
     public function __construct(private PricingEngine $pricing) {}
 
+    public function adjustCustomResources(array $product, array $input): array
+    {
+        $fixed = $input['adjust_resource'] ?? null;
+        if (!is_string($fixed) || !array_key_exists($fixed, CustomBuild::RESOURCES)) {
+            return $input;
+        }
+        foreach (array_keys(CustomBuild::RESOURCES) as $key) {
+            if (filter_var($input[$key] ?? '', FILTER_VALIDATE_INT) === false) {
+                throw new \DomainException('مقادیر منابع باید عدد صحیح باشند.');
+            }
+        }
+        $fields = CustomBuild::limits($product, $this->pricing->getActiveRates(), CustomBuild::diskType($product));
+        $proposal = CustomBuild::suggest($fields, CustomBuild::settings($product)['ratios'] ?? [], $input, $fixed);
+        if ($proposal === null || (string)$proposal[$fixed] !== (string)$input[$fixed]) {
+            throw new \DomainException('برای مقدار انتخاب‌شده ترکیب سازگار وجود ندارد.');
+        }
+        return array_replace($input, $proposal);
+    }
+
     public function calculate(array $product, array $input, ?int $userId = null): array
     {
         $cycle = $input['billing_cycle'] ?? 'monthly';

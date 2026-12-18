@@ -10,7 +10,6 @@ use VnServer\Core\Database;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\Router;
 use VnServer\Core\OrderQuote;
-use VnServer\Core\CustomBuild;
 use VnServer\Core\ModuleCheckout;
 use VnServer\Core\SalesCatalog;
 
@@ -58,21 +57,9 @@ class LandingController
             if (!$product || !$catalog->isReady($product, $custom)) {
                 throw new \DomainException('پلن انتخابی در حال حاضر قابل سفارش نیست.');
             }
-            $fixed = $data['adjust_resource'] ?? null;
-            if ($custom && is_string($fixed) && array_key_exists($fixed, CustomBuild::RESOURCES)) {
-                foreach (array_keys(CustomBuild::RESOURCES) as $key) {
-                    if (filter_var($data[$key] ?? '', FILTER_VALIDATE_INT) === false) {
-                        throw new \DomainException('مقادیر منابع باید عدد صحیح باشند.');
-                    }
-                }
-                $fields = CustomBuild::limits($product, $this->pricingEngine->getActiveRates(), CustomBuild::diskType($product));
-                $proposal = CustomBuild::suggest($fields, CustomBuild::settings($product)['ratios'] ?? [], $data, $fixed);
-                if ($proposal === null || (string)$proposal[$fixed] !== (string)($data[$fixed] ?? '')) {
-                    throw new \DomainException('برای مقدار انتخاب‌شده ترکیب سازگار وجود ندارد.');
-                }
-                $data = array_replace($data, $proposal);
-            }
-            $price = (new OrderQuote($this->pricingEngine))->calculate($product, $data, $_SESSION['venux_user']['id'] ?? null);
+            $quotes = new OrderQuote($this->pricingEngine);
+            $price = $quotes->calculate($product, $custom ? $quotes->adjustCustomResources($product, $data) : $data,
+                $_SESSION['venux_user']['id'] ?? null);
             if (empty($product['custom_only'])) {
                 ModuleCheckout::for($product['module'], $this->db)->quote($product, $price);
             }

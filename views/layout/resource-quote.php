@@ -13,8 +13,10 @@ $resources = [
     'disk_gb' => ['فضای دیسک', 'گیگابایت'],
 ];
 ?>
-<form data-resource-quote method="get" action="/order/checkout" class="custom-order-form">
-  <input type="hidden" name="product" value="<?= htmlspecialchars($baseProduct['slug']) ?>">
+<form data-resource-quote method="post" action="/order/process" class="custom-order-form">
+  <?= \VnServer\Core\Csrf::field() ?>
+  <input type="hidden" name="product_id" value="<?= (int)$baseProduct['id'] ?>">
+  <input type="hidden" name="checkout_key" value="">
   <input type="hidden" name="is_custom" value="1">
   <input type="hidden" name="custom_server_id" value="<?= (int)$baseProduct['server_id'] ?>">
 
@@ -58,6 +60,19 @@ $resources = [
         </select>
       </label>
     </div>
+    <section class="custom-order-delivery" aria-labelledby="custom-delivery-title">
+      <h2 id="custom-delivery-title">تنظیمات تحویل</h2>
+      <label for="custom-server-name">نام سرور در پنل
+        <input class="panel-field" id="custom-server-name" name="server_name" value="سرور من" maxlength="150" required>
+      </label>
+      <label for="custom-hostname">نام میزبان
+        <input class="panel-field" id="custom-hostname" name="hostname" dir="ltr" spellcheck="false"
+               value="vm-<?= bin2hex(random_bytes(6)) ?>.venuxserver.com" maxlength="150" required>
+      </label>
+      <label data-os-field hidden>سیستم‌عامل
+        <select class="panel-field" name="os_template" disabled></select>
+      </label>
+    </section>
   </section>
 
   <aside class="custom-order-card custom-order-summary" aria-labelledby="custom-summary-title">
@@ -84,23 +99,25 @@ $resources = [
         <?php endforeach; ?>
       </select>
     </label>
+    <label for="custom-coupon">کد تخفیف (اختیاری)
+      <input class="panel-field" id="custom-coupon" name="coupon_code" dir="ltr" maxlength="50" autocomplete="off" spellcheck="false">
+    </label>
     <div class="custom-order-total">
-      <span>مبلغ دوره</span>
-      <output data-quote-price aria-live="polite">در مرحلهٔ بعد محاسبه می‌شود.</output>
-      <?php if (!empty($baseProduct['custom_only'])): ?>
-        <small>هزینهٔ احتمالی گزینه‌های تحویل در بازبینی سفارش محاسبه می‌شود.</small>
-      <?php endif; ?>
+      <span>مبلغ قابل پرداخت</span>
+      <output data-quote-price aria-live="polite">در حال استعلام قیمت…</output>
+      <small data-quote-discount hidden></small>
+      <small data-quote-payment hidden></small>
     </div>
     <p data-quote-status role="status" class="custom-order-status" hidden></p>
     <button data-quote-retry type="button" class="custom-order-retry" hidden>استعلام دوباره</button>
-    <button type="submit" class="custom-order-submit">ادامه و بازبینی سفارش</button>
+    <button type="submit" class="custom-order-submit" disabled>خرید</button>
   </aside>
   <div class="custom-order-mobile" data-quote-mobile hidden>
     <a href="#custom-summary-title" class="custom-order-mobile-total">
       <span data-quote-period>مبلغ دوره</span>
       <strong data-quote-price>—</strong>
     </a>
-    <button type="submit" class="custom-order-submit" disabled>ادامهٔ سفارش</button>
+    <button type="submit" class="custom-order-submit" disabled>خرید</button>
   </div>
 </form>
-<script src="/assets/resource-quote.js?v=5" defer></script>
+<script src="/assets/resource-quote.js?v=6" defer></script>

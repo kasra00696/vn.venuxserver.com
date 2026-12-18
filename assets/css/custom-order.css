@@ -144,7 +144,7 @@
     opacity: .45;
 }
 
-.custom-order-stepper input, .custom-order select {
+.custom-order-stepper input, .custom-order select, .custom-order input:not([type]) {
     width: 100%;
     min-width: 0;
     height: 40px;
@@ -165,9 +165,16 @@
     appearance: none;
 }
 
-.custom-order select {
+.custom-order select, .custom-order input:not([type]) {
     display: block;
     margin-top: 7px;
+}
+
+.custom-order-delivery {
+    display: grid;
+    gap: 12px;
+    padding-block-start: 16px;
+    border-block-start: 1px solid var(--border-subtle);
 }
 
 .custom-order small, .custom-order-details dt, .custom-order-status, .custom-order-adjustments {
