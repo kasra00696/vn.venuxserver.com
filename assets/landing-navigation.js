@@ -1,8 +1,9 @@
 'use strict';
 
 const header = document.querySelector('.vn-nav');
-const menus = [...header.querySelectorAll('details')];
-const accountMenu = header.querySelector('.vn-account-menu');
+const headerMenus = [...header.querySelectorAll('details')];
+const accountMenus = [...document.querySelectorAll('.vn-account-menu')];
+const menus = [...new Set([...headerMenus, ...accountMenus])];
 const drawer = header.querySelector('.vn-drawer');
 const mobileToggle = header.querySelector('.vn-mobile-toggle');
 const mobileViewport = matchMedia('(max-width: 920px)');
@@ -61,7 +62,7 @@ for (const menu of menus) {
     menu.addEventListener('toggle', () => {
         if (!menu.open) return;
         for (const other of menus) {
-            if (other !== menu && (other.parentElement === menu.parentElement || other === accountMenu || menu === accountMenu)) {
+            if (other !== menu && (other.parentElement === menu.parentElement || accountMenus.includes(other) || accountMenus.includes(menu))) {
                 other.open = false;
             }
         }
@@ -69,9 +70,11 @@ for (const menu of menus) {
 }
 
 document.addEventListener('click', event => {
-    if (accountMenu?.open && !accountMenu.contains(event.target)) accountMenu.open = false;
+    for (const menu of accountMenus) {
+        if (menu.open && !menu.contains(event.target)) menu.open = false;
+    }
     if (!header.contains(event.target)) {
-        for (const menu of menus) menu.open = false;
+        for (const menu of headerMenus) menu.open = false;
     }
 });
 

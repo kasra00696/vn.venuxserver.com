@@ -51,8 +51,8 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <style><?php readfile(dirname(__DIR__, 2) . '/assets/fonts/vazirmatn.css'); ?></style>
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261218-22">
-  <script src="/assets/landing-navigation.js?v=20261217-theme" defer></script>
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261218-23">
+  <script src="/assets/landing-navigation.js?v=20261218-account" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261218-2" defer></script>
 </head>
 <body id="top" class="vn-site <?= !empty($configurator) ? 'vn-configurator' : '' ?>">
@@ -66,24 +66,7 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
     </a>
     <div class="vn-nav-actions">
       <button class="vn-theme" type="button" aria-label="تم تیره" aria-pressed="false" hidden><?= $icon('moon') ?><?= $icon('sun') ?></button>
-      <?php if ($accountSignedIn): ?>
-        <details class="vn-account-menu">
-          <summary class="vn-account-trigger">
-            <span class="vn-account-avatar" aria-hidden="true"><?= $accountInitial !== '' ? $escape($accountInitial) : $icon('account') ?></span>
-            <bdi class="vn-account-label vn-account-name"><?= $escape($accountLabel) ?></bdi>
-          </summary>
-          <div class="vn-dropdown vn-account-dropdown">
-            <div class="vn-account-identity">
-              <strong><bdi><?= $escape($accountLabel) ?></bdi></strong>
-              <small>وارد حساب شده‌اید</small>
-            </div>
-            <a href="/client">پنل کاربری</a>
-            <a href="/client/profile">پروفایل من</a>
-          </div>
-        </details>
-      <?php else: ?>
-        <a class="vn-btn vn-btn-primary vn-account" href="/auth/login"><span class="vn-account-label">ورود به حساب</span> <?= $icon('account') ?></a>
-      <?php endif; ?>
+      <?php require __DIR__ . '/account-menu.php'; ?>
     </div>
     <button class="vn-mobile-toggle" type="button" aria-label="باز کردن منوی سایت" aria-controls="vn-drawer" aria-expanded="false" hidden><?= $icon('menu') ?></button>
   </div>

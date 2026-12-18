@@ -7,10 +7,9 @@
           <img src="/assets/images/logo.png" width="42" height="42" alt="" loading="lazy">
           <span>ونوکس سرور<small dir="ltr">VENUXSERVER</small></span>
         </a>
-
-
       </div>
-<a href="#top" class="vn-btn vn-btn-neutral">ابتدای صفحه <?= $icon('up') ?></a></div>
+      <?php require __DIR__ . '/account-menu.php'; ?>
+    </div>
     <div class="vn-footer-grid">
       <div class="vn-contact-card"><h2>ارتباط با ونوکس</h2><p>برای انتخاب سرویس یا پیگیری سفارش با ما در ارتباط باشید.</p><a class="vn-phone" href="tel:+989120604597"><?= $icon('phone') ?><bdi>۰۹۱۲ ۰۶۰ ۴۵۹۷</bdi></a><a href="https://t.me/VenuxSupport">پشتیبانی تلگرام <?= $icon('external') ?></a></div>
       <?php foreach ($catalog as $key => $group): ?>
