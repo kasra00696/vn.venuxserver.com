@@ -12,6 +12,8 @@
     --accent-vivid-soft: #e8edff;
     --accent-primary: #0f172a;
     --status-live: #047857;
+    --logout-ink: #9f4148;
+    --logout-hover: #f9e4e3;
     --button-bg: #1d4ed8;
     --button-ink: #fff;
     --shadow: 0 18px 48px rgb(61 48 32 / 9%);
@@ -32,6 +34,8 @@
     --accent-vivid-soft: #123143;
     --accent-primary: #0369a1;
     --status-live: #34d399;
+    --logout-ink: #f6a4aa;
+    --logout-hover: #382437;
     --button-bg: #67e8f9;
     --button-ink: #071621;
     --shadow: 0 18px 48px rgb(0 0 0 / 23%);
@@ -102,8 +106,8 @@
 .vn-account-identity strong { display: block; overflow-wrap: anywhere; }
 .vn-account-identity small { display: block; color: var(--text-secondary); }
 .vn-account-logout { margin-block-start: 4px; padding-block-start: 4px; border-block-start: 1px solid var(--border-subtle); }
-.vn-account-logout button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary); font: inherit; font-size: .9rem; text-align: start; cursor: pointer; }
-.vn-account-logout button:hover, .vn-account-logout button:focus-visible { color: var(--accent-vivid); background: var(--accent-vivid-soft); }
+.vn-account-logout button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--logout-ink); font: inherit; font-size: .9rem; text-align: start; cursor: pointer; }
+.vn-account-logout button:hover, .vn-account-logout button:focus-visible { background: var(--logout-hover); }
 .vn-theme, .vn-mobile-toggle { width: 42px; height: 42px; display: grid; place-items: center; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 11px; cursor: pointer; }
 .vn-theme:hover, .vn-mobile-toggle:hover { border-color: var(--border-hover); }
 .vn-theme span::before { content: '☾'; font: 700 1.35rem/1 "Segoe UI Symbol", sans-serif; }
