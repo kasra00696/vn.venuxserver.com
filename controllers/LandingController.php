@@ -59,17 +59,15 @@ class LandingController
                 throw new \DomainException('پلن انتخابی در حال حاضر قابل سفارش نیست.');
             }
             $fixed = $data['adjust_resource'] ?? null;
-            $disk = $data['disk_type'] ?? null;
-            if ($custom && is_string($fixed) && in_array($fixed, [...array_keys(CustomBuild::RESOURCES), 'disk_type'], true)
-                && in_array($disk, CustomBuild::diskTypes($product), true)) {
+            if ($custom && is_string($fixed) && array_key_exists($fixed, CustomBuild::RESOURCES)) {
                 foreach (array_keys(CustomBuild::RESOURCES) as $key) {
                     if (filter_var($data[$key] ?? '', FILTER_VALIDATE_INT) === false) {
                         throw new \DomainException('مقادیر منابع باید عدد صحیح باشند.');
                     }
                 }
-                $fields = CustomBuild::limits($product, $this->pricingEngine->getActiveRates(), $disk);
+                $fields = CustomBuild::limits($product, $this->pricingEngine->getActiveRates(), CustomBuild::diskType($product));
                 $proposal = CustomBuild::suggest($fields, CustomBuild::settings($product)['ratios'] ?? [], $data, $fixed);
-                if ($proposal === null || ($fixed !== 'disk_type' && (string)$proposal[$fixed] !== (string)($data[$fixed] ?? ''))) {
+                if ($proposal === null || (string)$proposal[$fixed] !== (string)($data[$fixed] ?? '')) {
                     throw new \DomainException('برای مقدار انتخاب‌شده ترکیب سازگار وجود ندارد.');
                 }
                 $data = array_replace($data, $proposal);

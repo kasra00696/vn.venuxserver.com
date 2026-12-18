@@ -98,6 +98,7 @@ final class SalesCatalog
             return null;
         }
         $product['server_id'] = (int)$target['id'];
+        $product['custom_disk_type'] = $target['custom_disk_type'] ?? null;
         return $this->isReady($product, true) ? $product : null;
     }
 

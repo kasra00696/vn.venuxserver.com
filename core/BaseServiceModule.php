@@ -113,11 +113,6 @@ abstract class BaseServiceModule
         return array_replace($preset, $overrides);
     }
 
-    public static function customDiskTypes(array $product, array $overrides): array
-    {
-        return array_values(array_intersect(['ssd', 'nvme'], [$product['disk_type'] ?? 'nvme']));
-    }
-
     public static function customIpLimit(array $product): int
     {
         return 1;

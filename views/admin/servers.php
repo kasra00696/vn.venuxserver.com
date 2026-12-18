@@ -102,6 +102,14 @@ unset($_SESSION['flash_error']);
           <label class="font-bold text-[var(--text-primary)] block">سقف ظرفیت اکانت‌ها:</label>
           <input type="number" name="max_accounts" id="srv-max-accounts" value="100" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono">
         </div>
+        <div class="space-y-1.5">
+          <label for="srv-custom-disk-type" class="font-bold text-[var(--text-primary)] block">نوع دیسک سفارش سفارشی</label>
+          <select name="custom_disk_type" id="srv-custom-disk-type" class="panel-field w-full" required>
+            <option value="" disabled selected>نوع دیسک را انتخاب کنید</option>
+            <option value="ssd">SSD</option>
+            <option value="nvme">NVMe</option>
+          </select>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -285,6 +293,7 @@ function openNewServerModal() {
   document.getElementById('srv-port').value = '4085';
   document.getElementById('srv-ssl').value = '1';
   document.getElementById('srv-max-accounts').value = '100';
+  document.getElementById('srv-custom-disk-type').value = '';
   document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
   document.getElementById('srv-api-secret').required = true;
@@ -308,6 +317,7 @@ function editServer(srv) {
   document.getElementById('srv-port').value = srv.port || '4085';
   document.getElementById('srv-ssl').value = (srv.is_ssl == 1) ? '1' : '0';
   document.getElementById('srv-max-accounts').value = srv.max_accounts || '100';
+  document.getElementById('srv-custom-disk-type').value = srv.custom_disk_type || '';
   document.getElementById('srv-api-key').value = srv.api_key || '';
   document.getElementById('srv-api-secret').value = '';
   document.getElementById('srv-api-secret').required = false;

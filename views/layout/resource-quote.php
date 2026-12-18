@@ -3,8 +3,7 @@ use VnServer\Core\CustomBuild;
 use VnServer\Core\PersianDate;
 use VnServer\Core\PricingEngine;
 
-$diskType = isset($diskOptions[$baseProduct['disk_type']]) ? $baseProduct['disk_type'] : array_key_first($diskOptions);
-$fields = $diskOptions[$diskType];
+$diskType = CustomBuild::diskType($baseProduct);
 $ipOptions = CustomBuild::ipOptions($baseProduct, $rates);
 $defaultIps = (int)$baseProduct['default_ips'];
 $selectedIps = in_array($defaultIps, $ipOptions, true) ? $defaultIps : $ipOptions[0];
@@ -42,7 +41,7 @@ $resources = [
             <span><?= PersianDate::digits((string)$field['min']) ?></span>
             <span><?= PersianDate::digits((string)$field['max']) ?></span>
           </div>
-          <small id="custom-range-<?= $name ?>" data-resource-range="<?= $name ?>" data-unit="<?= $unit ?>">
+          <small id="custom-range-<?= $name ?>">
             <?= PersianDate::digits((string)$field['min']) ?><?= $field['min'] !== $field['max'] ? ' تا ' . PersianDate::digits((string)$field['max']) : '' ?> <?= $unit ?>
           </small>
         </div>
@@ -50,14 +49,6 @@ $resources = [
     </div>
     <p data-quote-adjustments role="status" class="custom-order-adjustments" hidden></p>
     <div class="custom-order-options">
-      <label>
-        نوع دیسک
-        <select name="disk_type" data-disk-options="<?= htmlspecialchars(json_encode($diskOptions, JSON_THROW_ON_ERROR)) ?>" class="panel-field">
-          <?php foreach (array_keys($diskOptions) as $type): ?>
-            <option value="<?= $type ?>" <?= $type === $diskType ? 'selected' : '' ?>><?= $type === 'nvme' ? 'NVMe' : 'SSD' ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
       <label>
         تعداد آی‌پی
         <select name="ips" class="panel-field">
@@ -82,7 +73,7 @@ $resources = [
         <?php [$label, $unit] = $resources[$name]; ?>
         <div><dt><?= $label ?></dt><dd data-summary-resource="<?= $name ?>" data-unit="<?= $unit ?>"><?= PersianDate::digits((string)$field['value']) ?> <?= $unit ?></dd></div>
       <?php endforeach; ?>
-      <div><dt>نوع دیسک</dt><dd data-summary-option="disk_type"><?= $diskType === 'nvme' ? 'NVMe' : 'SSD' ?></dd></div>
+      <div><dt>نوع دیسک</dt><dd><?= $diskType === 'nvme' ? 'NVMe' : 'SSD' ?></dd></div>
       <div><dt>تعداد آی‌پی</dt><dd data-summary-option="ips"><?= PersianDate::digits((string)$selectedIps) ?></dd></div>
     </dl>
     <label class="custom-order-cycle">
@@ -112,4 +103,4 @@ $resources = [
     <button type="submit" class="custom-order-submit" disabled>ادامهٔ سفارش</button>
   </div>
 </form>
-<script src="/assets/resource-quote.js?v=4" defer></script>
+<script src="/assets/resource-quote.js?v=5" defer></script>

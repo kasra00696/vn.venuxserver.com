@@ -337,30 +337,29 @@ final class ProductController extends AdminController
         $rates = (new PricingEngine())->getActiveRates();
         $defaults = $preset ? $driver::customBuildDefaults($preset) : [];
         $product = $preset ?? ['module' => $module, 'disk_type' => 'nvme'];
+        $target = $registry->target(['module' => $module, 'server_id' => ($preset['server_id'] ?? null) ?: $serverId]);
+        $product['custom_disk_type'] = $target['custom_disk_type'] ?? null;
         $product['custom_settings'] = json_encode($settings, JSON_THROW_ON_ERROR);
         $product['custom_preset_id'] = $presetId;
         $product['group_module'] = $module;
-        $examples = [];
-        foreach (CustomBuild::diskTypes($product) as $type) {
-            foreach (CustomBuild::RESOURCES as $key => [$label, $rateKey]) {
-                $interval = $settings['bounds'][$key]['interval'] ?? null;
-                $base = max(1, (int)($rates[$rateKey ?? "disk_{$type}_gb"]['step_value'] ?? 1));
-                if ($interval && $interval % $base !== 0) {
-                    throw new \DomainException("فاصلهٔ انتخاب برای $label باید مضربی از $base باشد.");
-                }
+        $type = CustomBuild::diskType($product);
+        foreach (CustomBuild::RESOURCES as $key => [$label, $rateKey]) {
+            $interval = $settings['bounds'][$key]['interval'] ?? null;
+            $base = max(1, (int)($rates[$rateKey ?? "disk_{$type}_gb"]['step_value'] ?? 1));
+            if ($interval && $interval % $base !== 0) {
+                throw new \DomainException("فاصلهٔ انتخاب برای $label باید مضربی از $base باشد.");
             }
-            $limits = CustomBuild::limits($product, $rates, $type);
-            $initial = CustomBuild::suggest($limits, $settings['ratios'] ?? [], []);
-            if (!$initial) {
-                throw new \DomainException('برای ' . strtoupper($type) . ' ترکیب قابل فروش پیدا نشد. بازهٔ منابع را بیشتر کنید یا نسبت‌ها را تغییر دهید.');
-            }
-            $examples[$type] = ['initial' => $initial, 'limits' => $limits];
+        }
+        $limits = CustomBuild::limits($product, $rates, $type);
+        $initial = CustomBuild::suggest($limits, $settings['ratios'] ?? [], []);
+        if (!$initial) {
+            throw new \DomainException('برای ' . strtoupper($type) . ' ترکیب قابل فروش پیدا نشد. بازهٔ منابع را بیشتر کنید یا نسبت‌ها را تغییر دهید.');
         }
         return [
             'name' => $preset['name'] ?? null,
             'standalone' => !$preset && $driver::supportsStandaloneCustomBuild(),
             'defaults' => $defaults,
-            'examples' => $examples,
+            'examples' => [$type => ['initial' => $initial, 'limits' => $limits]],
         ];
     }
 

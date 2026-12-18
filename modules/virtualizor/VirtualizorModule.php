@@ -272,20 +272,6 @@ class VirtualizorModule extends BaseServiceModule
         return $defaults + ['cpu_percent' => 100, 'swap_mb' => 0, 'bandwidth_gb' => 0, 'speed_mbps' => 0];
     }
 
-    public static function customDiskTypes(array $product, array $overrides): array
-    {
-        $types = parent::customDiskTypes($product, $overrides);
-        if (empty($product['custom_preset_id']) && !isset($overrides['storage_ssd']) && !isset($overrides['storage_nvme'])) {
-            return ['ssd', 'nvme']; // Keep both pricing tiers for legacy groups without storage mappings.
-        }
-        foreach (['ssd', 'nvme'] as $type) {
-            if (isset($overrides['storage_' . $type])) {
-                $types[] = $type;
-            }
-        }
-        return array_values(array_unique($types));
-    }
-
     public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
     {
         if (isset($overrides['storage_' . $diskType])) {

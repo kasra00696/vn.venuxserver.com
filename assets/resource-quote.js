@@ -136,21 +136,10 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
         }, 180);
     }
 
-    const diskType = form.elements.disk_type;
-    const diskOptions = JSON.parse(diskType.dataset.diskOptions);
-    diskType.addEventListener('input', () => {
-        for (const [name, {min, max, step, value}] of Object.entries(diskOptions[diskType.value])) {
-            const input = form.elements[name];
-            Object.assign(input, {min, max, step});
-            if (!input.checkValidity()) input.value = value;
-            const range = form.querySelector('[data-resource-range="' + name + '"]');
-            range.textContent = number.format(min) + (min === max ? '' : ' تا ' + number.format(max)) + ' ' + range.dataset.unit;
-        }
-    });
     form.addEventListener('input', event => {
         if (event.target.hasAttribute('data-resource-slider')) return;
         const name = event.target.name;
-        calculate(['cpu', 'ram_gb', 'disk_gb', 'disk_type'].includes(name) ? name : '');
+        calculate(name in labels ? name : '');
     });
     for (const {slider, input} of sliders) {
         slider.addEventListener('input', () => {

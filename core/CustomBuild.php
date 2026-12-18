@@ -82,10 +82,9 @@ final class CustomBuild
         return $product['module'] === ($product['group_module'] ?? null) ? (self::settings($product)['module_overrides'] ?? []) : [];
     }
 
-    public static function diskTypes(array $product): array
+    public static function diskType(array $product): string
     {
-        $driver = ModuleRegistry::classes()[$product['module']] ?? BaseServiceModule::class;
-        return $driver::customDiskTypes($product, self::overrides($product));
+        return $product['custom_disk_type'] ?? $product['disk_type'] ?? 'nvme';
     }
 
     public static function limits(array $product, array $rates, string $diskType): array
@@ -135,8 +134,8 @@ final class CustomBuild
 
     public static function validate(array $product, array $rates, array $input): array
     {
-        $disk = $input['disk_type'] ?? '';
-        if (empty($product['custom_template_id']) || !in_array($disk, self::diskTypes($product), true)) {
+        $disk = self::diskType($product);
+        if (empty($product['custom_template_id']) || ($input['disk_type'] ?? $disk) !== $disk) {
             throw new DomainException('سفارش سفارشی یا نوع دیسک برای این پلن در دسترس نیست.');
         }
         $limits = self::limits($product, $rates, $disk);

@@ -97,6 +97,13 @@ final class ServerController extends AdminController
         $apiKey      = trim($_POST['api_key'] ?? '');
         $apiSecret   = trim($_POST['api_secret'] ?? '');
         $maxAccounts = (int)($_POST['max_accounts'] ?? 100);
+        $diskType = $_POST['custom_disk_type'] ?? null;
+
+        if (!in_array($diskType, ['ssd', 'nvme'], true)) {
+            $_SESSION['flash_error'] = 'نوع دیسک سفارش سفارشی سرور را انتخاب کنید.';
+            header('Location: /' . $this->adminSlug . '/servers', true, 303);
+            exit;
+        }
 
         $moduleAdmin = (new \VnServer\Core\ModuleRegistry($this->db))->admin($module);
         if (empty($name) || empty($hostname) || empty($apiKey) || !$moduleAdmin
@@ -130,7 +137,8 @@ final class ServerController extends AdminController
                 'port'         => $port,
                 'is_ssl'       => $isSsl,
                 'api_key'      => $apiKey,
-                'max_accounts' => $maxAccounts
+                'max_accounts' => $maxAccounts,
+                'custom_disk_type' => $diskType,
             ];
             // در صورت پر بودن رمز جدید، آن را آپدیت کن؛ در غیر اینصورت رمز قبلی دست‌نخورده باقی بماند
             if ($apiSecret !== '') {
@@ -149,6 +157,7 @@ final class ServerController extends AdminController
                 'api_key'      => $apiKey,
                 'api_secret'   => $apiSecret,
                 'max_accounts' => $maxAccounts,
+                'custom_disk_type' => $diskType,
                 'status'       => 'active',
                 'created_at'   => date('Y-m-d H:i:s')
             ]);

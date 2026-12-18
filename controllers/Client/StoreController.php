@@ -74,7 +74,7 @@ final class StoreController extends ClientController
         if (!empty($activeGroup['allow_custom_specs'])) {
             foreach ($catalog->customProducts((int)$activeGroup['id']) as $preset) {
                 $ratios = CustomBuild::settings($preset)['ratios'] ?? [];
-                if (self::diskOptions($preset, $prices->getActiveRates(), $ratios)) {
+                if (self::resourceFields($preset, $prices->getActiveRates(), $ratios)) {
                     $customOrderUrl = SalesCatalog::customUrl($activeGroup['slug']);
                     break;
                 }
@@ -111,7 +111,7 @@ final class StoreController extends ClientController
         $customProducts = $group ? (new SalesCatalog($this->db))->customProducts((int)$group['id']) : [];
         $rates = (new PricingEngine())->getActiveRates();
         $baseProduct = null;
-        $diskOptions = [];
+        $fields = [];
         $serverLinks = [];
         foreach ($customProducts as $product) {
             $serverId = (int)$product['server_id'];
@@ -119,7 +119,7 @@ final class StoreController extends ClientController
                 continue;
             }
             $productRatios = CustomBuild::settings($product)['ratios'] ?? [];
-            $options = self::diskOptions($product, $rates, $productRatios);
+            $options = self::resourceFields($product, $rates, $productRatios);
             if (!$options) {
                 continue;
             }
@@ -128,7 +128,7 @@ final class StoreController extends ClientController
                 continue;
             }
             $baseProduct = $product;
-            $diskOptions = $options;
+            $fields = $options;
         }
         if (!$baseProduct) {
             http_response_code(404);
@@ -137,19 +137,16 @@ final class StoreController extends ClientController
         require dirname(__DIR__, 2) . '/views/client/store_custom.php';
     }
 
-    private static function diskOptions(array $product, array $rates, array $ratios): array
+    private static function resourceFields(array $product, array $rates, array $ratios): array
     {
-        $options = [];
-        foreach (CustomBuild::diskTypes($product) as $diskType) {
-            $limits = CustomBuild::limits($product, $rates, $diskType);
-            $initial = CustomBuild::suggest($limits, $ratios, []);
-            if ($initial !== null) {
-                foreach ($initial as $key => $value) {
-                    $limits[$key]['value'] = $value;
-                }
-                $options[$diskType] = $limits;
-            }
+        $fields = CustomBuild::limits($product, $rates, CustomBuild::diskType($product));
+        $initial = CustomBuild::suggest($fields, $ratios, []);
+        if ($initial === null) {
+            return [];
         }
-        return $options;
+        foreach ($initial as $key => $value) {
+            $fields[$key]['value'] = $value;
+        }
+        return $fields;
     }
 }

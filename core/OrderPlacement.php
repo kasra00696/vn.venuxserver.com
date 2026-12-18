@@ -51,6 +51,12 @@ final class OrderPlacement
             if (!$lockedTarget || $lockedTarget['status'] !== 'active' || $lockedTarget['module'] !== $lockedProduct['module'] || !Capacity::remaining($this->db, $lockedTarget)) {
                 throw new \DomainException('ظرفیت پنل برای سفارش جدید کافی نیست.');
             }
+            if (!empty($specs['is_custom']) && ($specs['disk_type'] ?? null) !== CustomBuild::diskType([
+                'custom_disk_type' => $lockedTarget['custom_disk_type'],
+                'disk_type' => $lockedProduct['disk_type'],
+            ])) {
+                throw new \DomainException('نوع دیسک سرور تغییر کرده است. پیش‌فاکتور جدید بگیرید.');
+            }
             if ($hostname !== '' && ($this->db->fetchOne(
                 "SELECT id FROM vn_services WHERE hostname = ? AND status <> 'terminated' LIMIT 1", [$hostname]
             ) || $this->db->fetchOne(

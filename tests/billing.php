@@ -55,7 +55,7 @@ register_shutdown_function(static function () use ($pdo, $name) {
 });
 $pdo->exec("USE $name");
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === [1,2,3,4,5,6,7,8,9,10,11,12] && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === [1,2,3,4,5,6,7,8,9,10,11,12,13] && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -273,12 +273,13 @@ check(ob_get_clean() === '' && http_response_code() === 302, 'Legacy custom stor
 http_response_code(200);
 $builder = renderPage($customPath, $router->dispatch(...));
 check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset')
-    && str_contains($builder, 'data-quote-price') && str_contains($builder, 'data-resource-step'),
-    'Group and server route renders the correct preset');
+    && str_contains($builder, 'data-quote-price') && str_contains($builder, 'data-resource-step')
+    && !str_contains($builder, 'name="disk_type"'),
+    'Group and server route renders resources without a customer disk type selector');
 $missingServer = renderPage(SalesCatalog::customUrl('custom-fixtures', $node + 1), $router->dispatch(...));
 check(http_response_code() === 404 && !str_contains($missingServer, 'name="custom_server_id"'), 'Unknown server route cannot fall back to another preset');
 http_response_code(200);
-$resources = ['is_custom' => '1', 'cpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40, 'ips' => 1, 'disk_type' => 'nvme'];
+$resources = ['is_custom' => '1', 'cpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40, 'ips' => 1];
 require dirname(__DIR__) . '/routes/orders.php';
 $checkoutHtml = renderPage('/order/checkout?' . http_build_query([
     'product' => 'custom-fixture-preset', 'custom_server_id' => $node,
@@ -297,6 +298,12 @@ $id = $customOrder();
 $snapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
 check($snapshot['server_id'] === $node && json_decode($snapshot['module_config'], true)['backups'] === 4,
     'Custom order retains selected server and applied module configuration');
+$db->update('vn_module_servers', ['custom_disk_type' => 'ssd'], 'id = ?', [$node]);
+$ssdProduct = (new SalesCatalog($db))->customProduct($catalog->find($selected['id']), $node);
+check($quotes->calculate($ssdProduct, $resources)['specs']['disk_type'] === 'ssd'
+    && rejected(fn() => $quotes->calculate($ssdProduct, ['disk_type' => 'nvme'] + $resources))
+    && rejected($customOrder), 'Server disk setting controls new quotes and invalidates a conflicting checkout');
+$db->update('vn_module_servers', ['custom_disk_type' => null], 'id = ?', [$node]);
 $db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"backups":5}}'], 'id = ?', [$group]);
 check(rejected($customOrder), 'Custom order rejects group changes before reservation');
 
