@@ -53,7 +53,7 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
   <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261218-22">
   <script src="/assets/landing-navigation.js?v=20261217-theme" defer></script>
-  <script src="/assets/scroll-navigation.js?v=20261218" defer></script>
+  <script src="/assets/scroll-navigation.js?v=20261218-2" defer></script>
 </head>
 <body id="top" class="vn-site <?= !empty($configurator) ? 'vn-configurator' : '' ?>">
 <div class="vn-scroll-progress" data-scroll-progress aria-hidden="true"></div>
