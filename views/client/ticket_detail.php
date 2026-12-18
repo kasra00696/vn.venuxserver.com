@@ -31,12 +31,21 @@ require_once __DIR__ . '/layout/header.php';
         <?php endif; ?>
       </div>
 
-      <div>
+      <div class="flex flex-wrap items-center gap-2">
         <?php
         $ticketStatus = $ticket['status'];
         $ticketBadgeSize = 'px-3 py-1 text-xs';
         require __DIR__ . '/partials/ticket-status.php';
         ?>
+        <?php if ($ticketStatus !== 'closed'): ?>
+          <form action="/client/tickets/<?= (int)$ticket['id'] ?>/close" method="post"
+                onsubmit="return confirm('تیکت بسته شود؟ برای ادامهٔ این درخواست باید تیکت تازه‌ای ثبت کنید.')">
+            <?= \VnServer\Core\Csrf::field() ?>
+            <button type="submit" class="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-rose-600 hover:border-rose-400 cursor-pointer">
+              بستن تیکت
+            </button>
+          </form>
+        <?php endif; ?>
       </div>
     </div>
   </div>

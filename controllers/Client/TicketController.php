@@ -141,10 +141,6 @@ final class TicketController extends ClientController
         require_once dirname(__DIR__, 2) . '/views/client/ticket_detail.php';
     }
 
-    /**
-     * ارسال پاسخ جدید مشتری در تیکت
-     */
-
     public function readTicket(array $params): void
     {
         $ticketId = (int)($params['id'] ?? 0);
@@ -158,6 +154,32 @@ final class TicketController extends ClientController
         (new TicketConversation($this->db, $ticketId, $userId, false))->markRead($_POST['reply_id'] ?? null);
     }
 
+    public function closeTicket(array $params): void
+    {
+        $userId = $this->requireAuth();
+        \VnServer\Core\Csrf::check();
+        $ticketId = filter_var($params['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($ticketId === false || !$this->db->fetchColumn(
+            'SELECT id FROM vn_tickets WHERE id = ? AND user_id = ?',
+            [$ticketId, $userId]
+        )) {
+            http_response_code(404);
+            return;
+        }
+
+        if ($this->db->update('vn_tickets', [
+            'status' => 'closed',
+            'updated_at' => date('Y-m-d H:i:s'),
+        ], "id = ? AND user_id = ? AND status <> 'closed'", [$ticketId, $userId]) === 1) {
+            $_SESSION['flash_success'] = 'تیکت بسته شد.';
+        }
+        header('Location: /client/tickets/' . $ticketId, true, 303);
+        exit;
+    }
+
+    /**
+     * ارسال پاسخ جدید مشتری در تیکت
+     */
     public function replyTicket(array $params): void
     {
         $userId = $this->requireAuth();
