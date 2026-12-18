@@ -8,7 +8,7 @@
           <span>ونوکس سرور<small dir="ltr">VENUXSERVER</small></span>
         </a>
       </div>
-      <?php require __DIR__ . '/account-menu.php'; ?>
+      <a class="vn-btn vn-btn-neutral" href="/"><?= $icon('home') ?> صفحهٔ اصلی</a>
     </div>
     <div class="vn-footer-grid">
       <div class="vn-contact-card"><h2>ارتباط با ونوکس</h2><p>برای انتخاب سرویس یا پیگیری سفارش با ما در ارتباط باشید.</p><a class="vn-phone" href="tel:+989120604597"><?= $icon('phone') ?><bdi>۰۹۱۲ ۰۶۰ ۴۵۹۷</bdi></a><a href="https://t.me/VenuxSupport">پشتیبانی تلگرام <?= $icon('external') ?></a></div>
