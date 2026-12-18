@@ -52,7 +52,6 @@ final class TicketController extends ClientController
 
         $subject    = (is_string($_POST['subject'] ?? null) ? trim($_POST['subject']) : '');
         $department = $_POST['department'] ?? 'general';
-        $priority   = $_POST['priority'] ?? 'normal';
         $serviceId  = !empty($_POST['service_id']) ? (int)$_POST['service_id'] : null;
         $message    = (is_string($_POST['message'] ?? null) ? trim($_POST['message']) : '');
 
@@ -63,9 +62,8 @@ final class TicketController extends ClientController
         }
 
         if (!is_string($department) || !$this->db->fetchOne('SELECT id FROM vn_ticket_departments WHERE slug = ? AND is_active = 1', [$department])
-            || !in_array($priority, ['low', 'normal', 'high', 'urgent'], true)
             || ($serviceId && !$this->db->fetchOne("SELECT id FROM vn_services WHERE id = ? AND user_id = ? AND status <> 'terminated'", [$serviceId, $userId]))) {
-            $_SESSION['flash_error'] = 'دپارتمان، اولویت یا سرویس انتخاب‌شده معتبر نیست.';
+            $_SESSION['flash_error'] = 'دپارتمان یا سرویس انتخاب‌شده معتبر نیست.';
             header('Location: /client/tickets/new');
             exit;
         }
@@ -83,7 +81,6 @@ final class TicketController extends ClientController
             'service_id'    => $serviceId,
             'department'    => $department,
             'subject'       => $subject,
-            'priority'      => $priority,
             'status'        => 'open',
             'created_at'    => date('Y-m-d H:i:s'),
             'updated_at'    => date('Y-m-d H:i:s')

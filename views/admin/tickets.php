@@ -130,7 +130,6 @@ foreach ($departments as $d) {
               <th class="pb-3">کاربر (User ID)</th>
               <th class="pb-3">موضوع درخواست</th>
               <th class="pb-3">دپارتمان</th>
-              <th class="pb-3">اولویت</th>
               <th class="pb-3">وضعیت</th>
               <th class="pb-3">تاریخ به‌روزرسانی</th>
               <th class="pb-3 pl-2 text-left">عملیات</th>
@@ -162,16 +161,6 @@ foreach ($departments as $d) {
                   <a href="/<?= $adminSlug ?>/tickets?department=<?= urlencode($tk['department']) ?>" class="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-vivid)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors inline-block text-[11px]">
                     <?= htmlspecialchars($deptDisplayName) ?>
                   </a>
-                </td>
-
-                <td class="py-3.5">
-                  <?php if ($tk['priority'] === 'urgent'): ?>
-                    <span class="text-rose-600 font-bold">فوری</span>
-                  <?php elseif ($tk['priority'] === 'high'): ?>
-                    <span class="text-amber-600 font-bold">بالا</span>
-                  <?php else: ?>
-                    <span class="text-[var(--text-secondary)]"><?= htmlspecialchars($tk['priority']) ?></span>
-                  <?php endif; ?>
                 </td>
 
                 <td class="py-3.5">

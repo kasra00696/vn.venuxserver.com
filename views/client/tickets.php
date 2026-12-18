@@ -45,7 +45,6 @@ require_once __DIR__ . '/layout/header.php';
               <th class="pb-3">موضوع درخواست</th>
               <th class="pb-3">دپارتمان</th>
               <th class="pb-3">سرویس مرتبط</th>
-              <th class="pb-3">اولویت</th>
               <th class="pb-3">وضعیت</th>
               <th class="pb-3">آخرین بروزرسانی</th>
               <th class="pb-3 pl-2 text-left">مشاهده</th>
@@ -72,18 +71,6 @@ require_once __DIR__ . '/layout/header.php';
 
                 <td class="py-3.5 text-[var(--text-muted)]">
                   <?= htmlspecialchars($tk['server_name'] ?? '---') ?>
-                </td>
-
-                <td class="py-3.5">
-                  <?php if ($tk['priority'] === 'urgent'): ?>
-                    <span class="text-rose-600 font-bold">فوری</span>
-                  <?php elseif ($tk['priority'] === 'high'): ?>
-                    <span class="text-amber-600 font-bold">بالا</span>
-                  <?php elseif ($tk['priority'] === 'low'): ?>
-                    <span class="text-[var(--text-muted)]">کم</span>
-                  <?php else: ?>
-                    <span class="text-[var(--text-secondary)]">معمولی</span>
-                  <?php endif; ?>
                 </td>
 
                 <td class="py-3.5">

@@ -191,7 +191,7 @@ $settings          = $settings ?? [];
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">دپارتمان‌های تیکتینگ</h3>
           <p class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
-            تعریف و ویرایش واحدهای پشتیبانی (فنی، مالی، فروش، ابری و...)، اولویت‌ها و ترتیب نمایش هنگام ثبت تیکت کاربر
+            تعریف و ویرایش واحدهای پشتیبانی (فنی، مالی، فروش، ابری و...) و ترتیب نمایش آن‌ها هنگام ثبت تیکت
           </p>
         </div>
       </div>
