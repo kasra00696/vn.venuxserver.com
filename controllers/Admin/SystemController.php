@@ -58,6 +58,12 @@ final class SystemController extends AdminController
         $submitted = $_POST['settings'] ?? [];
         $redirectTab = $_POST['redirect_tab'] ?? 'automation';
 
+        if (array_key_exists('ticket_reply_sms', $submitted) && !in_array($submitted['ticket_reply_sms'], ['0', '1'], true)) {
+            $_SESSION['flash_error'] = 'برای پیامک پاسخ تیکت یکی از گزینه‌های روشن یا خاموش را انتخاب کنید.';
+            header('Location: /' . $this->adminSlug . '/config?tab=general', true, 303);
+            exit;
+        }
+
         if (array_key_exists('enamad_url', $submitted)) {
             $url = is_string($submitted['enamad_url']) ? trim($submitted['enamad_url']) : null;
             if ($url === null || ($url !== '' && !\VnServer\Core\PublicSite::validEnamadUrl($url))) {

@@ -31,6 +31,7 @@ final class SchemaMigrations
                 6 => $this->cancellation(...),
                 7 => fn() => $this->ensureColumns('vn_products', ['archived_at' => 'DATETIME NULL']),
                 8 => $this->addClientSessions(...),
+                9 => fn() => $this->ensureColumns('vn_ticket_replies', ['attachments' => 'JSON NULL']),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

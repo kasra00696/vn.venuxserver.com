@@ -3,6 +3,8 @@
 namespace VnServer\Controllers\Client;
 
 use VnServer\Core\PageWindow;
+use VnServer\Core\StaffAccess;
+use VnServer\Core\TicketAttachments;
 
 final class TicketController extends ClientController
 {
@@ -68,10 +70,9 @@ final class TicketController extends ClientController
             exit;
         }
 
-        // آپلود فایل پیوست در صورت وجود
-        $attachmentPath = null;
+        $attachments = [];
         try {
-            $attachmentPath = $this->handleFileUpload();
+            $attachments = TicketAttachments::store();
             $this->db->beginTransaction();
 
         $ticketNumber = 'TK-' . date('Ymd') . '-' . bin2hex(random_bytes(6));
@@ -91,7 +92,7 @@ final class TicketController extends ClientController
             'user_id'         => $userId,
             'is_admin'        => 0,
             'message'         => $message,
-            'attachment_path' => $attachmentPath,
+            'attachments'     => TicketAttachments::encode($attachments),
             'created_at'      => date('Y-m-d H:i:s')
         ]);
 
@@ -100,9 +101,7 @@ final class TicketController extends ClientController
             if ($this->db->getPdo()->inTransaction()) {
                 $this->db->rollBack();
             }
-            if ($attachmentPath) {
-                @unlink(dirname(__DIR__, 2) . $attachmentPath);
-            }
+            TicketAttachments::delete($attachments);
             $_SESSION['flash_error'] = $error instanceof \DomainException ? $error->getMessage() : 'ثبت پیام یا پیوست انجام نشد.';
             header('Location: ' . '/client/tickets/new', true, 303);
             exit;
@@ -162,9 +161,9 @@ final class TicketController extends ClientController
             exit;
         }
 
-        $attachmentPath = null;
+        $attachments = [];
         try {
-            $attachmentPath = $this->handleFileUpload();
+            $attachments = TicketAttachments::store();
             $this->db->beginTransaction();
             if (!$this->db->fetchOne("SELECT id FROM vn_tickets WHERE id = ? AND user_id = ? AND status <> 'closed' FOR UPDATE", [$ticketId, $userId])) {
                 throw new \DomainException('تیکت برای پاسخ‌گویی در دسترس نیست.');
@@ -175,7 +174,7 @@ final class TicketController extends ClientController
             'user_id'         => $userId,
             'is_admin'        => 0,
             'message'         => $message,
-            'attachment_path' => $attachmentPath,
+            'attachments'     => TicketAttachments::encode($attachments),
             'created_at'      => date('Y-m-d H:i:s')
         ]);
 
@@ -190,9 +189,7 @@ final class TicketController extends ClientController
             if ($this->db->getPdo()->inTransaction()) {
                 $this->db->rollBack();
             }
-            if ($attachmentPath) {
-                @unlink(dirname(__DIR__, 2) . $attachmentPath);
-            }
+            TicketAttachments::delete($attachments);
             $_SESSION['flash_error'] = $error instanceof \DomainException ? $error->getMessage() : 'ثبت پیام یا پیوست انجام نشد.';
             header('Location: ' . '/client/tickets/' . $ticketId, true, 303);
             exit;
@@ -202,62 +199,21 @@ final class TicketController extends ClientController
         exit;
     }
 
-    /**
-     * لیست فاکتورهای مالی مشتری
-     */
-
     public function downloadTicketAttachment(array $params): void
     {
-        $userId = (int)($_SESSION['venux_user']['id'] ?? 0);
-        [$staffScope, $staffParams] = \VnServer\Core\StaffAccess::ticketScope(
-            \VnServer\Core\StaffAccess::account(),
-            't.department'
-        );
-        $attachment = $this->db->fetchOne(
-            "SELECT r.attachment_path FROM vn_ticket_replies r JOIN vn_tickets t ON t.id = r.ticket_id
+        $userId = !empty($_SESSION['venux_core_sso_confirmed_at']) ? (int)($_SESSION['venux_user']['id'] ?? 0) : 0;
+        [$staffScope, $staffParams] = StaffAccess::ticketScope(StaffAccess::account(), 't.department');
+        $reply = $this->db->fetchOne(
+            "SELECT r.attachment_path, r.attachments FROM vn_ticket_replies r JOIN vn_tickets t ON t.id = r.ticket_id
              WHERE r.id = ? AND ((? > 0 AND t.user_id = ?) OR ($staffScope))",
             [(int)$params['id'], $userId, $userId, ...$staffParams]
         );
-        $name = basename($attachment['attachment_path'] ?? '');
-        if (!preg_match('/^att_[a-f0-9_]+\.[a-z]+$/D', $name)) {
+        $fileIndex = filter_var($_GET['file'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        $file = $reply && $fileIndex !== false ? (TicketAttachments::forReply($reply)[$fileIndex] ?? null) : null;
+        if (!$file) {
             http_response_code(404);
             return;
         }
-        $file = dirname(__DIR__, 2) . '/uploads/tickets/' . $name;
-        if (!is_file($file)) {
-            http_response_code(404);
-            return;
-        }
-        header('Content-Type: application/octet-stream');
-        header('X-Content-Type-Options: nosniff');
-        header('Cache-Control: private, no-store');
-        header('Content-Disposition: attachment; filename="' . $name . '"');
-        readfile($file);
-    }
-
-    private function handleFileUpload(): ?string
-    {
-        $file = $_FILES['attachment'] ?? null;
-        if (!$file || $file['error'] === UPLOAD_ERR_NO_FILE) {
-            return null;
-        }
-        $types = [
-            'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif',
-            'pdf' => 'application/pdf', 'txt' => 'text/plain', 'log' => 'text/plain', 'zip' => 'application/zip',
-        ];
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] < 1 || $file['size'] > 10485760
-            || !isset($types[$ext]) || (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) !== $types[$ext]) {
-            throw new \DomainException('نوع یا حجم پیوست معتبر نیست. سقف حجم ۱۰ مگابایت است.');
-        }
-        $dir = dirname(__DIR__, 2) . '/uploads/tickets';
-        if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
-            throw new \RuntimeException('Attachment directory unavailable');
-        }
-        $name = 'att_' . bin2hex(random_bytes(16)) . '.' . $ext;
-        if (!move_uploaded_file($file['tmp_name'], $dir . '/' . $name)) {
-            throw new \RuntimeException('Attachment could not be saved');
-        }
-        return '/uploads/tickets/' . $name;
+        TicketAttachments::download($file);
     }
 }

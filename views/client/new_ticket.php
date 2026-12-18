@@ -72,12 +72,7 @@ $selectedServiceId = !empty($_GET['service_id']) ? (int)$_GET['service_id'] : nu
         <textarea name="message" rows="6" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="لطفاً شرح کامل مشکل یا درخواست خود را به همراه جزئیات وارد فرمایید..." required></textarea>
       </div>
 
-      <!-- Attachment -->
-      <div class="space-y-1.5">
-        <label class="font-bold text-[var(--text-primary)] block">فایل پیوست (تصویر اسکرین‌شات یا فایل لاگ):</label>
-        <input type="file" name="attachment" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs file:mr-3 file:py-1 file:px-3 file:rounded-xl file:border-0 file:bg-[var(--accent-vivid)] file:text-white file:text-xs file:font-bold">
-        <span class="text-[10px] text-[var(--text-muted)] block">پسوندهای مجاز: JPG, PNG, PDF, TXT, ZIP, LOG (حداکثر ۱۰ مگابایت)</span>
-      </div>
+      <?php require dirname(__DIR__) . '/layout/ticket-attachment-input.php'; ?>
 
       <!-- Action Buttons -->
       <div class="flex items-center justify-end gap-3 pt-4 border-t border-[var(--border-subtle)]">

@@ -249,6 +249,7 @@ CREATE TABLE IF NOT EXISTS `vn_ticket_replies` (
   `is_admin` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'آیا پاسخ توسط پشتیبان/ادمین است؟',
   `message` TEXT NOT NULL,
   `attachment_path` VARCHAR(255) NULL COMMENT 'آدرس فایل پیوست در صورت وجود',
+  `attachments` JSON NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   INDEX `idx_ticket_replies_ticket` (`ticket_id`),

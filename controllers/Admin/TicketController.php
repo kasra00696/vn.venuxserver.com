@@ -4,6 +4,7 @@ namespace VnServer\Controllers\Admin;
 
 use VnServer\Core\PageWindow;
 use VnServer\Core\StaffAccess;
+use VnServer\Core\TicketAttachments;
 
 final class TicketController extends AdminController
 {
@@ -67,6 +68,7 @@ final class TicketController extends AdminController
         $replies = array_reverse($window->rows($this->db->fetchAll(
             "SELECT * FROM vn_ticket_replies WHERE ticket_id = ? ORDER BY id DESC " . $window->limitSql(), [$ticketId])));
         $adminSlug = $this->adminSlug;
+        $replySmsEnabled = $this->replySmsEnabled();
         require_once dirname(__DIR__, 2) . '/views/admin/ticket_detail.php';
     }
 
@@ -85,43 +87,72 @@ final class TicketController extends AdminController
             exit;
         }
 
-        $this->db->beginTransaction();
+        $attachments = [];
         try {
+            $this->db->beginTransaction();
             $ticket = $this->db->fetchOne("SELECT * FROM vn_tickets WHERE id = ? AND $scope FOR UPDATE", [$ticketId, ...$scopeParams]);
             if (!$ticket) {
-                $this->db->commit();
+                $this->db->rollBack();
                 http_response_code(404);
                 return;
             }
+            $attachments = TicketAttachments::store(staff: true);
             $this->db->insert('vn_ticket_replies', [
                 'ticket_id' => $ticketId,
                 'user_id' => (int)$account['id'],
                 'is_admin' => 1,
                 'message' => $message,
+                'attachments' => TicketAttachments::encode($attachments),
             ]);
             $this->db->update('vn_tickets', ['status' => $status, 'updated_at' => date('Y-m-d H:i:s')], 'id = ?', [$ticketId]);
             $this->db->commit();
         } catch (\Throwable $error) {
-            $this->db->rollBack();
-            throw $error;
+            if ($this->db->getPdo()->inTransaction()) {
+                $this->db->rollBack();
+            }
+            TicketAttachments::delete($attachments);
+            if (!($error instanceof \DomainException)) {
+                error_log('Admin ticket reply failed: ' . get_class($error));
+            }
+            $_SESSION['flash_error'] = $error instanceof \DomainException ? $error->getMessage() : 'ثبت پاسخ یا پیوست انجام نشد.';
+            header('Location: ' . $ticketUrl, true, 303);
+            exit;
         }
 
-        // ارسال خودکار پیامک اطلاع‌رسانی به موبایل مشتری
-        $customerUser = $this->db->fetchOne("SELECT phone FROM `vn_users` WHERE `id` = ?", [$ticket['user_id']]);
-        $userPhone = $customerUser['phone'] ?? null;
-        $sent = false;
-        if ($userPhone) {
+        $_SESSION['flash_success'] = 'پاسخ ثبت شد.';
+        $this->notifyCustomer($ticket);
+        header('Location: ' . $ticketUrl, true, 303);
+        exit;
+    }
+
+    private function replySmsEnabled(): bool
+    {
+        $setting = $this->db->fetchColumn("SELECT setting_value FROM vn_settings WHERE setting_key = 'ticket_reply_sms'");
+        return $setting === false || (string)$setting === '1';
+    }
+
+    private function notifyCustomer(array $ticket): void
+    {
+        try {
+            if (!$this->replySmsEnabled()) return;
+
+            $phone = $this->db->fetchColumn("SELECT phone FROM vn_users WHERE id = ?", [$ticket['user_id']]);
+            if (!$phone) return;
+
             $result = $this->coreBridge->sendSms(
-                $userPhone,
-                "پاسخ جدیدی برای تیکت {$ticket['ticket_number']} در پرتال ونوکس سرور ارسال گردید.\nمشاهده: " . VNSERVER_BASE_URL . "/client/tickets/{$ticketId}",
+                $phone,
+                "پاسخ جدیدی برای تیکت {$ticket['ticket_number']} در پرتال ونوکس سرور ارسال گردید.\nمشاهده: " .
+                    VNSERVER_BASE_URL . "/client/tickets/" . $ticket['id'],
                 (int)$ticket['user_id']
             );
-            $sent = ($result['success'] ?? false) === true;
+            if (($result['success'] ?? false) === true) {
+                $_SESSION['flash_success'] = 'پاسخ ثبت شد و پیامک ارسال شد.';
+                return;
+            }
+        } catch (\Throwable $error) {
+            error_log('Ticket reply SMS failed: ' . get_class($error));
         }
-
-        $_SESSION['flash_success'] = $sent ? 'پاسخ ثبت شد و پیامک ارسال شد.' : 'پاسخ ثبت شد.';
-        header('Location: /' . $this->adminSlug . '/tickets/' . $ticketId);
-        exit;
+        $_SESSION['flash_error'] = 'ارسال پیامک انجام نشد.';
     }
 
     /**

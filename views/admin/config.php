@@ -307,6 +307,16 @@ $settings          = $settings ?? [];
         <p class="text-[var(--text-secondary)]">لینک HTTPS از enamad.ir. برای پنهان کردن نشان، این فیلد را خالی بگذارید.</p>
       </div>
 
+      <div class="space-y-2 text-xs">
+        <label for="ticket-reply-sms" class="font-bold block">پیامک اطلاع‌رسانی پاسخ تیکت</label>
+        <?php $ticketReplySms = (string)($settings['ticket_reply_sms'] ?? '1') === '1'; ?>
+        <select id="ticket-reply-sms" name="settings[ticket_reply_sms]" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+          <option value="1" <?= $ticketReplySms ? 'selected' : '' ?>>روشن</option>
+          <option value="0" <?= !$ticketReplySms ? 'selected' : '' ?>>خاموش</option>
+        </select>
+        <p class="text-[var(--text-secondary)]">وقتی روشن باشد، با ثبت پاسخ کارشناس برای مشتری پیامک اطلاع‌رسانی ارسال می‌شود.</p>
+      </div>
+
       <div class="flex items-center justify-between pt-6 border-t border-[var(--border-subtle)]">
         <a href="/<?= $adminSlug ?>/config" class="px-4 py-2 rounded-2xl border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
           انصراف و بازگشت

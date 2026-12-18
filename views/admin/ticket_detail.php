@@ -70,14 +70,7 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
           <?= htmlspecialchars($reply['message']) ?>
         </div>
 
-        <?php if (!empty($reply['attachment_path'])): ?>
-          <div class="pt-2 border-t border-[var(--border-subtle)]">
-            <a href="/ticket-attachments/<?= (int)$reply['id'] ?>" target="_blank" class="inline-flex items-center gap-1.5 text-xs text-[var(--accent-vivid)] hover:underline font-bold">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
-              <span>مشاهده و دانلود پیوست ارسال‌شده</span>
-            </a>
-          </div>
-        <?php endif; ?>
+        <?php require dirname(__DIR__) . '/layout/ticket-attachment-list.php'; ?>
 
       </div>
     <?php endforeach; ?>
@@ -90,12 +83,14 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
       <h3 class="text-sm font-bold text-[var(--text-primary)]">ارسال پاسخ کارشناس به کاربر</h3>
     </div>
 
-    <form action="/<?= $adminSlug ?>/tickets/<?= (int)$ticket['id'] ?>/reply" method="POST" class="space-y-4 text-xs">
+    <form action="/<?= $adminSlug ?>/tickets/<?= (int)$ticket['id'] ?>/reply" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
       <?= \VnServer\Core\Csrf::field() ?>
       <div class="space-y-1.5">
         <label class="font-bold text-[var(--text-primary)] block">متن پاسخ رسمی:</label>
-        <textarea name="message" rows="6" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="پاسخ را با دقت وارد فرمایید. پس از ارسال، پیامک اطلاع‌رسانی خودکار برای شماره کاربر فرستاده خواهد شد..." required></textarea>
+        <textarea name="message" rows="6" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="متن پاسخ را بنویسید..." required></textarea>
       </div>
+
+      <?php $staffUpload = true; require dirname(__DIR__) . '/layout/ticket-attachment-input.php'; ?>
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[var(--border-subtle)]">
         <div class="flex items-center gap-2">
@@ -108,13 +103,12 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
         </div>
 
         <div class="flex items-center gap-3">
-          <span class="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            وب‌سرویس پیامک فعال
+          <span class="text-[11px] font-bold <?= $replySmsEnabled ? 'text-emerald-600' : 'text-[var(--text-muted)]' ?>">
+            <?= $replySmsEnabled ? 'اطلاع‌رسانی پیامکی روشن است' : 'اطلاع‌رسانی پیامکی خاموش است' ?>
           </span>
           <button type="submit" class="px-6 py-2.5 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-            <span>ثبت پاسخ و ارسال SMS</span>
+            <span>ثبت پاسخ</span>
           </button>
         </div>
       </div>
