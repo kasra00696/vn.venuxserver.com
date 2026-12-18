@@ -92,6 +92,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
   <link rel="stylesheet" href="/assets/venux-controls.css?v=1">
   <link rel="stylesheet" href="/assets/panel-type-radius.css?v=4">
   <?php if (!empty($showTicketChat)): ?><link rel="stylesheet" href="/assets/ticket-chat.css"><?php endif; ?>
+  <?php if (isset($ticketTopbarTitle)): ?><link rel="stylesheet" href="/assets/css/client-tickets.css"><?php endif; ?>
 </head>
 <body id="client-top" class="vn-panel min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex w-full relative">
 
@@ -104,7 +105,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
   <div class="flex-1 flex flex-col min-w-0 w-full">
     
     <!-- Dedicated Client Topbar (کاملاً مستقل و مدرن) -->
-    <header data-scroll-nav data-scroll-drawer="#sideDrawer" class="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] apple-glass px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4 w-full">
+    <header data-scroll-nav data-scroll-drawer="#sideDrawer" class="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] apple-glass px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4 w-full<?= isset($ticketTopbarTitle) ? ' vn-ticket-topbar' : '' ?>">
       
       <!-- Right: Mobile Drawer Toggle & Breadcrumb Title -->
       <div class="flex items-center gap-3">
@@ -114,7 +115,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
 
         <div class="flex items-center gap-2">
           <span class="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
-            <?= htmlspecialchars($pageTitle) ?>
+            <?= htmlspecialchars($ticketTopbarTitle ?? $pageTitle) ?>
           </span>
         </div>
       </div>

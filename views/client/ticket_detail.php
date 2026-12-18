@@ -1,10 +1,11 @@
 <?php
 $pageTitle = 'تیکت ' . htmlspecialchars($ticket['ticket_number']) . ' | ونوکس سرور';
 $showTicketChat = true;
+$ticketTopbarTitle = 'گفت‌وگوی تیکت';
 require_once __DIR__ . '/layout/header.php';
 ?>
 
-<div class="max-w-4xl mx-auto w-full space-y-6">
+<div class="max-w-4xl mx-auto w-full space-y-6 vn-customer-ticket-page">
   
   <!-- Breadcrumb & Ticket Header -->
   <div class="space-y-3">

@@ -1,0 +1,47 @@
+.vn-customer-tickets { max-width: 72rem; margin-inline: auto; }
+.vn-customer-ticket-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-block-end: 20px; }
+.vn-customer-ticket-heading h1 { font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 900; }
+.vn-customer-ticket-heading p { margin-block-start: 4px; color: var(--text-secondary); font-size: .875rem; line-height: 1.7; }
+.vn-ticket-new {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 48px; padding: 10px 18px; border-radius: 14px;
+    background: var(--accent-vivid); color: var(--bg-card); font-weight: 800; font-size: .88rem;
+}
+.vn-ticket-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 12px; }
+.vn-ticket-list li { min-width: 0; }
+.vn-ticket-card {
+    display: flex; flex-direction: column; gap: 9px; height: 100%; padding: 15px;
+    border: 1px solid var(--border-subtle); border-radius: 18px;
+    background: var(--bg-card); color: var(--text-primary);
+}
+.vn-ticket-card:hover { border-color: var(--accent-vivid); }
+.vn-ticket-card:focus-visible, .vn-ticket-new:focus-visible,
+.vn-customer-ticket-page :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--accent-vivid); outline-offset: 2px;
+}
+.vn-ticket-card-top, .vn-ticket-card-bottom {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px;
+}
+.vn-ticket-ref { font: .73rem ui-monospace, monospace; color: var(--text-secondary); overflow-wrap: anywhere; }
+.vn-ticket-card-status { padding: 3px 8px; font-size: .72rem; white-space: nowrap; }
+.vn-ticket-card h2 { font-size: 1rem; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
+.vn-ticket-card-details { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-secondary); font-size: .82rem; overflow-wrap: anywhere; }
+.vn-ticket-card-bottom { margin-block-start: auto; padding-block-start: 10px; border-block-start: 1px solid var(--border-subtle); }
+.vn-ticket-card-bottom > span:first-child { color: var(--text-secondary); font-size: .73rem; }
+.vn-ticket-card-bottom time { display: block; font-variant-numeric: tabular-nums; }
+.vn-ticket-open { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-vivid); font-size: .8rem; font-weight: 800; }
+.vn-ticket-list-empty { padding: 28px 16px; border: 1px solid var(--border-subtle); border-radius: 18px; color: var(--text-secondary); background: var(--bg-card); text-align: center; }
+.vn-customer-tickets nav a, .vn-customer-ticket-page a[href="/client/tickets"] { display: inline-flex; align-items: center; min-height: 44px; }
+.vn-ticket-form-card form label { font-size: .85rem; }
+.vn-customer-ticket-page h1 { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+    .vn-ticket-topbar a[href="/client/store"] { display: none; }
+    .vn-ticket-new { width: 100%; }
+    .vn-ticket-form-card { padding: 16px; }
+    .vn-customer-ticket-page form :is(input:not([type="hidden"]), select, textarea) { font-size: 16px; min-height: 44px; }
+    .vn-customer-ticket-page form button { min-height: 44px; }
+    .vn-customer-ticket-page .vn-ticket-chat-bar a { display: inline-flex; align-items: center; min-height: 44px; }
+    .vn-customer-ticket-page .vn-ticket-message { max-width: 92%; }
+    .vn-customer-ticket-page .vn-ticket-message-text { font-size: .94rem; }
+}

@@ -1,10 +1,11 @@
 <?php
 $pageTitle = 'ارسال تیکت پشتیبانی جدید | ونوکس سرور';
+$ticketTopbarTitle = 'تیکت جدید';
 require_once __DIR__ . '/layout/header.php';
 $selectedServiceId = !empty($_GET['service_id']) ? (int)$_GET['service_id'] : null;
 ?>
 
-<div class="max-w-4xl mx-auto w-full space-y-6">
+<div class="max-w-4xl mx-auto w-full space-y-6 vn-customer-ticket-page">
   
   <!-- Breadcrumb & Title -->
   <div class="space-y-2">
@@ -21,14 +22,14 @@ $selectedServiceId = !empty($_GET['service_id']) ? (int)$_GET['service_id'] : nu
   </div>
 
   <!-- Ticket Form Card -->
-  <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
+  <div class="vn-ticket-form-card p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
     <form action="/client/tickets/new" method="POST" enctype="multipart/form-data" class="space-y-5 text-xs">
           <?= \VnServer\Core\Csrf::field() ?>
       
       <!-- Subject -->
       <div class="space-y-1.5">
-        <label class="font-bold text-[var(--text-primary)] block">موضوع تیکت:</label>
-        <input type="text" name="subject" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs placeholder:text-[var(--text-muted)]" placeholder="مثال: درخواست تغییر پورت گیم‌سرور یا سوال در مورد کانفیگ شبکه" required>
+        <label for="ticket-subject" class="font-bold text-[var(--text-primary)] block">موضوع تیکت:</label>
+        <input id="ticket-subject" type="text" name="subject" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs placeholder:text-[var(--text-muted)]" placeholder="مثال: درخواست تغییر پورت گیم‌سرور یا سوال در مورد کانفیگ شبکه" required>
       </div>
 
       <!-- Department -->
@@ -53,8 +54,8 @@ $selectedServiceId = !empty($_GET['service_id']) ? (int)$_GET['service_id'] : nu
 
       <!-- Related Service -->
       <div class="space-y-1.5">
-        <label class="font-bold text-[var(--text-primary)] block">سرویس مرتبط (اختیاری):</label>
-        <select name="service_id" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs">
+        <label for="ticket-service" class="font-bold text-[var(--text-primary)] block">سرویس مرتبط (اختیاری):</label>
+        <select id="ticket-service" name="service_id" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs">
           <option value="">-- هیچ سرویسی مرتبط نیست --</option>
           <?php if (!empty($userServices)): ?>
             <?php foreach ($userServices as $srv): ?>
@@ -68,8 +69,8 @@ $selectedServiceId = !empty($_GET['service_id']) ? (int)$_GET['service_id'] : nu
 
       <!-- Message -->
       <div class="space-y-1.5">
-        <label class="font-bold text-[var(--text-primary)] block">متن پیام و توضیحات کامل:</label>
-        <textarea name="message" rows="6" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="لطفاً شرح کامل مشکل یا درخواست خود را به همراه جزئیات وارد فرمایید..." required></textarea>
+        <label for="ticket-body" class="font-bold text-[var(--text-primary)] block">متن پیام و توضیحات کامل:</label>
+        <textarea id="ticket-body" name="message" rows="6" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="لطفاً شرح کامل مشکل یا درخواست خود را به همراه جزئیات وارد فرمایید..." required></textarea>
       </div>
 
       <?php require dirname(__DIR__) . '/layout/ticket-attachment-input.php'; ?>
