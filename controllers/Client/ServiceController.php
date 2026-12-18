@@ -154,8 +154,10 @@ final class ServiceController extends ClientController
         $requested = $_POST['enabled'] ?? null;
         $this->db->beginTransaction();
         try {
-            $service = $this->db->fetchOne("SELECT * FROM vn_services WHERE id = ? AND user_id = ?
-                AND status <> 'terminated' AND is_recurring = 1 FOR UPDATE", [$id, $userId]);
+            $service = $this->db->fetchOne("SELECT s.*, p.name AS product_name
+                FROM vn_services s JOIN vn_products p ON p.id = s.product_id
+                WHERE s.id = ? AND s.user_id = ? AND s.status <> 'terminated' AND s.is_recurring = 1
+                FOR UPDATE", [$id, $userId]);
             if (!$service || !in_array($requested, ['0', '1'], true)) {
                 throw new \DomainException('تغییر تنظیم تمدید خودکار برای این سرویس ممکن نیست.');
             }
