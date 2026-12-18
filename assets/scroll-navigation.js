@@ -4,8 +4,6 @@
     if (!bar) return;
 
     const backTop = document.querySelector('[data-back-top]');
-    const footerBase = document.querySelector('.vn-footer-base');
-    const centeredFooter = window.matchMedia('(max-width: 700px)');
     const progress = document.querySelector('[data-scroll-progress]');
     const scrollRoot = document.scrollingElement;
     const externalDrawer = bar.dataset.scrollDrawer ? document.querySelector(bar.dataset.scrollDrawer) : null;
@@ -29,11 +27,7 @@
             bar.classList.add('vn-nav-away');
         }
         if (Math.abs(delta) > 5 || currentScroll === 0) previousScroll = currentScroll;
-        if (backTop) {
-            const footerBadgeNearButton = footerBase && !centeredFooter.matches &&
-                footerBase.getBoundingClientRect().top < window.innerHeight;
-            backTop.hidden = currentScroll < Math.max(420, window.innerHeight * .7) || footerBadgeNearButton;
-        }
+        if (backTop) backTop.hidden = currentScroll < Math.max(420, window.innerHeight * .7);
         if (progress) syncProgress();
     }
 
