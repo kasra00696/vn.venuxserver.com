@@ -1,4 +1,9 @@
-<?php $desktopMenu = $menuId === 'desktop'; ?>
+<?php
+$desktopMenu = $menuId === 'desktop';
+$billingLinks = ['/client/invoices' => 'فاکتورها', '/client/orders' => 'پیگیری سفارش‌ها'];
+$billingPath = rtrim($currentUri, '/');
+$isBillingSectionActive = isset($billingLinks[$billingPath]);
+?>
 <nav class="space-y-1.5 text-xs font-semibold">
 
   <a href="/client" class="<?= $desktopMenu ? 'w-full px-3.5 py-3' : 'p-3' ?> flex items-center gap-3 rounded-2xl <?= ($currentUri === '/client' || $currentUri === '/client/') ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors">
@@ -70,10 +75,21 @@
     </div>
   </div>
 
-  <a href="/client/invoices" class="<?= $desktopMenu ? 'w-full px-3.5 py-3' : 'p-3' ?> flex items-center gap-3 rounded-2xl <?= strpos($currentUri, '/client/invoices') === 0 ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors">
-    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-    <span>پرداخت‌ها و فاکتورها</span>
-  </a>
+  <div class="rounded-2xl border border-[var(--border-subtle)] <?= $desktopMenu ? 'bg-[var(--bg-surface)]/40' : 'bg-[var(--bg-surface)]/50' ?> overflow-hidden">
+    <button aria-controls="<?= $menuId ?>-billing-menu" aria-expanded="<?= $isBillingSectionActive ? 'true' : 'false' ?>" data-accordion-chevron="<?= $menuId ?>-billing-chevron" type="button" class="w-full flex items-center justify-between <?= $desktopMenu ? 'px-3.5 py-3' : 'p-3' ?> <?= $isBillingSectionActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> transition-colors cursor-pointer text-right">
+      <span class="flex items-center gap-3">
+        <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+        <span>پرداخت‌ها و فاکتورها</span>
+      </span>
+      <svg aria-hidden="true" id="<?= $menuId ?>-billing-chevron" class="w-3.5 h-3.5 transition-transform duration-200 <?= $isBillingSectionActive ? 'rotate-180' : '' ?>" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"></path></svg>
+    </button>
+    <div id="<?= $menuId ?>-billing-menu" class="p-2 space-y-1 bg-[var(--bg-card)] border-t border-[var(--border-subtle)] <?= $isBillingSectionActive ? '' : 'hidden' ?>">
+      <?php foreach ($billingLinks as $path => $label): ?>
+        <?php $active = $billingPath === $path; ?>
+        <a href="<?= $path ?>"<?= $active ? ' aria-current="page"' : '' ?> class="block <?= $desktopMenu ? 'px-3 py-2.5 text-xs' : 'p-2.5' ?> rounded-xl <?= $active ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors"><?= $label ?></a>
+      <?php endforeach; ?>
+    </div>
+  </div>
 
   <a href="/client/tickets" class="<?= $desktopMenu ? 'w-full px-3.5 py-3' : 'p-3' ?> flex items-center justify-between rounded-2xl <?= strpos($currentUri, '/client/tickets') === 0 ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors">
     <div class="flex items-center gap-3">

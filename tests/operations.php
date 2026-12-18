@@ -123,11 +123,39 @@ $db->update('vn_services', ['pending_operation' => null], 'id = ?', [$serviceId]
 renderPage('/admin/health', (new Admin\SystemController())->health(...));
 $_SESSION['flash_error'] = '<client notice>';
 $invoices = renderPage('/client/invoices', (new Client\BillingController())->invoices(...));
-check(str_contains($invoices, 'ORD-HISTORY') && str_contains($invoices, $productName), 'order history still shows archived product name');
-check(str_contains($invoices, 'client-billing.css') && str_contains($invoices, 'billing-order-status')
-    && strpos($invoices, 'id="invoice-list"') < strpos($invoices, 'id="order-tracking"'), 'billing page and order history render');
+check(str_contains($invoices, 'client-billing.css') && str_contains($invoices, 'id="invoice-list"')
+    && !str_contains($invoices, 'id="order-tracking"') && str_contains($invoices, 'href="/client/orders"')
+    && substr_count($invoices, 'href="/client/invoices" aria-current="page"') === 2, 'separate invoices page and billing navigation');
 check(str_contains($invoices, '&lt;client notice&gt;') && !isset($_SESSION['flash_error'])
     && str_contains($invoices, '/assets/js/panel-theme.js'), 'shared client messages and theme');
+$terminatedOrder = $db->insert('vn_orders', [
+    'order_number' => 'ORD-TERMINATED', 'user_id' => 7, 'product_id' => $product['id'],
+    'specs' => '{}', 'subtotal_irr' => 0, 'total_amount_irr' => 0, 'status' => 'completed',
+    'delivery_state' => 'delivered', 'payment_method' => 'free',
+]);
+$terminatedService = $db->insert('vn_services', [
+    'order_id' => $terminatedOrder, 'module' => 'manual', 'status' => 'terminated',
+] + $baseService);
+$replacedOrder = $db->insert('vn_orders', [
+    'order_number' => 'ORD-REPLACED', 'user_id' => 7, 'product_id' => $product['id'],
+    'specs' => '{}', 'subtotal_irr' => 0, 'total_amount_irr' => 0, 'status' => 'completed',
+    'delivery_state' => 'delivered', 'payment_method' => 'free',
+]);
+$activeReplacement = $db->insert('vn_services', [
+    'order_id' => $replacedOrder, 'module' => 'manual', 'status' => 'active',
+] + $baseService);
+$db->insert('vn_services', [
+    'order_id' => $replacedOrder, 'module' => 'manual', 'status' => 'terminated',
+] + $baseService);
+$orders = renderPage('/client/orders', (new Client\BillingController())->orders(...));
+check(str_contains($orders, 'id="order-tracking"') && !str_contains($orders, 'id="invoice-list"')
+    && str_contains($orders, 'ORD-HISTORY') && str_contains($orders, $productName), 'separate order history preserves archived products');
+preg_match('~ORD-TERMINATED</bdi>(.*?)</article>~s', $orders, $terminatedRow);
+check(str_contains($terminatedRow[1] ?? '', 'سرویس خاتمه یافته است')
+    && !str_contains($terminatedRow[1], '/client/services/' . $terminatedService), 'delivered order with terminated service hides the service link');
+preg_match('~ORD-REPLACED</bdi>(.*?)</article>~s', $orders, $replacementRow);
+check(str_contains($replacementRow[1] ?? '', 'سرویس آماده است')
+    && str_contains($replacementRow[1], '/client/services/' . $activeReplacement . '"'), 'order links to the available service even when a newer row is terminated');
 $walletPath = '/client/wallet/topup';
 $wallet = (new Client\BillingController())->walletTopup(...);
 $topup = renderPage($walletPath, $wallet);
@@ -143,7 +171,7 @@ check(str_contains($topup, 'role="alert"') && str_contains($topup, 'name="amount
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_POST = [];
 foreach (['mobile', 'desktop'] as $menu) {
-    foreach (['services', 'categories'] as $section) {
+    foreach (['services', 'categories', 'billing'] as $section) {
         $id = "$menu-$section-menu";
         check(substr_count($invoices, "id=\"$id\"") === 1 && str_contains($invoices, "aria-controls=\"$id\""),
             "unique $menu $section menu and control");
@@ -170,6 +198,9 @@ require dirname(__DIR__) . '/routes/admin.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 \VnServer\Core\ClientSessions::refreshCurrent();
 $_SERVER['REQUEST_METHOD'] = 'GET';
+$emptyOrderPage = renderPage('/client/orders?page=2', $router->dispatch(...));
+check(str_contains($emptyOrderPage, 'سفارشی در این صفحه نیست.')
+    && str_contains($emptyOrderPage, 'href="?page=1#order-tracking"'), 'order route paginates independently of invoices');
 $sessionPage = renderPage('/client/sessions', $router->dispatch(...));
 check(substr_count($sessionPage, 'href="/client/sessions" aria-current="page"') === 2
     && str_contains($sessionPage, 'نشست فعلی') && str_contains($sessionPage, 'action="/auth/logout"'),

@@ -237,7 +237,7 @@ class OrderController
             [(int)$params['id'], (int)($_SESSION['venux_user']['id'] ?? 0)]
         );
         if (!$order) {
-            $this->result(false, 'سفارش یافت نشد.', '/client/invoices', 404);
+            $this->result(false, 'سفارش یافت نشد.', '/client/orders', 404);
         }
         $this->continuePayment($order);
     }
@@ -246,22 +246,22 @@ class OrderController
     {
         $reference = $order['order_number'];
         if ($order['status'] !== 'pending_payment') {
-            $this->result(true, "وضعیت سفارش $reference را در فاکتورها ببینید.", '/client/invoices');
+            $this->result(true, "وضعیت سفارش $reference را در صفحهٔ پیگیری سفارش‌ها ببینید.", '/client/orders');
         }
         if ($order['payment_method'] === 'free') {
             $delivery = new OrderDelivery($this->db, $this->coreBridge);
             $delivery->recordPayment((int)$order['id']);
-            $this->result(true, "سفارش $reference در صف تحویل است.", '/client/invoices');
+            $this->result(true, "سفارش $reference در صف تحویل است.", '/client/orders');
         }
         if ($order['delivery_state'] === 'payment_expired') {
-            $this->result(false, "مهلت فاکتور سفارش $reference پایان یافته است. اگر پرداخت کرده‌اید، نتیجه در همین پنل ثبت می‌شود.", '/client/invoices', 409);
+            $this->result(false, "مهلت فاکتور سفارش $reference پایان یافته است. اگر پرداخت کرده‌اید، نتیجه در همین پنل ثبت می‌شود.", '/client/orders', 409);
         }
         if ($order['core_invoice_num']) {
             $this->result(true, "فاکتور سفارش $reference صادر شده است.", $this->paymentUrl($order['core_invoice_num']));
         }
         $delivery = new OrderDelivery($this->db, $this->coreBridge);
         if (!$delivery->beginIssuance((int)$order['id'])) {
-            $this->result(false, 'مهلت رزرو یا وضعیت سفارش تغییر کرده است.', '/client/invoices', 409);
+            $this->result(false, 'مهلت رزرو یا وضعیت سفارش تغییر کرده است.', '/client/orders', 409);
         }
         $response = $this->coreBridge->createInvoice(
             (int)$order['total_amount_irr'],
@@ -274,10 +274,10 @@ class OrderController
         );
         $invoice = $response['invoice'] ?? [];
         if (empty($response['success']) || empty($invoice['invoice_num'])) {
-            $this->result(false, "صدور فاکتور سفارش $reference تأیید نشد. از «ادامه پرداخت» در صفحهٔ فاکتورها برای تلاش دوباره روی همین سفارش استفاده کنید.", '/client/invoices', 503);
+            $this->result(false, "صدور فاکتور سفارش $reference تأیید نشد. از «ادامه پرداخت» در صفحهٔ پیگیری سفارش‌ها برای تلاش دوباره روی همین سفارش استفاده کنید.", '/client/orders', 503);
         }
         if (!$delivery->attachInvoice((int)$order['id'], $invoice['invoice_num'])) {
-            $this->result(false, 'وضعیت رزرو تغییر کرده است. سفارش را در فاکتورها بررسی کنید.', '/client/invoices', 409);
+            $this->result(false, 'وضعیت رزرو تغییر کرده است. سفارش را در صفحهٔ پیگیری سفارش‌ها بررسی کنید.', '/client/orders', 409);
         }
         $this->result(true, "فاکتور سفارش $reference صادر شد.", $this->paymentUrl($invoice['invoice_num']));
     }
@@ -307,10 +307,10 @@ class OrderController
         );
         $delivery = new OrderDelivery($this->db, $this->coreBridge);
         if (!$order || !$delivery->confirmCallback($order, $invoice)) {
-            $this->result(false, 'پرداخت هنوز تأیید نشده است.', '/client/invoices', 409);
+            $this->result(false, 'پرداخت هنوز تأیید نشده است.', '/client/orders', 409);
         }
         $delivery->recordPayment((int)$order['id']);
-        $this->result(true, "پرداخت سفارش $number تأیید شد. وضعیت تحویل در فاکتورها قابل پیگیری است.", '/client/invoices');
+        $this->result(true, "پرداخت سفارش $number تأیید شد. وضعیت تحویل را در صفحهٔ پیگیری سفارش‌ها ببینید.", '/client/orders');
     }
 
     private function result(bool $success, string $message, string $url, int $status = 200): never

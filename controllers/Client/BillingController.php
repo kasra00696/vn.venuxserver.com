@@ -3,6 +3,7 @@
 namespace VnServer\Controllers\Client;
 
 use VnServer\Core\Csrf;
+use VnServer\Core\PageWindow;
 use VnServer\Core\PricingEngine;
 
 final class BillingController extends ClientController
@@ -85,8 +86,7 @@ final class BillingController extends ClientController
     {
         $userId = $this->requireAuth();
 
-        $page = new \VnServer\Core\PageWindow($_GET['page'] ?? null);
-        $orderPage = new \VnServer\Core\PageWindow($_GET['orders_page'] ?? null);
+        $page = new PageWindow($_GET['page'] ?? null);
         $status = is_string($_GET['status'] ?? null) && in_array($_GET['status'], ['paid', 'unpaid', 'cancelled', 'refunded'], true)
             ? $_GET['status'] : '';
         $invoices = $page->rows($this->db->fetchAll("
@@ -96,19 +96,29 @@ final class BillingController extends ClientController
             WHERE i.user_id = ? AND (? = '' OR i.status = ?)
             ORDER BY i.id DESC " . $page->limitSql(), [$userId, $status, $status]));
 
-        $orders = $orderPage->rows($this->db->fetchAll(
-            "SELECT o.id, o.order_number, o.total_amount_irr, o.status, o.delivery_state,
-                    o.payment_method, o.core_invoice_num, o.checkout_key IS NOT NULL AS can_resume,
-                    s.id AS service_id, s.cancellation, i.status AS invoice_status, p.name AS product_name
-             FROM vn_orders o
-             LEFT JOIN vn_products p ON p.id = o.product_id
-             LEFT JOIN vn_services s ON s.id = (SELECT MAX(s2.id) FROM vn_services s2 WHERE s2.order_id = o.id AND s2.user_id = o.user_id)
-             LEFT JOIN vn_invoices i ON i.id = (SELECT MAX(i2.id) FROM vn_invoices i2
-                 WHERE i2.order_id = o.id AND i2.type = 'new_service' AND i2.user_id = o.user_id)
-             WHERE o.user_id = ? ORDER BY o.id DESC " . $orderPage->limitSql(), [$userId]
-        ));
         $_SESSION['renewal_csrf'] ??= bin2hex(random_bytes(32));
         require_once dirname(__DIR__, 2) . '/views/client/invoices.php';
+    }
+
+    public function orders(): void
+    {
+        $userId = $this->requireAuth();
+        $page = new PageWindow($_GET['page'] ?? null);
+        $orders = $page->rows($this->db->fetchAll(
+            "SELECT o.id, o.order_number, o.total_amount_irr, o.status, o.delivery_state,
+                    o.payment_method, o.core_invoice_num, o.checkout_key IS NOT NULL AS can_resume,
+                    s.id AS service_id, s.status AS service_status, s.cancellation,
+                    i.status AS invoice_status, p.name AS product_name
+             FROM vn_orders o
+             LEFT JOIN vn_products p ON p.id = o.product_id
+             LEFT JOIN vn_services s ON s.id = (SELECT s2.id FROM vn_services s2
+                 WHERE s2.order_id = o.id AND s2.user_id = o.user_id
+                 ORDER BY (s2.status = 'terminated'), s2.id DESC LIMIT 1)
+             LEFT JOIN vn_invoices i ON i.id = (SELECT MAX(i2.id) FROM vn_invoices i2
+                 WHERE i2.order_id = o.id AND i2.type = 'new_service' AND i2.user_id = o.user_id)
+             WHERE o.user_id = ? ORDER BY o.id DESC " . $page->limitSql(), [$userId]
+        ));
+        require dirname(__DIR__, 2) . '/views/client/orders.php';
     }
 
     public function payRenewal(array $params): void

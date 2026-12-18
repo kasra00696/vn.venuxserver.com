@@ -1,22 +1,13 @@
 <?php
 $pageTitle = 'صورتحساب‌ها و فاکتورها | ونوکس سرور';
 $billingPage = true;
-$hasOrders = $orders || $orderPage->number > 1;
 require_once __DIR__ . '/layout/header.php';
 ?>
 
 <div class="billing-page">
   
   <header class="billing-header">
-    <div>
-      <h1 class="text-lg sm:text-xl font-black text-[var(--text-primary)]">صورتحساب‌ها و فاکتورها</h1>
-      <?php if ($hasOrders): ?>
-        <nav class="billing-links" aria-label="بخش‌های صورت‌حساب">
-          <a href="#invoice-list">فاکتورها</a>
-          <a href="#order-tracking">پیگیری سفارش‌ها</a>
-        </nav>
-      <?php endif; ?>
-    </div>
+    <h1 class="text-lg sm:text-xl font-black text-[var(--text-primary)]">صورتحساب‌ها و فاکتورها</h1>
 
     <div class="billing-wallet">
       <div>
@@ -32,7 +23,6 @@ require_once __DIR__ . '/layout/header.php';
     <header class="billing-panel-header">
       <h2 id="invoice-title">فاکتورها</h2>
       <form method="get" action="/client/invoices#invoice-list" class="billing-filter">
-      <?php if ($orderPage->number > 1): ?><input type="hidden" name="orders_page" value="<?= $orderPage->number ?>"><?php endif; ?>
       <label class="block text-sm">وضعیت فاکتور
         <select name="status" class="block rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
           <?php foreach (['' => 'همه', 'paid' => 'پرداخت شده', 'unpaid' => 'پرداخت نشده', 'cancelled' => 'لغو شده', 'refunded' => 'بازپرداخت شده'] as $value => $label): ?>
@@ -136,13 +126,11 @@ require_once __DIR__ . '/layout/header.php';
     $pagination = $page;
     $paginationKey = 'page';
     $paginationLabel = 'صفحه‌بندی فاکتورها';
-    $paginationParams = ['orders_page' => $orderPage->number, 'status' => $status];
+    $paginationParams = ['status' => $status];
     $paginationFragment = '#invoice-list';
     require dirname(__DIR__) . '/layout/pagination.php';
     ?>
   </section>
-
-  <?php require __DIR__ . '/partials/order-tracking.php'; ?>
 
 </div>
 
