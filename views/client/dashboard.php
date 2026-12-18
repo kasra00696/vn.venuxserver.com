@@ -51,8 +51,6 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
             <a href="#dashboard-renewals" class="mt-1 block text-[11px] font-bold text-[var(--accent-vivid)] underline underline-offset-2">
               <?= PersianDate::digits((string)$renewalCount) ?> سرویس در نوبت تمدید
             </a>
-          <?php else: ?>
-            <span class="mt-1 block text-[11px] font-semibold text-[var(--text-secondary)]">سررسید نزدیکی ندارید</span>
           <?php endif; ?>
         </div>
       </div>
