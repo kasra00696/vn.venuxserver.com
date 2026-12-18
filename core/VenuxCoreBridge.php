@@ -226,7 +226,14 @@ class VenuxCoreBridge
 
     public function walletRenewal(string $action, array $request): array
     {
-        return $this->callApi('POST', '/api/invoices.php?action=wallet_renewal_' . $action, $request) ?? [];
+        $response = $this->callApi('POST', '/api/invoices.php?action=wallet_renewal_' . $action, $request,
+            httpStatus: $httpStatus);
+        // Older Core deployments have no machine-readable error for an unknown invoice action.
+        if ($httpStatus === 400 && ($response['success'] ?? null) === false
+            && ($response['message'] ?? null) === 'عملیات فاکتور نامعتبر است.') {
+            return ['success' => false, 'error_code' => 'RENEWAL_UNSUPPORTED'];
+        }
+        return $response ?? [];
     }
 
     public function refundServiceInvoice(string $number, int $user, int $amount, bool $preview = false): bool
