@@ -128,6 +128,16 @@ final class SalesCatalog
         return $products;
     }
 
+    public function customCouponProducts(?int $id = null): array
+    {
+        // Keep the coupon target available to admins even when the server is out of stock.
+        return $this->db->fetchAll(
+            self::PRODUCT_QUERY . ' AND t.id IS NOT NULL AND p.archived_at IS NULL'
+                . ($id === null ? ' ORDER BY g.sort_order, g.id, p.sort_order, p.id' : ' AND p.id = ?'),
+            $id === null ? [] : [$id]
+        );
+    }
+
     public static function customUrl(string $slug, ?int $server = null): string
     {
         return '/client/store/custom/' . rawurlencode($slug) . ($server === null ? '' : '/' . $server);

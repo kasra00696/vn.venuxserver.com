@@ -3,6 +3,7 @@
 namespace VnServer\Controllers\Admin;
 
 use VnServer\Core\PersianDate;
+use VnServer\Core\SalesCatalog;
 
 final class PricingController extends AdminController
 {
@@ -157,7 +158,8 @@ final class PricingController extends AdminController
             LEFT JOIN `vn_products` p ON d.product_id = p.id
             ORDER BY d.id DESC
         ");
-        $products = $this->db->fetchAll("SELECT id, name, category FROM `vn_products` WHERE `is_active` = 1 AND custom_only = 0 ORDER BY `sort_order` ASC, `id` ASC");
+        $products = $this->db->fetchAll("SELECT id, name, category FROM vn_products WHERE is_active = 1 AND archived_at IS NULL AND custom_only = 0 ORDER BY sort_order, id");
+        $customProducts = (new SalesCatalog($this->db))->customCouponProducts();
 
         require_once dirname(__DIR__, 2) . '/views/admin/discounts.php';
     }
@@ -168,7 +170,7 @@ final class PricingController extends AdminController
         $code        = strtoupper(trim($_POST['code'] ?? ''));
         $type        = $_POST['type'] ?? 'percent';
         $value       = (int)($_POST['value'] ?? 0);
-        $productId   = !empty($_POST['product_id']) ? (int)$_POST['product_id'] : null;
+        $target      = $_POST['product_id'] ?? '';
         $maxDiscount = !empty($_POST['max_discount_irr']) ? (int)$_POST['max_discount_irr'] : null;
         $minOrder    = (int)($_POST['min_order_irr'] ?? 0);
         $usageLimit  = !empty($_POST['usage_limit']) ? (int)$_POST['usage_limit'] : null;
@@ -182,6 +184,20 @@ final class PricingController extends AdminController
         }
         $validUntil = $expiryDate === null ? null : $expiryDate . ' 23:59:59';
 
+        $customOnly = is_string($target) && str_starts_with($target, 'custom:');
+        $productId = null;
+        if ($target !== '') {
+            $productId = filter_var($customOnly ? substr($target, 7) : $target, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $validTarget = $productId !== false && ($customOnly
+                ? (new SalesCatalog($this->db))->customCouponProducts($productId)
+                : $this->db->fetchColumn('SELECT id FROM vn_products WHERE id = ? AND is_active = 1 AND archived_at IS NULL AND custom_only = 0', [$productId]));
+            if (!$validTarget) {
+                $_SESSION['flash_error'] = 'محصول انتخاب‌شده برای این کوپن معتبر نیست.';
+                header('Location: /' . $this->adminSlug . '/discounts', true, 303);
+                return;
+            }
+        }
+
         if (empty($code) || !in_array($type, ['percent', 'fixed'], true) || $value < 0 || ($type === 'percent' && $value > 100)) {
             $_SESSION['flash_error'] = 'کد تخفیف الزامی است.';
             header('Location: /' . $this->adminSlug . '/discounts');
@@ -193,6 +209,7 @@ final class PricingController extends AdminController
             'type'             => $type,
             'value'            => $value,
             'product_id'       => $productId,
+            'custom_order_only' => (int)$customOnly,
             'max_discount_irr' => $maxDiscount,
             'min_order_irr'    => $minOrder,
             'usage_limit'      => $usageLimit,

@@ -71,13 +71,22 @@ $products  = $products ?? [];
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center">
         <!-- انتخاب سرویس / محصول -->
         <div class="space-y-1.5">
-          <label class="font-bold text-[var(--text-primary)] block">انتخاب برای سرویس / محصول:</label>
-          <select name="product_id" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
+          <label for="coupon-product" class="font-bold text-[var(--text-primary)] block">محصول یا سرویس مجاز</label>
+          <select id="coupon-product" name="product_id" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
             <option value="">همه سرویس‌ها و پکیج‌ها (عمومی)</option>
             <?php if (!empty($products)): ?>
-              <?php foreach ($products as $p): ?>
-                <option value="<?= $p['id'] ?>"><?= htmlspecialchars($p['name']) ?> (<?= htmlspecialchars($p['category']) ?>)</option>
-              <?php endforeach; ?>
+              <optgroup label="محصولات و پلن‌ها">
+                <?php foreach ($products as $p): ?>
+                  <option value="<?= (int)$p['id'] ?>"><?= htmlspecialchars($p['name']) ?> (<?= htmlspecialchars($p['category']) ?>)</option>
+                <?php endforeach; ?>
+              </optgroup>
+            <?php endif; ?>
+            <?php if (!empty($customProducts)): ?>
+              <optgroup label="فقط سفارش سفارشی">
+                <?php foreach ($customProducts as $p): ?>
+                  <option value="custom:<?= (int)$p['id'] ?>"><?= htmlspecialchars($p['group_name'] . (empty($p['custom_only']) ? ' · ' . $p['name'] : '')) ?></option>
+                <?php endforeach; ?>
+              </optgroup>
             <?php endif; ?>
           </select>
         </div>
@@ -165,6 +174,7 @@ $products  = $products ?? [];
                   <?php if (!empty($d['product_id'])): ?>
                     <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
                       <?= htmlspecialchars($d['product_name'] ?? ('سرویس #' . $d['product_id'])) ?>
+                      <?= !empty($d['custom_order_only']) ? ' · فقط سفارشی' : '' ?>
                     </span>
                   <?php else: ?>
                     <span class="text-[var(--text-muted)] text-[11px]">همه سرویس‌ها</span>

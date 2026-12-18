@@ -55,7 +55,7 @@ register_shutdown_function(static function () use ($pdo, $name) {
 });
 $pdo->exec("USE $name");
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === [1,2,3,4,5,6,7,8,9,10,11,12,13] && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === [1,2,3,4,5,6,7,8,9,10,11,12,13,14] && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -347,3 +347,25 @@ $standaloneOrder = (new OrderPlacement($db, $engine))->place(
 $standaloneSnapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$standaloneOrder]), true, 512, JSON_THROW_ON_ERROR);
 check(json_decode($standaloneSnapshot['module_config'], true)['swap_mb'] === 512,
     'Standalone order retains the group overrides in its delivery snapshot');
+$standaloneId = (int)$standalone['id'];
+$discountPage = renderPage('/admin/discounts', $router->dispatch(...));
+check(str_contains($discountPage, "value=\"custom:$standaloneId\"")
+    && !str_contains($discountPage, "value=\"$standaloneId\""), 'Standalone custom product appears as a custom coupon target');
+$customCouponId = $db->insert('vn_discounts', [
+    'code' => 'CUSTOMFREE', 'value' => 100, 'product_id' => $standaloneId,
+    'custom_order_only' => 1, 'usage_limit' => 1,
+]);
+$freeCustomPrice = $quotes->calculate($standalone, ['coupon' => 'CUSTOMFREE'] + $resources, 7);
+check($freeCustomPrice['coupon_valid'] && $freeCustomPrice['is_free'] && $freeCustomPrice['total_irr'] === 0
+    && !$engine->validateCoupon('CUSTOMFREE', 100000, 7, $standaloneId)['valid']
+    && !$engine->validateCoupon('CUSTOMFREE', 100000, 7, (int)$selected['id'], true)['valid'],
+    '100 percent custom coupon applies only to the selected product and only to custom orders');
+$freeCustomPrice['custom_preset_source'] = $standalonePrice['custom_preset_source'];
+$freeCustomOrder = (new OrderPlacement($db, $engine))->place(
+    bin2hex(random_bytes(32)), 7, $standalone, ['is_custom' => true, 'os_template' => '900'] + $freeCustomPrice['specs'],
+    $freeCustomPrice, 0, true
+);
+check((new OrderDelivery($db, $bridge))->recordPayment($freeCustomOrder)
+    && $db->fetchColumn('SELECT payment_method FROM vn_orders WHERE id = ?', [$freeCustomOrder]) === 'free'
+    && (int)$db->fetchColumn('SELECT times_used FROM vn_discounts WHERE id = ?', [$customCouponId]) === 1,
+    'Free custom order is queued without a gateway invoice and uses one coupon redemption');

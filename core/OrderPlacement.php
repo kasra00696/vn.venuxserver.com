@@ -69,7 +69,9 @@ final class OrderPlacement
                 ? $this->db->fetchOne('SELECT * FROM vn_discounts WHERE code = ? FOR UPDATE', [$calc['coupon_code']])
                 : null;
             if ($calc['coupon_code']) {
-                $checked = $this->pricingEngine->validateCoupon($calc['coupon_code'], $calc['subtotal_irr'], $userId, $productId);
+                $checked = $this->pricingEngine->validateCoupon(
+                    $calc['coupon_code'], $calc['subtotal_irr'], $userId, $productId, !empty($specs['is_custom'])
+                );
                 $reserved = $discount ? count($this->db->fetchAll(
                     "SELECT id FROM vn_orders WHERE discount_id = ? AND status = 'pending_payment' AND COALESCE(delivery_state, '') <> 'payment_expired' FOR UPDATE", [$discount['id']]
                 )) : 0;

@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS `vn_discounts` (
   `max_discount_irr` BIGINT UNSIGNED NULL COMMENT 'سقف حداکثر تخفیف به ریال',
   `min_order_irr` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'حداقل مبلغ سفارش برای اعمال تخفیف',
   `product_id` INT UNSIGNED NULL COMMENT 'شناسه محصول یا سرویس مجاز (null یعنی همه سرویس‌ها)',
+  `custom_order_only` TINYINT(1) NOT NULL DEFAULT 0,
   `usage_limit` INT UNSIGNED NULL COMMENT 'حداکثر دفعات مجاز استفاده (null یعنی نامحدود)',
   `times_used` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'تعداد دفعات استفاده‌شده',
   `first_order_only` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'فقط برای سفارش اول کاربر',

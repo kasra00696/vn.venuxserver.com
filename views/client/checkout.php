@@ -50,7 +50,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
     <div class="flex items-center gap-2">
       <span class="px-3 py-1.5 rounded-2xl text-xs font-bold <?= $isFreeOrder ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30' ?> flex items-center gap-1.5">
         <span class="w-2 h-2 rounded-full <?= $isFreeOrder ? 'bg-emerald-400 animate-pulse' : 'bg-cyan-400 animate-pulse' ?>"></span>
-        <span><?= $isFreeOrder ? 'پلن هدیه و رایگان (Free)' : 'پردازش تحویل خودکار' ?></span>
+        <span><?= $isFreeOrder ? ($appliedCoupon !== '' ? 'رایگان با کد تخفیف' : 'پلن هدیه و رایگان') : 'پردازش تحویل خودکار' ?></span>
       </span>
     </div>
   </div>
@@ -119,7 +119,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
         </div>
 
         <!-- Billing Cycle Selector (In-place) -->
-        <?php if (!$isFreeOrder && empty($product['is_onetime'])): ?>
+        <?php if ((!$isFreeOrder || $appliedCoupon !== '') && empty($product['is_onetime'])): ?>
           <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-3">
             <h3 id="checkout-cycle" class="block text-xs font-bold text-[var(--text-primary)]">دورهٔ پرداخت</h3>
             <div role="group" aria-labelledby="checkout-cycle" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -205,7 +205,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
           </div>
 
           <!-- Coupon Code Input Box -->
-          <?php if (!$isFreeOrder): ?>
+          <?php if (!$isFreeOrder || $appliedCoupon !== ''): ?>
             <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2">
               <label for="coupon-field" class="block text-[11px] text-[var(--text-secondary)] font-semibold">کد تخفیف دارید؟</label>
               <div class="flex items-center gap-2">
@@ -232,7 +232,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
             <?php if ($isFreeOrder): ?>
               <div class="text-[11px] text-[var(--status-live)] font-bold flex items-center gap-1.5 pt-1.5 border-t border-[var(--border-subtle)]">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
-                <span>پلن هدیه: بدون نیاز به کسر وجه یا پرداخت بانکی.</span>
+                <span><?= $appliedCoupon !== '' ? 'مبلغ سفارش با تخفیف صفر است و نیازی به پرداخت نیست.' : 'پلن هدیه: بدون نیاز به کسر وجه یا پرداخت بانکی.' ?></span>
               </div>
             <?php else: ?>
               <p class="text-[var(--text-secondary)]">پرداخت از درگاه بانکی</p>

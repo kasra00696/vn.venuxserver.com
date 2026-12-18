@@ -96,7 +96,8 @@ class PricingEngine
         $rates = $this->getActiveRates();
 
         // استخراج و اعتبارسنجی مقادیر منابع درخواستی
-        if (empty($specs['is_custom'])) {
+        $custom = !empty($specs['is_custom']);
+        if (!$custom) {
             $specs = [
                 'cpu' => $product['default_cpu'] ?? 2,
                 'ram_gb' => $product['default_ram_gb'] ?? 4,
@@ -273,7 +274,7 @@ class PricingEngine
         $couponData = null;
         $couponDiscountIrr = 0;
         if (!empty($couponCode)) {
-            $couponResult = $this->validateCoupon($couponCode, $subtotalIrr, $userId, (int)$product['id']);
+            $couponResult = $this->validateCoupon($couponCode, $subtotalIrr, $userId, (int)$product['id'], $custom);
             if ($couponResult['valid']) {
                 $couponData = $couponResult['coupon'];
                 $couponDiscountIrr = $couponResult['discount_amount_irr'];
@@ -376,13 +377,16 @@ class PricingEngine
     /**
      * اعتبارسنجی جامع کد تخفیف با بررسی تاریخ، حداقل خرید، سقف و سفارش اول
      */
-    public function validateCoupon(string $code, int $subtotalIrr, ?int $userId = null, ?int $productId = null): array
+    public function validateCoupon(string $code, int $subtotalIrr, ?int $userId = null, ?int $productId = null, bool $custom = false): array
     {
         $code = strtoupper(trim($code));
         $coupon = $this->db->fetchOne("SELECT * FROM `vn_discounts` WHERE `code` = ? AND `is_active` = 1", [$code]);
 
         if (!$coupon) {
             return ['valid' => false, 'message' => 'کد تخفیف واردشده نامعتبر یا غیرفعال است.'];
+        }
+        if (!empty($coupon['custom_order_only']) && (!$custom || empty($coupon['product_id']))) {
+            return ['valid' => false, 'message' => 'این کد تخفیف فقط برای سفارش سفارشی محصول تعیین‌شده قابل استفاده است.'];
         }
 
         $now = date('Y-m-d H:i:s');
@@ -404,7 +408,7 @@ class PricingEngine
         }
 
         // بررسی تخصیص به سرویس یا محصول مشخص
-        if (!empty($coupon['product_id']) && $productId !== null) {
+        if (!empty($coupon['product_id'])) {
             if ((int)$coupon['product_id'] !== (int)$productId) {
                 $allowedProduct = $this->db->fetchOne("SELECT name FROM `vn_products` WHERE id = ?", [$coupon['product_id']]);
                 $allowedName = $allowedProduct['name'] ?? 'سرویس خاص';
