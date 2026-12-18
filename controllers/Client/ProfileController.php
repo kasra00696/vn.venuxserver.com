@@ -7,6 +7,13 @@ final class ProfileController extends ClientController
     public function profile(): void
     {
         $userId = $this->requireAuth();
+        $token = $_SESSION['venux_token'] ?? '';
+        if ($token !== '') {
+            $profile = $this->coreBridge->verifyToken($token);
+            if (!empty($profile['success']) && (int)($profile['user']['id'] ?? 0) === $userId) {
+                $_SESSION['venux_user']['is_verified'] = $profile['user']['is_verified'] ?? null;
+            }
+        }
         $currentUser = $_SESSION['venux_user'] ?? [];
 
         // ایجاد جدول vn_users در صورت عدم وجود جهت ذخیره ایمن تغییرات پروفایل

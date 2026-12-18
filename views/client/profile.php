@@ -28,16 +28,9 @@ $userId      = (int)($currentUser['id'] ?? 0);
       </div>
     </div>
 
-    <!-- Quick Stats Pill -->
-    <div class="flex items-center gap-2 self-end sm:self-auto">
-      <span class="px-3 py-1.5 rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 text-xs font-bold flex items-center gap-1.5">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>حساب احراز هویت شده</span>
-      </span>
-      <span class="px-3 py-1.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-mono font-bold">
-        UID: #<?= $userId ?>
-      </span>
-    </div>
+    <span class="px-3 py-1.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-mono font-bold self-end sm:self-auto">
+      UID: #<?= $userId ?>
+    </span>
   </div>
 
   <!-- Profile Form & Security Cards -->
@@ -179,9 +172,11 @@ $userId      = (int)($currentUser['id'] ?? 0);
           </div>
           <div class="flex justify-between items-center">
             <span class="text-[var(--text-muted)]">وضعیت حساب:</span>
-            <span class="text-emerald-600 font-bold flex items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              احراز هویت شده
+            <span class="font-bold flex items-center gap-1 <?= $isVerified ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]' ?>">
+              <?php if ($isVerified): ?>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <?php endif; ?>
+              <?= htmlspecialchars($verificationLabel) ?>
             </span>
           </div>
           <div class="flex justify-between items-center">
