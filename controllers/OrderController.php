@@ -14,6 +14,7 @@ use VnServer\Core\ModuleRegistry;
 use VnServer\Core\OrderDelivery;
 use VnServer\Core\OrderQuote;
 use VnServer\Core\SalesCatalog;
+use VnServer\Core\CustomBuild;
 
 class OrderController
 {
@@ -45,6 +46,10 @@ class OrderController
         $selection = $preview ? $preview['selection'] : $_GET;
         $selection['coupon'] = $_GET['coupon'] ?? $selection['coupon'] ?? '';
         $product = $this->catalog->find($selection['product_id'] ?? null, $selection['product'] ?? null);
+        $isCustom = in_array($selection['is_custom'] ?? false, [true, 1, '1'], true);
+        if ($isCustom && $product) {
+            $product = $this->catalog->customProduct($product, $selection['custom_server_id'] ?? null);
+        }
         if (!$product || !$this->catalog->isReady($product)) {
             $this->result(false, 'پلن انتخابی در حال حاضر قابل سفارش نیست.', '/client/store', 404);
         }
@@ -56,7 +61,6 @@ class OrderController
         }
 
         $productId = (int)$product['id'];
-        $isCustom = in_array($selection['is_custom'] ?? false, [true, 1, '1'], true);
         $checkout = \VnServer\Core\ModuleCheckout::for($product['module'], $this->db);
         $userId = (int)$_SESSION['venux_user']['id'];
         $userToken = $_SESSION['venux_token'] ?? null;
@@ -86,7 +90,7 @@ class OrderController
         }
         $checkoutParams = ['product' => $product['slug'], 'billing_cycle' => $priceData['billing_cycle']];
         if ($isCustom) {
-            $checkoutParams += ['is_custom' => '1'] + $priceData['specs'];
+            $checkoutParams += ['is_custom' => '1', 'custom_server_id' => $product['server_id']] + $priceData['specs'];
         }
         $checkoutParams += array_filter(['coupon' => $selection['coupon'], 'os_template' => $selectedOs ?? '']);
         $checkoutKey = bin2hex(random_bytes(32));
@@ -97,6 +101,8 @@ class OrderController
             'amount' => $priceData['total_irr'], 'custom' => $isCustom, 'specs' => $priceData['specs'],
             'cycle' => $priceData['billing_cycle'], 'coupon' => $priceData['coupon_code'],
             'os' => $selectedOs ?? '',
+            'custom_server_id' => $isCustom ? (string)$product['server_id'] : null,
+            'custom_module_config' => $isCustom ? hash('sha256', CustomBuild::moduleConfig($product, $priceData['specs']['disk_type'])) : null,
         ];
         $_SESSION['order_checkouts'] = array_slice($checkouts, -20, null, true);
         $currentUser = $_SESSION['venux_user'] ?? [];
@@ -139,6 +145,17 @@ class OrderController
             $this->result(false, 'محصول یا دورهٔ پرداخت معتبر نیست.', '/client/store', 400);
         }
 
+        $custom = !empty($_POST['is_custom']);
+        if ($custom !== $quote['custom']) {
+            $this->result(false, 'نوع سفارش تغییر کرده است. قیمت را دوباره بررسی کنید.', '/client/store', 409);
+        }
+        if ($custom) {
+            $product = $this->catalog->customProduct($product, $quote['custom_server_id'] ?? null);
+            if (!$product || empty($quote['custom_module_config'])) {
+                $this->result(false, 'سرور یا پیش‌تنظیم سفارش تغییر کرده است. دوباره قیمت را بررسی کنید.', '/client/store/custom', 409);
+            }
+        }
+
         $registry = new ModuleRegistry($this->db);
         $target = $registry->target($product);
         $driver = $target ? $registry->driver($target) : null;
@@ -156,10 +173,6 @@ class OrderController
             $product['customer_email'] = $email;
         }
 
-        $custom = !empty($_POST['is_custom']);
-        if ($custom !== $quote['custom']) {
-            $this->result(false, 'نوع سفارش تغییر کرده است. قیمت را دوباره بررسی کنید.', '/client/store', 409);
-        }
         $name = trim($_POST['server_name'] ?? '');
         $hostname = strtolower(trim($_POST['hostname'] ?? ''));
         $name = $checkout->serverName($name, $product);
@@ -184,27 +197,28 @@ class OrderController
             || $calc['coupon_code'] !== $quote['coupon'] || ($os['slug'] ?? '') !== $quote['os']) {
             $this->result(false, 'جزئیات سفارش تغییر کرده است. پیش‌فاکتور جدید بگیرید.', '/client/store', 409);
         }
+        if ($custom) {
+            $moduleConfig = CustomBuild::moduleConfig($product, $calc['specs']['disk_type']);
+            if (!hash_equals($quote['custom_module_config'], hash('sha256', $moduleConfig))) {
+                $this->result(false, 'پیش‌تنظیم ماژول تغییر کرده است. پیش‌فاکتور جدید بگیرید.', '/client/store/custom', 409);
+            }
+            $calc['custom_preset_source'] = $product['module_config'] ?? null;
+            $product['module_config'] = $moduleConfig;
+        }
         $specs = array_replace(['is_custom' => $custom, 'pricing_template_id' => $custom ? $product['custom_template_id'] : null], $calc['specs'], [
             'server_name' => $name, 'hostname' => $hostname ?: null, 'os_template' => $osId ? (string)$osId : null, 'os_family' => $os['family'] ?? null,
         ]);
-        if ($driver instanceof \VnServer\Modules\Pterodactyl\PterodactylModule) {
-            try {
-                $product['module_config'] = json_encode($driver->prepareModuleConfig($product), JSON_THROW_ON_ERROR);
-                $providerError = null;
-            } catch (\DomainException $error) {
-                $providerError = $error->getMessage();
-            }
-        } else {
-            $providerError = $driver->validateProvisioning($product, $specs);
-        }
-        if ($providerError !== null) {
-            $this->result(false, $providerError, '/client/store', 503);
+        try {
+            $product = $driver->prepareOrder($product, $specs);
+        } catch (\DomainException $error) {
+            $this->result(false, $error->getMessage(), '/client/store', 503);
         }
         $amount = $calc['total_irr'] + PricingEngine::wholeToman((int)($os['price_extra_irr'] ?? 0));
         if ($amount !== (int)$quote['amount']) {
             $this->result(false, 'قیمت سفارش تغییر کرده است. قیمت جدید را تأیید کنید.', '/order/checkout?' . http_build_query([
                 'product_id' => $productId, 'os_template' => $os['slug'] ?? '',
                 'billing_cycle' => $cycle, 'coupon' => $coupon,
+                'custom_server_id' => $custom ? $product['server_id'] : null,
             ] + array_intersect_key($_POST, array_flip(['is_custom', 'cpu', 'ram_gb', 'disk_gb', 'ips', 'disk_type']))), 409);
         }
         $free = $amount === 0 && (!empty($calc['is_free']) || $calc['coupon_discount_irr'] > 0);

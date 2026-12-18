@@ -90,7 +90,7 @@ final class ServerController extends AdminController
 
         $serverId    = (int)($_POST['server_id'] ?? $_POST['id'] ?? 0);
         $name        = trim($_POST['name'] ?? '');
-        $module      = trim($_POST['module'] ?? \VnServer\Core\ModuleRegistry::DEFAULT_MODULE);
+        $module      = trim($_POST['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug());
         $hostname    = trim($_POST['hostname'] ?? '');
         $port        = (int)($_POST['port'] ?? 443);
         $isSsl       = (int)($_POST['is_ssl'] ?? 1);
@@ -212,7 +212,7 @@ final class ServerController extends AdminController
             $apiKey    = $srv['api_key'];
             $apiSecret = $srv['api_secret'];
         } else {
-            $module    = trim($data['module'] ?? \VnServer\Core\ModuleRegistry::DEFAULT_MODULE);
+            $module    = trim($data['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug());
             $hostname  = trim($data['hostname'] ?? '');
             $port      = (int)($data['port'] ?? 443);
             $isSsl     = !empty($data['is_ssl']);
@@ -271,8 +271,13 @@ final class ServerController extends AdminController
     public function liveModuleData(array $params): void
     {
         $this->requireAdminAuth();
-        $handler = (new \VnServer\Core\ModuleRegistry($this->db))->admin($params['module'] ?? '');
-        if (!$handler || $handler::LIVE_ENDPOINT !== $params['endpoint']) Router::json(['success' => false], 404);
-        $handler->live();
+        $module = $params['module'] ?? '';
+        $handler = (new \VnServer\Core\ModuleRegistry($this->db))->admin($module);
+        if (!$handler || !defined($handler::class . '::LIVE_ENDPOINT') || !is_callable([$handler, 'live'])
+            || $handler::LIVE_ENDPOINT !== ($params['endpoint'] ?? null)) {
+            Router::json(['success' => false], 404);
+            return;
+        }
+        $handler->live($module);
     }
 }

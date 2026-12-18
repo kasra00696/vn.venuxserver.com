@@ -1,7 +1,7 @@
 <?php
 // Start php -S 127.0.0.1:34928 tests/provider.php, then php tests/billing.php <local disposable MariaDB port>.
 use VnServer\Core\{AdminServiceSettings, ClientSessions, Database, OrderDelivery, OrderPlacement, OrderQuote, PricingEngine,
-    RenewalPayment, SchemaMigrations, ServiceOperation, VenuxCoreBridge};
+    RenewalPayment, SchemaMigrations, ServiceOperation, VenuxCoreBridge, CustomBuild, SalesCatalog};
 
 if (PHP_SAPI !== 'cli' || empty($argv[1])) exit(2);
 ini_set('display_errors', 'stderr');
@@ -55,7 +55,7 @@ register_shutdown_function(static function () use ($pdo, $name) {
 });
 $pdo->exec("USE $name");
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === [1,2,3,4,5,6,7,8,9,10] && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === [1,2,3,4,5,6,7,8,9,10,11] && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -210,3 +210,50 @@ $db->commit();
 check(!$service($serviceId)['pending_operation'] && $service($serviceId)['specs'] === '{"cpu":4}', 'reconciled once');
 require __DIR__ . '/cancellation.php';
 require __DIR__ . '/operations.php';
+
+$node = $db->insert('vn_module_servers', [
+    'name' => 'Custom fixture', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
+    'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
+]);
+$template = $db->insert('vn_pricing_templates', [
+    'name' => 'Custom resource rates', 'slug' => 'custom-fixture-rates', 'rate_cpu_core_irr' => 100000, 'is_active' => 1,
+]);
+$group = $db->insert('vn_product_groups', [
+    'name' => 'Custom fixtures', 'slug' => 'custom-fixtures', 'module' => 'pterodactyl',
+    'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
+    'custom_settings' => '{"ratios":{"ram_cpu":{"min":2}},"module_overrides":{"backups":4}}',
+]);
+$presetFields = [
+    'group_id' => $group, 'module' => 'pterodactyl', 'server_id' => $node, 'is_active' => 1,
+    'module_config' => '{"location_id":1,"egg_id":2,"nest_id":1,"backups":2}',
+];
+$preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset'] + $presetFields);
+$other = $db->insert('vn_products', ['name' => 'Other plan', 'slug' => 'custom-fixture-other'] + $presetFields);
+$db->update('vn_product_groups', ['custom_preset_id' => $preset], 'id = ?', [$group]);
+$catalog = new SalesCatalog($db);
+$selected = $catalog->customProduct($catalog->find($preset), $node);
+check($selected && $selected['server_id'] === $node && count($catalog->customProducts('custom-fixtures')) === 1
+    && $catalog->customProduct($catalog->find($other), $node) === null
+    && $catalog->customProduct($catalog->find($preset), $node + 1) === null, 'Custom URL pins its server and only accepts the group preset');
+$customPath = SalesCatalog::customUrl('custom-fixtures', $node);
+$builder = renderPage($customPath, $router->dispatch(...));
+check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset'),
+    'Group and server route renders the correct preset');
+$missingServer = renderPage(SalesCatalog::customUrl('custom-fixtures', $node + 1), $router->dispatch(...));
+check(http_response_code() === 404 && !str_contains($missingServer, 'name="custom_server_id"'), 'Unknown server route cannot fall back to another preset');
+http_response_code(200);
+$resources = ['is_custom' => '1', 'cpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40, 'ips' => 1, 'disk_type' => 'nvme'];
+$quotes = new OrderQuote($engine);
+check(rejected(fn() => $quotes->calculate($selected, ['ram_gb' => 1] + $resources)), 'Custom quote rejects incompatible resource ratios');
+$customPrice = $quotes->calculate($selected, $resources);
+$customPrice['custom_preset_source'] = $selected['module_config'];
+$selected['module_config'] = CustomBuild::moduleConfig($selected, 'nvme');
+$customOrder = static fn() => (new OrderPlacement($db, $engine))->place(
+    bin2hex(random_bytes(32)), 7, $selected, ['is_custom' => true] + $customPrice['specs'], $customPrice, $customPrice['total_irr'], false
+);
+$id = $customOrder();
+$snapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
+check($snapshot['server_id'] === $node && json_decode($snapshot['module_config'], true)['backups'] === 4,
+    'Custom order retains selected server and applied module configuration');
+$db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"backups":5}}'], 'id = ?', [$group]);
+check(rejected($customOrder), 'Custom order rejects group changes before reservation');

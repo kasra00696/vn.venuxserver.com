@@ -143,9 +143,13 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
                  class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] font-bold text-[var(--accent-vivid)] hover:bg-[var(--bg-card)]">
                 مشاهدهٔ محصولات (<?= (int)$grp['products_count'] ?>)
               </a>
+              <?php if ($grp['is_active'] && $grp['allow_custom_specs']): ?>
+                <a href="<?= $escape(\VnServer\Core\SalesCatalog::customUrl($grp['slug'], $grp['server_id'] ? (int)$grp['server_id'] : null)) ?>"
+                   class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] font-bold text-[var(--accent-vivid)]">آدرس ساخت اختصاصی</a>
+              <?php endif; ?>
 
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick='editGroup(<?= json_encode($grp, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[11px] font-bold text-[var(--text-primary)] hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
+                <button type="button" onclick='editGroup(<?= htmlspecialchars(json_encode($grp, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), ENT_QUOTES) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[11px] font-bold text-[var(--text-primary)] hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
                   ویرایش
                 </button>
                 <form action="/<?= $adminSlug ?>/products/groups/delete" method="POST" onsubmit="return confirm('آیا از حذف این گروه اطمینان دارید؟ محصولات متصل به آن بدون گروه خواهند شد.');" class="inline">
@@ -337,6 +341,6 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=3"></script>
+<script src="/assets/js/admin-products.js?v=4"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

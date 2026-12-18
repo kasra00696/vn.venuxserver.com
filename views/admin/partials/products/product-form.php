@@ -13,7 +13,7 @@
       <button type="button" onclick="closeProductModal()" class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] hover:text-white">&times;</button>
     </div>
 
-    <form action="/<?= $adminSlug ?>/products/save<?= htmlspecialchars($filterQuery ?? '', ENT_QUOTES, 'UTF-8') ?>" method="POST" id="product-form" data-default-module="<?= htmlspecialchars(\VnServer\Core\ModuleRegistry::DEFAULT_MODULE, ENT_QUOTES, 'UTF-8') ?>" class="space-y-5 text-xs">
+    <form action="/<?= $adminSlug ?>/products/save<?= htmlspecialchars($filterQuery ?? '', ENT_QUOTES, 'UTF-8') ?>" method="POST" id="product-form" data-default-module="<?= htmlspecialchars(\VnServer\Core\ModuleRegistry::defaultSlug(), ENT_QUOTES, 'UTF-8') ?>" class="space-y-5 text-xs">
       <?= \VnServer\Core\Csrf::field() ?>
       <input type="hidden" name="id" id="prod_id" value="">
 
@@ -52,7 +52,7 @@
             <label class="font-bold text-[var(--text-primary)] block">ماژول اتوماسیون هاستینگ:</label>
             <select name="module" id="prod_module" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="onModuleChange(this.value)">
 <?php foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $moduleClass): ?>
-              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars($moduleClass::LABEL) ?></option>
+              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
             <?php endforeach; ?>
               <option value="none">بدون اتوماسیون (سرویس دستی)</option>
             </select>
@@ -75,8 +75,8 @@
       <!-- MODULE CONFIGURATIONS (Loaded modularly from each module) -->
       <div id="module-configs-container" class="space-y-4">
         <?php
-          foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleClass) {
-              echo (new $moduleClass())->renderProductConfigForm(['servers' => $servers, 'adminSlug' => $adminSlug]);
+          foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $moduleClass) {
+              echo (new $moduleClass())->renderProductConfigForm(['servers' => $servers, 'adminSlug' => $adminSlug, 'moduleSlug' => $moduleSlug]);
           }
         ?>
       </div>

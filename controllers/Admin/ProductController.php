@@ -2,6 +2,8 @@
 
 namespace VnServer\Controllers\Admin;
 
+use VnServer\Core\CustomBuild;
+
 use VnServer\Core\PageWindow;
 use VnServer\Core\ProductRemoval;
 use VnServer\Core\Router;
@@ -71,6 +73,8 @@ final class ProductController extends AdminController
         ");
 
         $rates = $this->db->fetchAll("SELECT * FROM `vn_resource_rates` ORDER BY `id` ASC");
+        $customPresets = $this->db->fetchAll("SELECT id, group_id, name, module, server_id FROM vn_products
+            WHERE is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0 ORDER BY sort_order, id");
 
         require dirname(__DIR__, 2) . '/views/admin/products.php';
     }
@@ -115,7 +119,7 @@ final class ProductController extends AdminController
         $slug        = trim($slug, '-');
         $groupId     = !empty($_POST['group_id']) ? (int)$_POST['group_id'] : null;
         $category    = $_POST['category'] ?? 'cloudvps';
-        $module      = $_POST['module'] ?? \VnServer\Core\ModuleRegistry::DEFAULT_MODULE;
+        $module      = $_POST['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug();
         $serverId    = !empty($_POST['server_id']) ? (int)$_POST['server_id'] : null;
         $pricingType = $_POST['pricing_type'] ?? 'manual'; // template vs manual
         $pricingTemplateId = !empty($_POST['pricing_template_id']) ? (int)$_POST['pricing_template_id'] : null;
@@ -317,16 +321,74 @@ final class ProductController extends AdminController
         $icon        = trim($_POST['icon'] ?? 'server');
         $sortOrder   = (int)($_POST['sort_order'] ?? 0);
         $isActive    = isset($_POST['is_active']) ? 1 : 0;
+        $allowCustom = !empty($_POST['allow_custom_specs']);
+        $module      = $_POST['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug();
+        $serverId    = (int)($_POST['server_id'] ?? 0) ?: null;
+        $presetId    = $allowCustom ? ((int)($_POST['custom_preset_id'] ?? 0) ?: null) : null;
+        $templateId  = (int)($_POST['custom_pricing_template_id'] ?? 0) ?: null;
+        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
+        try {
+            if ($name === '' || !preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/', $slug)) {
+                throw new \DomainException('نام گروه و شناسهٔ انگلیسی معتبر وارد کنید.');
+            }
+            if (!is_string($module) || ($module !== 'none' && !isset(\VnServer\Core\ModuleRegistry::classes()[$module]))) {
+                throw new \DomainException('ماژول گروه معتبر نیست.');
+            }
+            $registry = new \VnServer\Core\ModuleRegistry($this->db);
+            if ($serverId !== null && !$registry->target(['server_id' => $serverId, 'module' => $module])) {
+                throw new \DomainException('سرور مقصد باید فعال و سازگار با ماژول گروه باشد.');
+            }
+            if ($allowCustom && ($module === 'none' || !$this->db->fetchOne(
+                'SELECT id FROM vn_pricing_templates WHERE id = ? AND is_active = 1', [$templateId]
+            ))) {
+                throw new \DomainException('برای سفارش اختصاصی، ماژول و الگوی نرخ فعال انتخاب کنید.');
+            }
+            $settings = $allowCustom ? CustomBuild::fromForm($_POST, $module) : [];
+            if ($presetId !== null) {
+                $preset = $this->db->fetchOne("SELECT * FROM vn_products WHERE id = ? AND group_id = ? AND module = ?
+                    AND is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0", [$presetId, $id, $module]);
+                $target = $preset ? $registry->target($preset) : null;
+                if (!$target || ($serverId !== null && (int)$target['id'] !== $serverId)) {
+                    throw new \DomainException('پیش‌تنظیم باید پلن دوره‌ای فعال همین گروه و همین سرور باشد.');
+                }
+                $preset['custom_settings'] = json_encode($settings, JSON_THROW_ON_ERROR);
+                $preset['custom_preset_id'] = $presetId;
+                $preset['group_module'] = $module;
+                $rates = (new \VnServer\Core\PricingEngine())->getActiveRates();
+                foreach (CustomBuild::diskTypes($preset) as $type) {
+                    $limits = CustomBuild::limits($preset, $rates, $type);
+                    if (CustomBuild::suggest($limits, $settings['ratios'] ?? [], []) === null) {
+                        throw new \DomainException('گام‌ها و نسبت‌های منابع برای دیسک ' . strtoupper($type) . ' هیچ ترکیب معتبری ندارند.');
+                    }
+                }
+            }
+        } catch (\DomainException $error) {
+            $_SESSION['flash_error'] = $error->getMessage();
+            header('Location: ' . $redirectUrl, true, 303);
+            return;
+        }
+
+        if (!$allowCustom && $id) {
+            $previous = $this->db->fetchOne('SELECT module, custom_preset_id, custom_settings, custom_pricing_template_id
+                FROM vn_product_groups WHERE id = ?', [$id]);
+            if (($previous['module'] ?? null) === $module) {
+                $presetId = $previous['custom_preset_id'];
+                $templateId = $previous['custom_pricing_template_id'];
+                $settings = CustomBuild::settings($previous);
+            }
+        }
 
         $data = [
             'name'                       => $name,
             'slug'                       => $slug,
             'headline'                   => $headline,
             'description'                => $description,
-            'allow_custom_specs'         => !empty($_POST['allow_custom_specs']) ? 1 : 0,
-            'custom_pricing_template_id' => !empty($_POST['custom_pricing_template_id']) ? (int)$_POST['custom_pricing_template_id'] : null,
-            'module'                     => trim($_POST['module'] ?? \VnServer\Core\ModuleRegistry::DEFAULT_MODULE),
-            'server_id'                  => !empty($_POST['server_id']) ? (int)$_POST['server_id'] : null,
+            'allow_custom_specs'         => (int)$allowCustom,
+            'custom_pricing_template_id' => $templateId,
+            'custom_preset_id'           => $presetId,
+            'custom_settings'            => $settings ? json_encode($settings, JSON_THROW_ON_ERROR) : null,
+            'module'                     => $module,
+            'server_id'                  => $serverId,
             'icon'                       => $icon,
             'sort_order'                 => $sortOrder,
             'is_active'                  => $isActive
@@ -340,7 +402,6 @@ final class ProductController extends AdminController
             $_SESSION['flash_success'] = "گروه محصول جدید '{$name}' ایجاد گردید.";
         }
 
-        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
         header('Location: ' . $redirectUrl);
         exit;
     }

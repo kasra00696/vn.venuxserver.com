@@ -5,6 +5,16 @@
   <?php if ($group): ?>
     <p class="text-sm text-[var(--text-secondary)]"><?= htmlspecialchars($group['name']) ?></p>
   <?php endif; ?>
+  <?php if ($serverLinks): ?>
+    <nav aria-label="سرورهای ساخت اختصاصی" class="flex flex-wrap gap-2 text-sm">
+      <?php foreach ($serverLinks as $link): ?>
+        <a href="<?= htmlspecialchars($link['url']) ?>" class="rounded-xl border border-[var(--border-subtle)] px-3 py-2"
+           <?= $baseProduct && $link['url'] === \VnServer\Core\SalesCatalog::customUrl($baseProduct['group_slug'], (int)$baseProduct['server_id']) ? 'aria-current="page"' : '' ?>>
+          <?= htmlspecialchars($link['group']) ?> · سرور <?= \VnServer\Core\PersianDate::digits((string)$link['id']) ?>
+        </a>
+      <?php endforeach; ?>
+    </nav>
+  <?php endif; ?>
   <?php require dirname(__DIR__) . '/layout/resource-quote.php'; ?>
 </section>
 <?php require __DIR__ . '/layout/footer.php'; ?>

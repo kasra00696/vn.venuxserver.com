@@ -42,6 +42,10 @@ function openNewGroupModal() {
   toggleGroupCustomSpecs(false);
   document.getElementById('group_custom_pricing_template_id').value = '';
   document.getElementById('group_module').value = productDefaultModule;
+  document.getElementById('group_server_id').value = '';
+  document.getElementById('group_custom_preset_id').value = '';
+  loadGroupCustomSettings({});
+  refreshGroupCustomFields();
   document.getElementById('group_sort_order').value = '0';
   document.getElementById('group_is_active').checked = true;
   document.getElementById('group-modal-title').innerText = 'ایجاد گروه محصول جدید';
@@ -64,6 +68,11 @@ function editGroup(g) {
 
   document.getElementById('group_custom_pricing_template_id').value = g.custom_pricing_template_id || '';
   document.getElementById('group_module').value = g.module || productDefaultModule;
+  refreshGroupCustomFields();
+  document.getElementById('group_server_id').value = g.server_id || '';
+  document.getElementById('group_custom_preset_id').value = g.custom_preset_id || '';
+  loadGroupCustomSettings(typeof g.custom_settings === 'string' ? JSON.parse(g.custom_settings) : (g.custom_settings || {}), g.module);
+  refreshGroupCustomFields();
   document.getElementById('group_sort_order').value = g.sort_order || 0;
   document.getElementById('group_is_active').checked = !!parseInt(g.is_active);
 
@@ -75,8 +84,65 @@ function toggleGroupCustomSpecs(allowed) {
   const box = document.getElementById('group-custom-template-box');
   if (box) {
     box.style.display = allowed ? 'block' : 'none';
+    box.disabled = !allowed;
   }
+  refreshGroupCustomFields();
 }
+
+const groupModal = document.getElementById('modal-group');
+const groupCustomSettings = groupModal.querySelectorAll('[data-custom-setting]');
+
+function loadGroupCustomSettings(settings, selectedModule) {
+  groupCustomSettings.forEach(input => {
+    const module = input.closest('[data-group-custom-module]')?.dataset.groupCustomModule;
+    const values = module && module !== selectedModule ? {} : settings;
+    input.value = input.dataset.customSetting.split('.').reduce((object, key) => object?.[key], values) ?? '';
+  });
+}
+
+function refreshGroupCustomFields() {
+  const group = document.getElementById('group_id').value;
+  const module = document.getElementById('group_module').value;
+  const server = document.getElementById('group_server_id');
+  const preset = document.getElementById('group_custom_preset_id');
+  for (const option of server.options) {
+    option.hidden = option.disabled = !!option.value && option.dataset.module !== module;
+  }
+  if (server.selectedOptions[0]?.disabled) server.value = '';
+  for (const option of preset.options) {
+    const target = option.dataset.server === '0'
+      ? Array.from(server.options).filter(entry => entry.value && !entry.disabled).at(-1)?.value
+      : option.dataset.server;
+    option.hidden = option.disabled = !!option.value && (
+      option.dataset.module !== module || option.dataset.group !== group || (server.value && target !== server.value)
+    );
+  }
+  if (preset.selectedOptions[0]?.disabled) preset.value = '';
+  let hasModuleFields = false;
+  groupModal.querySelectorAll('[data-group-custom-module]').forEach(panel => {
+    const enabled = panel.dataset.groupCustomModule === module;
+    hasModuleFields ||= enabled;
+    panel.style.display = enabled ? '' : 'none';
+    panel.hidden = !enabled;
+    panel.querySelectorAll('input').forEach(input => { input.disabled = !enabled; });
+  });
+  document.getElementById('group-custom-module-settings').hidden = !hasModuleFields;
+  const slug = document.getElementById('group_slug').value.trim();
+  const url = document.getElementById('group-custom-url');
+  const link = document.getElementById('group-custom-open');
+  const target = server.value || preset.selectedOptions[0]?.dataset.server;
+  const valid = /^[a-z0-9_-]{1,100}$/i.test(slug);
+  const path = '/client/store/custom' + (valid ? '/' + encodeURIComponent(slug) + (Number(target) > 0 ? '/' + target : '') : '');
+  url.value = valid ? new URL(path, location.origin).href : '';
+  link.href = path;
+  link.hidden = !valid;
+}
+
+groupModal.addEventListener('input', event => {
+  if (['group_name', 'group_slug', 'group_module', 'group_server_id', 'group_custom_preset_id'].includes(event.target.id)) {
+    refreshGroupCustomFields();
+  }
+});
 
 function autoSlugifyGroup(text) {
   const slugInput = document.getElementById('group_slug');

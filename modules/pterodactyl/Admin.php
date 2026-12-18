@@ -50,7 +50,7 @@ final class Admin
     public function retry(array $product, ?array $service, array $order, int $id, array &$patch): void
     {
             $driver = (new \VnServer\Core\ModuleRegistry($this->db))->forService([
-                'module' => 'pterodactyl', 'module_server_id' => $product['server_id'],
+                'module' => $product['module'], 'module_server_id' => $product['server_id'],
             ]);
             if (!$driver instanceof PterodactylModule || !$service || $order['status'] !== 'processing') {
                 throw new \DomainException('سرویس یا پنل ثبت‌شده برای تلاش مجدد معتبر نیست.');
@@ -73,7 +73,7 @@ final class Admin
                 throw new \DomainException("وجود سرور در پنل قابل بررسی نبود (HTTP $http).");
             }
             $this->db->insert('vn_system_logs', [
-                'channel' => 'pterodactyl', 'level' => 'info',
+                'channel' => $product['module'], 'level' => 'info',
                 'message' => "بررسی ساخت سفارش #$id",
                 'details' => $found ? 'سرور موجود بازیابی شد.' : 'تنظیمات Egg تأیید شد و سفارش برای ساخت در صف قرار گرفت.',
                 'user_id' => $order['user_id'],
@@ -122,17 +122,17 @@ final class Admin
         return [$success, $message, $latency];
     }
 
-    public function live(): void
+    public function live(string $module): void
     {
         $serverId = (int)($_GET['server_id'] ?? 0);
 
         if ($serverId <= 0) {
-            $srv = $this->db->fetchOne("SELECT * FROM `vn_module_servers` WHERE `module` = 'pterodactyl' AND `status` = 'active' ORDER BY `id` DESC LIMIT 1");
+            $srv = $this->db->fetchOne("SELECT * FROM `vn_module_servers` WHERE `module` = ? AND `status` = 'active' ORDER BY `id` DESC LIMIT 1", [$module]);
             if (!$srv) {
-                $srv = $this->db->fetchOne("SELECT * FROM `vn_module_servers` WHERE `module` = 'pterodactyl' ORDER BY `id` DESC LIMIT 1");
+                $srv = $this->db->fetchOne("SELECT * FROM `vn_module_servers` WHERE `module` = ? ORDER BY `id` DESC LIMIT 1", [$module]);
             }
         } else {
-            $srv = $this->db->fetchOne("SELECT * FROM `vn_module_servers` WHERE `id` = ? AND `module` = 'pterodactyl'", [$serverId]);
+            $srv = $this->db->fetchOne("SELECT * FROM `vn_module_servers` WHERE `id` = ? AND `module` = ?", [$serverId, $module]);
         }
 
         if (!$srv) {

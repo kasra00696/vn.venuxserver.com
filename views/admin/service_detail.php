@@ -3,6 +3,8 @@ use VnServer\Core\PersianDate;
 
 use VnServer\Core\AdminServiceSettings;
 use VnServer\Core\Csrf;
+use VnServer\Core\ModuleRegistry;
+use VnServer\Core\BaseServiceModule;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\ServiceOperation;
 
@@ -20,9 +22,8 @@ $specs = json_decode($service['specs'] ?? '', true) ?: [];
 $displaySpecs = $canEditDisplayResources ? (json_decode($service['display_specs'] ?? '', true) ?: []) : [];
 $access = $isManual && $editable ? (json_decode($service['module_data'] ?? '', true) ?: []) : [];
 $owner = $service['display_name'] ?: $service['username'] ?: '#' . (int)$service['user_id'];
-$module = match ($service['module']) {
-    'manual' => 'تحویل دستی', 'virtualizor' => 'Virtualizor', 'pterodactyl' => 'Pterodactyl', default => $service['module'],
-};
+$module = ModuleRegistry::label($service['module']);
+$moduleClass = ModuleRegistry::classes()[$service['module']] ?? BaseServiceModule::class;
 [$label, $tone] = match ($service['status']) {
     'active' => ['فعال', 'success'],
     'suspended' => ['معلق', 'warning'],
@@ -145,9 +146,10 @@ require __DIR__ . '/layout/header.php';
 
   <?php
   $resourceFields = AdminServiceSettings::RESOURCE_FIELDS;
-  if ($service['module'] === 'pterodactyl') {
-      $resourceFields['cpu'][0] = 'سهم CPU (معادل هسته)';
-      $resourceFields['disk_gb'][0] = 'سقف فضای دیسک (گیگابایت)';
+  foreach ($moduleClass::resourceLabels() as $key => $moduleLabel) {
+      if (isset($resourceFields[$key])) {
+          $resourceFields[$key][0] = $moduleLabel;
+      }
   }
   ?>
 
@@ -247,11 +249,7 @@ require __DIR__ . '/layout/header.php';
             <?php endforeach; ?>
             <label class="service-check service-wide">
               <input type="checkbox" name="confirm_resize" value="1" required>
-              <?php if ($service['module'] === 'virtualizor'): ?>
-                تأیید می‌کنم که تغییر ممکن است نیاز به راه‌اندازی مجدد VPS داشته باشد. دیسک فقط قابل افزایش است.
-              <?php else: ?>
-                تأیید می‌کنم که کاهش سهم منابع، به‌ویژه سقف فضای دیسک، ممکن است اجرای سرور بازی را متوقف کند.
-              <?php endif; ?>
+              <?= $escape($moduleClass::resizeConfirmation()) ?>
             </label>
             <div class="service-wide"><button class="panel-button" type="submit">بررسی مبلغ و تغییرات</button></div>
           </form>

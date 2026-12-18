@@ -24,14 +24,28 @@ final class OrderPlacement
         }
         $this->db->beginTransaction();
         try {
-            if (!$this->db->fetchOne('SELECT id FROM vn_products WHERE id = ? AND is_active = 1 AND archived_at IS NULL FOR UPDATE', [$productId])) {
+            $lockedProduct = $this->db->fetchOne('SELECT * FROM vn_products WHERE id = ? AND is_active = 1 AND archived_at IS NULL FOR UPDATE', [$productId]);
+            if (!$lockedProduct) {
                 throw new \DomainException('این محصول دیگر برای سفارش در دسترس نیست.');
+            }
+            if (!empty($specs['is_custom'])) {
+                $group = $this->db->fetchOne('SELECT * FROM vn_product_groups WHERE id = ? FOR UPDATE', [$lockedProduct['group_id']]);
+                if (!$group || !$group['is_active'] || !$group['allow_custom_specs'] || $lockedProduct['is_free'] || $lockedProduct['is_onetime']
+                    || (int)$group['id'] !== (int)$product['group_id'] || $lockedProduct['module'] !== $product['module']
+                    || (!empty($lockedProduct['server_id']) && (int)$lockedProduct['server_id'] !== (int)$product['server_id'])
+                    || $lockedProduct['module_config'] !== ($calc['custom_preset_source'] ?? null)
+                    || $group['module'] !== $product['group_module'] || $group['custom_settings'] !== $product['custom_settings']
+                    || (int)$group['server_id'] !== (int)$product['custom_group_server_id']
+                    || (int)$group['custom_preset_id'] !== (int)$product['custom_preset_id']
+                    || (int)$group['custom_pricing_template_id'] !== (int)$product['custom_template_id']) {
+                    throw new \DomainException('تنظیمات سرویس اختصاصی تغییر کرده است. پیش‌فاکتور جدید بگیرید.');
+                }
             }
             $this->db->query('INSERT INTO vn_users (id) VALUES (?) ON DUPLICATE KEY UPDATE id = VALUES(id)', [$userId]);
             $this->db->fetchOne('SELECT id FROM vn_users WHERE id = ? FOR UPDATE', [$userId]);
             // Reserve capacity, hostname and coupon under the same transaction.
             $lockedTarget = $this->db->fetchOne('SELECT * FROM vn_module_servers WHERE id = ? FOR UPDATE', [$product['server_id']]);
-            if (!$lockedTarget || $lockedTarget['status'] !== 'active' || !Capacity::remaining($this->db, $lockedTarget)) {
+            if (!$lockedTarget || $lockedTarget['status'] !== 'active' || $lockedTarget['module'] !== $lockedProduct['module'] || !Capacity::remaining($this->db, $lockedTarget)) {
                 throw new \DomainException('ظرفیت پنل برای سفارش جدید کافی نیست.');
             }
             if ($hostname !== '' && ($this->db->fetchOne(

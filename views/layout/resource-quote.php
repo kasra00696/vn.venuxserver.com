@@ -1,48 +1,9 @@
 <?php
-$fields = [];
-$diskOptions = [];
-$ipOptions = [];
-if ($baseProduct) {
-    foreach ([
-        'cpu' => ['پردازنده (هسته)', 'cpu_core', 1, 32, 'min_cpu', 'max_cpu', 'default_cpu'],
-        'ram_gb' => ['حافظه (گیگابایت)', 'ram_gb', 1, 64, 'min_ram_gb', 'max_ram_gb', 'default_ram_gb'],
-        'nvme' => ['فضای ذخیره‌سازی (گیگابایت)', 'disk_nvme_gb', 10, 1000, 'min_disk_gb', 'max_disk_gb', 'default_disk_gb'],
-        'ssd' => ['فضای ذخیره‌سازی (گیگابایت)', 'disk_ssd_gb', 10, 1000, 'min_disk_gb', 'max_disk_gb', 'default_disk_gb'],
-    ] as $name => [$label, $rateKey, $minimum, $maximum, $minKey, $maxKey, $defaultKey]) {
-        $rate = $rates[$rateKey] ?? [];
-        $minimum = (int)($baseProduct[$minKey] ?? $minimum);
-        $maximum = (int)($baseProduct[$maxKey] ?? $maximum);
-        $step = max(1, (int)($rate['step_value'] ?? 1));
-        $origin = (int)($rate['min_value'] ?? 0);
-        $min = $origin + (int)ceil(max(0, max(1, $minimum) - $origin) / $step) * $step;
-        $max = min($maximum, (int)($rate['max_value'] ?? $maximum));
-        if ($min > $max) {
-            continue;
-        }
-        $value = $min + intdiv(max(0, min($max, (int)$baseProduct[$defaultKey]) - $min), $step) * $step;
-        $field = compact('label', 'min', 'max', 'step', 'value');
-        if (in_array($name, ['nvme', 'ssd'], true)) {
-            $diskOptions[$name] = $field;
-        } else {
-            $fields[$name] = $field;
-        }
-    }
-    $ipOptions = [1];
-    $ipRate = $rates['extra_ip'] ?? [];
-    $ipStart = (int)($ipRate['min_value'] ?? 0);
-    $ipStep = max(1, (int)($ipRate['step_value'] ?? 1));
-    for ($extra = $ipStart; $extra <= min(7, (int)($ipRate['max_value'] ?? 7)); $extra += $ipStep) {
-        if ($extra > 0) {
-            $ipOptions[] = $extra + 1;
-        }
-    }
-    $diskType = isset($diskOptions[$baseProduct['disk_type']]) ? $baseProduct['disk_type'] : array_key_first($diskOptions);
-    if ($diskType && count($fields) === 2) {
-        $fields['disk_gb'] = $diskOptions[$diskType];
-    } else {
-        $fields = [];
-    }
-}
+use VnServer\Core\CustomBuild;
+
+$diskType = isset($diskOptions[$baseProduct['disk_type'] ?? '']) ? $baseProduct['disk_type'] : array_key_first($diskOptions);
+$fields = $diskOptions[$diskType] ?? [];
+$ipOptions = $baseProduct ? CustomBuild::ipOptions($baseProduct, $rates) : [];
 ?>
 <?php if (!$fields): ?>
   <p class="text-[var(--text-secondary)]">سفارش سفارشی در حال حاضر در دسترس نیست.</p>
@@ -51,13 +12,24 @@ if ($baseProduct) {
   <form data-resource-quote method="get" action="/order/checkout" class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 space-y-5">
     <input type="hidden" name="product" value="<?= htmlspecialchars($baseProduct['slug']) ?>">
     <input type="hidden" name="is_custom" value="1">
+    <input type="hidden" name="custom_server_id" value="<?= (int)$baseProduct['server_id'] ?>">
     <p class="text-sm text-[var(--text-secondary)]"><?= htmlspecialchars($baseProduct['name']) ?></p>
+    <?php if ($ratios): ?>
+      <ul class="space-y-1 text-xs text-[var(--text-secondary)]">
+        <?php foreach ($ratios as $key => $range): ?>
+          <li><?= CustomBuild::RATIOS[$key][0] ?>
+            <?= isset($range['min']) ? ' · حداقل ' . \VnServer\Core\PersianDate::digits((string)$range['min']) : '' ?>
+            <?= isset($range['max']) ? ' · حداکثر ' . \VnServer\Core\PersianDate::digits((string)$range['max']) : '' ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
     <div class="grid gap-4 sm:grid-cols-2">
       <?php foreach ($fields as $name => $field): ?>
         <label class="block text-sm font-bold space-y-1">
           <span><?= $field['label'] ?></span>
           <input class="panel-field w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2" type="number" dir="ltr"
-                 name="<?= $name ?>" min="<?= $field['min'] ?>" max="<?= $field['max'] ?>" step="<?= $name === 'ips' ? 1 : $field['step'] ?>" value="<?= $field['value'] ?>" required>
+                 name="<?= $name ?>" min="<?= $field['min'] ?>" max="<?= $field['max'] ?>" step="<?= $field['step'] ?>" value="<?= $field['value'] ?>" required>
         </label>
       <?php endforeach; ?>
       <label class="block text-sm font-bold space-y-1">
@@ -86,10 +58,11 @@ if ($baseProduct) {
       </label>
     </div>
     <p data-quote-price role="status" class="text-sm font-bold text-[var(--text-primary)]"></p>
+    <p data-quote-adjustments role="status" class="text-sm text-[var(--text-secondary)]"></p>
     <div class="flex flex-wrap gap-3">
       <button data-quote-retry type="button" hidden class="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-bold">استعلام دوباره</button>
       <button type="submit" class="rounded-xl bg-[var(--accent-vivid)] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">بازبینی و تأیید سفارش</button>
     </div>
   </form>
-  <script src="/assets/resource-quote.js" defer></script>
+  <script src="/assets/resource-quote.js?v=2" defer></script>
 <?php endif; ?>

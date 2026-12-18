@@ -51,6 +51,8 @@ class PterodactylModule extends BaseServiceModule
     {
         $servers = $context['servers'] ?? [];
         $adminSlug = $context['adminSlug'] ?? 'vx-manage-x79';
+        $moduleSlug = $context['moduleSlug'] ?? ($this->getManifest()['slug'] ?? '');
+        $moduleEndpoint = Admin::LIVE_ENDPOINT;
         ob_start();
         require __DIR__ . '/config_form.php';
         return ob_get_clean();
@@ -180,6 +182,33 @@ class PterodactylModule extends BaseServiceModule
             throw new \DomainException($this->describeProvisionFailure('خواندن متغیرهای Egg', $diagnostic));
         }
         return array_column($variables, 'attributes');
+    }
+
+    public static function customBuildFields(): array
+    {
+        return [
+            'swap_mb' => ['Swap (مگابایت)', 'number', -1, 1048576],
+            'io_weight' => ['وزن I/O', 'number', 10, 1000],
+            'allocations' => ['تعداد تخصیص پورت', 'number', 1, 100],
+            'databases' => ['سقف دیتابیس', 'number', 0, 100],
+            'backups' => ['سقف پشتیبان', 'number', 0, 100],
+        ];
+    }
+
+    public static function resourceLabels(): array
+    {
+        return ['cpu' => 'سهم CPU (معادل هسته)', 'disk_gb' => 'سقف فضای دیسک (گیگابایت)'];
+    }
+
+    public static function resizeConfirmation(): string
+    {
+        return 'تأیید می‌کنم که کاهش سهم منابع، به‌ویژه سقف فضای دیسک، ممکن است اجرای سرور بازی را متوقف کند.';
+    }
+
+    public function prepareOrder(array $product, array $specs): array
+    {
+        $product['module_config'] = json_encode($this->prepareModuleConfig($product), JSON_THROW_ON_ERROR);
+        return $product;
     }
 
     public function prepareModuleConfig(array $product, string $corrections = '', bool $checkLocation = true): array

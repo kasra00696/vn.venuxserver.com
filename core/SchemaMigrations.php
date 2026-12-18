@@ -33,6 +33,7 @@ final class SchemaMigrations
                 8 => $this->addClientSessions(...),
                 9 => fn() => $this->ensureColumns('vn_ticket_replies', ['attachments' => 'JSON NULL']),
                 10 => $this->addTicketReads(...),
+                11 => $this->addCustomBuildSettings(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -50,6 +51,15 @@ final class SchemaMigrations
             $this->pdo->query("SELECT RELEASE_LOCK(CONCAT('vnserver:', SHA1(DATABASE())))");
         }
         return $applied;
+    }
+
+    private function addCustomBuildSettings(): void
+    {
+        $this->ensureColumns('vn_product_groups', ['custom_preset_id' => 'INT UNSIGNED NULL', 'custom_settings' => 'JSON NULL']);
+        $default = ModuleRegistry::defaultSlug();
+        foreach (['vn_products', 'vn_product_groups'] as $table) {
+            $this->pdo->exec("ALTER TABLE `$table` ALTER COLUMN `module` SET DEFAULT '$default'");
+        }
     }
 
     private function addTicketReads(): void
@@ -200,7 +210,7 @@ final class SchemaMigrations
           `description` TEXT NULL,
           `allow_custom_specs` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'امکان ساخت سرور اختصاصی سفارشی',
           `custom_pricing_template_id` INT UNSIGNED NULL COMMENT 'تمپلیت نرخ برای محاسبه سرور اختصاصی',
-          `module` VARCHAR(50) NOT NULL DEFAULT 'virtualizor' COMMENT 'ماژول پیش‌فرض گروه',
+          `module` VARCHAR(50) NOT NULL DEFAULT 'none' COMMENT 'ماژول پیش‌فرض گروه',
           `server_id` INT UNSIGNED NULL COMMENT 'سرور پیش‌فرض گروه',
           `icon` VARCHAR(50) DEFAULT 'server',
           `sort_order` INT NOT NULL DEFAULT 0,
@@ -220,7 +230,7 @@ final class SchemaMigrations
             $this->pdo->exec("ALTER TABLE `vn_product_groups` ADD `custom_pricing_template_id` INT UNSIGNED NULL AFTER `allow_custom_specs`");
         }
         if (!in_array('module', $grpCols)) {
-            $this->pdo->exec("ALTER TABLE `vn_product_groups` ADD `module` VARCHAR(50) NOT NULL DEFAULT 'virtualizor' AFTER `custom_pricing_template_id`");
+            $this->pdo->exec("ALTER TABLE `vn_product_groups` ADD `module` VARCHAR(50) NOT NULL DEFAULT 'none' AFTER `custom_pricing_template_id`");
         }
         if (!in_array('server_id', $grpCols)) {
             $this->pdo->exec("ALTER TABLE `vn_product_groups` ADD `server_id` INT UNSIGNED NULL AFTER `module`");

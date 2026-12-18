@@ -25,7 +25,7 @@
 
         <div class="space-y-1">
           <label class="font-bold text-[var(--text-primary)] block">شناسه یکتا (Slug):</label>
-          <input type="text" name="slug" id="group_slug" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono focus:border-[var(--accent-vivid)] focus:outline-none" placeholder="مثال: cloud-vps" required>
+          <input type="text" name="slug" id="group_slug" dir="ltr" pattern="[A-Za-z0-9_\-]{1,100}" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono focus:border-[var(--accent-vivid)] focus:outline-none" placeholder="cloud-vps" required>
         </div>
       </div>
 
@@ -53,7 +53,7 @@
           </label>
         </div>
 
-        <div id="group-custom-template-box" class="space-y-1.5 pt-2 border-t border-amber-500/20" style="display: none;">
+        <fieldset id="group-custom-template-box" class="space-y-3 pt-2 border-t border-amber-500/20" style="display: none;" disabled>
           <label class="font-bold text-xs text-[var(--text-primary)] block">تمپلیت نرخ منابع جهت محاسبه قیمت سرور اختصاصی این گروه:</label>
           <select name="custom_pricing_template_id" id="group_custom_pricing_template_id" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
             <option value="">-- انتخاب تمپلیت نرخ منابع --</option>
@@ -63,15 +63,68 @@
               </option>
             <?php endforeach; ?>
           </select>
-        </div>
+          <label for="group_custom_preset_id" class="font-bold block">پیش‌تنظیم پیش‌فرض ماژول</label>
+          <select name="custom_preset_id" id="group_custom_preset_id" class="panel-field w-full">
+            <option value="">اولین پلن دوره‌ای سازگار روی هر سرور</option>
+            <?php foreach ($customPresets as $preset): ?>
+              <option value="<?= (int)$preset['id'] ?>" data-group="<?= (int)$preset['group_id'] ?>" data-module="<?= htmlspecialchars($preset['module']) ?>" data-server="<?= (int)$preset['server_id'] ?>">
+                <?= htmlspecialchars($preset['name']) ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+          <p class="text-[var(--text-secondary)]">قالب سیستم‌عامل یا Egg و تنظیمات اولیه از پلن پایه گرفته می‌شوند. مشتری منابع مجاز را هنگام سفارش انتخاب می‌کند.</p>
+          <label for="group-custom-url" class="font-bold block">آدرس ساخت سرویس اختصاصی</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="group-custom-url" type="text" dir="ltr" readonly class="panel-field grow min-w-0">
+            <a id="group-custom-open" class="text-[var(--accent-vivid)] font-bold" href="/client/store/custom" target="_blank" rel="noopener">باز کردن</a>
+          </div>
+          <details class="rounded-xl border border-[var(--border-subtle)] p-3">
+            <summary class="font-bold cursor-pointer">محدوده، گام و نسبت منابع</summary>
+            <p class="mt-2 text-[var(--text-secondary)]">فیلد خالی از محدودیت پلن و نرخ سراسری پیروی می‌کند. گام واردشده ضریب گام سراسری است.</p>
+            <?php foreach (['bounds' => \VnServer\Core\CustomBuild::RESOURCES, 'ratios' => \VnServer\Core\CustomBuild::RATIOS] as $section => $items): ?>
+              <?php foreach ($items as $key => [$label]): ?>
+                <fieldset class="mt-3 grid grid-cols-3 gap-2">
+                  <legend class="mb-1 font-bold"><?= $label ?></legend>
+                  <?php foreach ($section === 'bounds' ? ['min' => 'حداقل', 'max' => 'حداکثر', 'step' => 'ضریب گام'] : ['min' => 'حداقل', 'max' => 'حداکثر'] as $edge => $caption): ?>
+                    <label><?= $caption ?><input data-custom-setting="<?= $section ?>.<?= $key ?>.<?= $edge ?>" class="panel-field w-full" dir="ltr" type="number" min="1" max="65535" step="1" name="<?= $section ?>[<?= $key ?>][<?= $edge ?>]"></label>
+                  <?php endforeach; ?>
+                </fieldset>
+              <?php endforeach; ?>
+            <?php endforeach; ?>
+          </details>
+          <details id="group-custom-module-settings" class="rounded-xl border border-[var(--border-subtle)] p-3">
+            <summary class="font-bold cursor-pointer">اصلاح تنظیمات ماژول برای سفارش اختصاصی</summary>
+            <p class="mt-2 text-[var(--text-secondary)]">فیلد خالی مقدار پیش‌تنظیم را حفظ می‌کند.</p>
+            <?php foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $driverClass): ?>
+              <?php if (!$driverClass::customBuildFields()) continue; ?>
+              <div data-group-custom-module="<?= htmlspecialchars($moduleSlug) ?>" class="mt-3 grid grid-cols-2 gap-2" hidden>
+                <?php foreach ($driverClass::customBuildFields() as $key => [$label, $type, $min, $max]): ?>
+                  <label><?= htmlspecialchars($label) ?><input data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>" class="panel-field w-full" dir="ltr" type="<?= htmlspecialchars($type) ?>"
+                    <?= $type === 'number' ? "min=\"$min\" max=\"$max\" step=\"1\"" : "maxlength=\"$max\"" ?>
+                    name="module_overrides[<?= htmlspecialchars($moduleSlug) ?>][<?= htmlspecialchars($key) ?>]"></label>
+                <?php endforeach; ?>
+              </div>
+            <?php endforeach; ?>
+          </details>
+        </fieldset>
       </div>
+
+      <label class="block font-bold" for="group_server_id">سرور مقصد گروه</label>
+      <select name="server_id" id="group_server_id" class="panel-field w-full">
+        <option value="">سرور تعیین‌شده در پلن پایه</option>
+        <?php foreach ($servers as $srv): ?>
+          <?php if ($srv['status'] === 'active'): ?>
+            <option value="<?= (int)$srv['id'] ?>" data-module="<?= htmlspecialchars($srv['module']) ?>"><?= htmlspecialchars($srv['name']) ?> · <?= (int)$srv['id'] ?></option>
+          <?php endif; ?>
+        <?php endforeach; ?>
+      </select>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div class="space-y-1">
           <label class="font-bold text-[var(--text-primary)] block">ماژول پیش‌فرض این گروه:</label>
           <select name="module" id="group_module" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
 <?php foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $moduleClass): ?>
-              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars($moduleClass::LABEL) ?></option>
+              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
             <?php endforeach; ?>
             <option value="none">سرویس دستی بدون اتوماسیون</option>
           </select>

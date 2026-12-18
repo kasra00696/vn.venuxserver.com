@@ -1,6 +1,7 @@
 {
   "name": "Virtualizor Cloud & KVM Automation Engine",
   "slug": "virtualizor",
+  "default": true,
   "version": "2.5.0",
   "author": "VenuxServer Engineering",
   "description": "ماژول حرفه‌ای ساخت، اتوماسیون، مانیتورینگ منابع، کنسول وب VNC و تحویل خودکار سرورهای مجازی KVM",

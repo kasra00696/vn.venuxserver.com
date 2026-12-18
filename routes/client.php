@@ -6,6 +6,8 @@ use VnServer\Controllers\OrderController;
 $router->get('/client', [Client\DashboardController::class, 'dashboard']);
 $router->get('/client/store', [Client\StoreController::class, 'store']);
 $router->get('/client/store/custom', [Client\StoreController::class, 'customStore']);
+$router->get('/client/store/custom/{group}', [Client\StoreController::class, 'customStore']);
+$router->get('/client/store/custom/{group}/{server}', [Client\StoreController::class, 'customStore']);
 $router->get('/client/services', [Client\ServiceController::class, 'services']);
 $router->get('/client/services/{id}', [Client\ServiceController::class, 'serviceDetail']);
 $router->post('/client/services/{id}/cancel', [Client\ServiceController::class, 'cancelService']);

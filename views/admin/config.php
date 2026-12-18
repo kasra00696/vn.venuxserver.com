@@ -103,7 +103,7 @@ $settings          = $settings ?? [];
         <div>
           <h3 class="text-sm font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors">سرورها و نودهای ماژول</h3>
           <p class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
-            اتصال سرورهای فیزیکی، کنترل‌پنل‌های ویتوالیژور (Virtualizor) و پتروداکتیل (Pterodactyl) و تست اتصال زنده
+            اتصال کنترل‌پنل‌های زیرساخت و آزمون زندهٔ اتصال سرورها
           </p>
         </div>
       </div>

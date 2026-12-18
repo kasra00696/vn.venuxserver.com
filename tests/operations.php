@@ -257,14 +257,14 @@ foreach (\VnServer\Core\PublicSite::paths() as $path) {
     $filesBefore = get_included_files();
     $page = renderPage($path, $router->dispatch(...));
     $slug = ltrim($path, '/') ?: 'index';
-    $view = dirname(__DIR__) . '/views/landing/' . $slug . '.php';
+    $view = realpath(dirname(__DIR__) . '/views/landing/' . $slug . '.php');
     check(in_array($view, array_diff(get_included_files(), $filesBefore), true), "dedicated template $path");
     $landingViews[] = $view;
     preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $page, $json);
     json_decode($json[1], true, 512, JSON_THROW_ON_ERROR);
     check(substr_count($page, '<h1') === 1 && str_contains($page, 'rel="canonical"'), "SEO $path");
 }
-check(!array_diff(glob(dirname(__DIR__) . '/views/landing/*.php'), $landingViews), 'all landing templates have routes');
+check(!array_diff(array_map('realpath', glob(dirname(__DIR__) . '/views/landing/*.php')), $landingViews), 'all landing templates have routes');
 $login = renderPage('/auth/login?next=%2Fclient', $router->dispatch(...));
 $register = renderPage('/auth/register?next=%2Fclient', $router->dispatch(...));
 check(str_contains($login, 'action="/auth/login?next=%2Fclient"') && str_contains($login, 'name="identifier"')

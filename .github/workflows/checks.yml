@@ -26,6 +26,7 @@ jobs:
           git ls-files -z '*.php' | xargs -0 -n1 php8.3 -l
           git ls-files -z '*.js' | xargs -0 -n1 node --check
           php8.3 tests/persian-date.php
+          php8.3 tests/custom-build.php
           bash tests/release.sh
       - run: |
           php8.3 -S 127.0.0.1:34928 tests/provider.php > "$RUNNER_TEMP/provider.log" 2>&1 &

@@ -1,13 +1,19 @@
 <?php
 /**
  * vnserver - Base Service Module Interface & Abstract Class
- * معماری درایورمحور (Driver-Based) برای اتصال انواع کنترل‌پنل‌ها (Pterodactyl, Virtualizor, cPanel, etc.)
+ * معماری درایورمحور برای اتصال انواع کنترل‌پنل‌ها
  */
 
 namespace VnServer\Core;
 
 abstract class BaseServiceModule
 {
+    public const LABEL = 'ماژول';
+    public const HTTP_PORT = 80;
+    public const HTTPS_PORT = 443;
+    public const KEY_LABEL = 'کلید API';
+    public const SECRET_LABEL = 'رمز API';
+
     protected Database $db;
     protected array $moduleConfig = [];
 
@@ -48,6 +54,11 @@ abstract class BaseServiceModule
      */
     abstract public function getProductConfigFields(): array;
 
+    public function renderProductConfigForm(array $context = []): string
+    {
+        return '';
+    }
+
     /**
      * ساخت و تحویل خودکار سرور در کنترل‌پنل پس از پرداخت موفق سفارش
      *
@@ -59,6 +70,46 @@ abstract class BaseServiceModule
     public function validateProvisioning(array $product, array $specs): ?string
     {
         return null;
+    }
+
+    public function prepareOrder(array $product, array $specs): array
+    {
+        $error = $this->validateProvisioning($product, $specs);
+        if ($error !== null) {
+            throw new \DomainException($error);
+        }
+        return $product;
+    }
+
+    /** @return array<string, array{string, string, int, int}> label, input type, minimum, maximum (or text length). */
+    public static function customBuildFields(): array
+    {
+        return [];
+    }
+
+    public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
+    {
+        return array_replace($preset, $overrides);
+    }
+
+    public static function customDiskTypes(array $product, array $overrides): array
+    {
+        return array_values(array_intersect(['ssd', 'nvme'], [$product['disk_type'] ?? 'nvme']));
+    }
+
+    public static function customIpLimit(array $product): int
+    {
+        return 1;
+    }
+
+    public static function resourceLabels(): array
+    {
+        return [];
+    }
+
+    public static function resizeConfirmation(): string
+    {
+        return 'تأیید می‌کنم که تغییر منابع ممکن است در دسترسی به سرویس وقفه ایجاد کند.';
     }
 
     public function recoverProvision(array $serviceData): ?array

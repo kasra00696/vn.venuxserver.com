@@ -48,6 +48,8 @@
 |---|---|---|
 | `/client/store` | `GET` | فهرست محصولات فروشگاه |
 | `/client/store/custom` | `GET` | ساخت سرویس سفارشی با انتخاب منابع |
+| `/client/store/custom/{group}` | `GET` | سرورهای قابل سفارش گروه با شناسهٔ گروه |
+| `/client/store/custom/{group}/{server}` | `GET` | ساخت سرویس اختصاصی روی سرور مشخص |
 | `/order/checkout` | `GET` | نمایش تسویه و اطلاعات سفارش |
 | `/order/process` | `POST` | ثبت سفارش و شروع جریان پرداخت یا تحویل |
 | `/order/callback` | `GET` | بازگشت از درگاه و بررسی نتیجهٔ پرداخت |

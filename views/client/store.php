@@ -55,7 +55,7 @@ $customTemplate = $customTemplate ?? null;
           </div>
 
           <?php if ($customTemplate): ?>
-            <a href="/client/store/custom?group=<?= urlencode($activeGroup['slug'] ?: $activeGroup['id']) ?>" 
+            <a href="<?= htmlspecialchars(\VnServer\Core\SalesCatalog::customUrl($activeGroup['slug'])) ?>"
                class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs transition-colors flex items-center gap-2 shadow-sm shrink-0 self-start sm:self-auto">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
               <span>سفارشی‌سازی سخت‌افزار</span>
@@ -99,7 +99,7 @@ $customTemplate = $customTemplate ?? null;
 
             <!-- CTA Button -->
             <div class="shrink-0 self-start md:self-center">
-              <a href="/client/store/custom?group=<?= urlencode($activeGroup['slug'] ?: $activeGroup['id']) ?>" 
+              <a href="<?= htmlspecialchars(\VnServer\Core\SalesCatalog::customUrl($activeGroup['slug'])) ?>"
                  class="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-xs transition-all flex items-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer">
                 <span>ورود به سفارشی‌ساز سخت‌افزار</span>
                 <span class="text-sm font-bold">&larr;</span>
@@ -108,25 +108,6 @@ $customTemplate = $customTemplate ?? null;
 
           </div>
 
-          <!-- Feature Specs Badges Preview -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
-            <div class="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-              <span>۱ تا ۳۲ هسته CPU</span>
-            </div>
-            <div class="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-              <span>۱ تا ۶۴ گیگابایت رم</span>
-            </div>
-            <div class="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-              <span>دیسک فوق سریع NVMe</span>
-            </div>
-            <div class="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-              <span>تحویل آنی چنددقیقه‌ای</span>
-            </div>
-          </div>
         </div>
       <?php endif; ?>
 

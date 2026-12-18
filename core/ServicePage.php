@@ -7,13 +7,8 @@ class ServicePage
 
     public static function for(string $module, Database $db): self
     {
-        if (preg_match('/^[a-z][a-z0-9_]*$/D', $module)) {
-            $class = 'VnServer\\Modules\\' . ucfirst($module) . '\\ServicePage';
-            if (is_subclass_of($class, self::class)) {
-                return new $class($db);
-            }
-        }
-        return new self($db);
+        $class = ModuleRegistry::component($module, 'ServicePage');
+        return $class && is_subclass_of($class, self::class) ? new $class($db) : new self($db);
     }
 
     public function context(?BaseServiceModule $driver, array $service, int $userId): array

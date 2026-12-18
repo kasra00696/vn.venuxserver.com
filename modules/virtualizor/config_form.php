@@ -4,7 +4,7 @@
  * این فرم به صورت ماژولار توسط VirtualizorModule لود می‌شود.
  */
 ?>
-<div id="module-config-virtualizor" class="module-config-box p-5 rounded-3xl bg-sky-950/20 border-2 border-sky-500/30 space-y-4" style="display: none;">
+<div id="module-config-<?= htmlspecialchars($moduleSlug) ?>" class="module-config-box p-5 rounded-3xl bg-sky-950/20 border-2 border-sky-500/30 space-y-4" style="display: none;">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-sky-500/20 gap-2">
     <div class="flex items-center gap-2">
       <div class="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold text-sm">
@@ -170,6 +170,8 @@
 </details>
 
 <script>
+const virtModuleSlug = <?= json_encode($moduleSlug, JSON_HEX_TAG) ?>;
+const virtModuleEndpoint = <?= json_encode($moduleEndpoint, JSON_HEX_TAG) ?>;
 let virtPlansData = [];
 let virtOsData = [];
 
@@ -252,7 +254,7 @@ function fetchLiveVirtualizorData() {
   if (icon) icon.classList.add('animate-spin');
 
   const adminSlug = '<?= !empty($adminSlug) ? $adminSlug : (defined("ADMIN_SLUG") ? ADMIN_SLUG : "vx-manage-x79") ?>';
-  const url = `/${adminSlug}/modules/virtualizor/live-data?server_id=${serverId}`;
+  const url = `/${adminSlug}/modules/${virtModuleSlug}/${virtModuleEndpoint}?server_id=${serverId}`;
 
   fetch(url, { headers: { 'Accept': 'application/json' } })
     .then(r => r.json())
@@ -315,7 +317,7 @@ function fetchLiveVirtualizorData() {
     });
 }
 
-document.getElementById('module-config-virtualizor').addEventListener('module-config', event => loadVirtualizorConfig(event.detail));
+document.getElementById('module-config-' + virtModuleSlug).addEventListener('module-config', event => loadVirtualizorConfig(event.detail));
 function loadVirtualizorConfig(mcfg) {
   document.getElementById('virt_os_map').value = Object.entries(mcfg.os_map_overrides || mcfg.os_map || {}).map(([slug, id]) => slug + ':' + id).join('\n');
   if (!mcfg) return;

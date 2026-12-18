@@ -75,6 +75,8 @@ class VirtualizorModule extends BaseServiceModule
     {
         $servers = $context['servers'] ?? [];
         $adminSlug = $context['adminSlug'] ?? 'vx-manage-x79';
+        $moduleSlug = $context['moduleSlug'] ?? ($this->getManifest()['slug'] ?? '');
+        $moduleEndpoint = Admin::LIVE_ENDPOINT;
         ob_start();
         require __DIR__ . '/config_form.php';
         return ob_get_clean();
@@ -194,6 +196,51 @@ class VirtualizorModule extends BaseServiceModule
         $id = (int)($specs['os_template'] ?? 0);
         $templates = $this->operatingSystemTemplates();
         return $id > 0 && isset($templates[$virt][$id]) ? null : 'سیستم‌عامل در پنل مقصد تأیید نشد.';
+    }
+
+    public static function customBuildFields(): array
+    {
+        return [
+            'cpu_percent' => ['سقف CPU (درصد)', 'number', 0, 100],
+            'swap_mb' => ['Swap (مگابایت)', 'number', 0, 1048576],
+            'bandwidth_gb' => ['ترافیک (گیگابایت)', 'number', 0, 10000000],
+            'speed_mbps' => ['سرعت شبکه (مگابیت)', 'number', 0, 100000],
+            'storage_ssd' => ['مخزن ذخیره‌سازی SSD', 'text', 0, 100],
+            'storage_nvme' => ['مخزن ذخیره‌سازی NVMe', 'text', 0, 100],
+        ];
+    }
+
+    public static function customDiskTypes(array $product, array $overrides): array
+    {
+        $types = parent::customDiskTypes($product, $overrides);
+        if (empty($product['custom_preset_id']) && !isset($overrides['storage_ssd']) && !isset($overrides['storage_nvme'])) {
+            return ['ssd', 'nvme']; // Keep both pricing tiers for legacy groups without storage mappings.
+        }
+        foreach (['ssd', 'nvme'] as $type) {
+            if (isset($overrides['storage_' . $type])) {
+                $types[] = $type;
+            }
+        }
+        return array_values(array_unique($types));
+    }
+
+    public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
+    {
+        if (isset($overrides['storage_' . $diskType])) {
+            $preset['storage'] = $overrides['storage_' . $diskType];
+        }
+        unset($overrides['storage_ssd'], $overrides['storage_nvme']);
+        return parent::customBuildConfig($preset, $overrides, $diskType);
+    }
+
+    public static function customIpLimit(array $product): int
+    {
+        return 8;
+    }
+
+    public static function resizeConfirmation(): string
+    {
+        return 'تأیید می‌کنم که تغییر ممکن است نیاز به راه‌اندازی مجدد VPS داشته باشد. دیسک فقط قابل افزایش است.';
     }
 
     public function onProvision(array $serviceData): array

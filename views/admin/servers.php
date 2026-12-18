@@ -26,7 +26,7 @@ unset($_SESSION['flash_error']);
           مدیریت سرورها، نودها و تست اتصال API
         </h1>
         <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-          افزودن و ویرایش کنترل‌پنل‌های ویتوالیژور (Virtualizor) و پتروداکتیل (Pterodactyl) با تست اتصال زنده
+          افزودن و ویرایش کنترل‌پنل‌های زیرساخت همراه با آزمون زندهٔ اتصال
         </p>
       </div>
 
@@ -68,14 +68,14 @@ unset($_SESSION['flash_error']);
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div class="space-y-1.5">
           <label class="font-bold text-[var(--text-primary)] block">نام نمایشی سرور / نود:</label>
-          <input type="text" name="name" id="srv-name" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" placeholder="مثال: Virtualizor Master (Hetzner)" required>
+          <input type="text" name="name" id="srv-name" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" placeholder="مثال: نود شمارهٔ ۱" required>
         </div>
 
         <div class="space-y-1.5">
           <label class="font-bold text-[var(--text-primary)] block">نوع ماژول زیرساخت:</label>
           <select name="module" id="srv-module-select" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="adjustDefaultPorts(this.value)">
 <?php foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $moduleClass): ?>
-              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars($moduleClass::LABEL) ?></option>
+              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
             <?php endforeach; ?>
           </select>
         </div>
@@ -279,8 +279,8 @@ unset($_SESSION['flash_error']);
 function openNewServerModal() {
   document.getElementById('srv-id').value = '';
   document.getElementById('srv-name').value = '';
-  document.getElementById('srv-module-select').value = <?= json_encode(\VnServer\Core\ModuleRegistry::DEFAULT_MODULE) ?>;
-  adjustDefaultPorts(<?= json_encode(\VnServer\Core\ModuleRegistry::DEFAULT_MODULE) ?>);
+  document.getElementById('srv-module-select').value = <?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>;
+  adjustDefaultPorts(<?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>);
   document.getElementById('srv-hostname').value = '';
   document.getElementById('srv-port').value = '4085';
   document.getElementById('srv-ssl').value = '1';
@@ -302,8 +302,8 @@ function openNewServerModal() {
 function editServer(srv) {
   document.getElementById('srv-id').value = srv.id;
   document.getElementById('srv-name').value = srv.name || '';
-  document.getElementById('srv-module-select').value = srv.module || <?= json_encode(\VnServer\Core\ModuleRegistry::DEFAULT_MODULE) ?>;
-  adjustDefaultPorts(srv.module || <?= json_encode(\VnServer\Core\ModuleRegistry::DEFAULT_MODULE) ?>);
+  document.getElementById('srv-module-select').value = srv.module || <?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>;
+  adjustDefaultPorts(srv.module || <?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>);
   document.getElementById('srv-hostname').value = srv.hostname || '';
   document.getElementById('srv-port').value = srv.port || '4085';
   document.getElementById('srv-ssl').value = (srv.is_ssl == 1) ? '1' : '0';

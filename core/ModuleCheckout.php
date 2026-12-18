@@ -9,11 +9,8 @@ class ModuleCheckout
 
     public static function for(string $slug, Database $db): self
     {
-        if (preg_match('/^[a-z][a-z0-9_]*$/D', $slug)) {
-            $class = 'VnServer\\Modules\\' . ucfirst($slug) . '\\Checkout';
-            if (is_subclass_of($class, self::class)) return new $class($db);
-        }
-        return new self($db);
+        $class = ModuleRegistry::component($slug, 'Checkout');
+        return $class && is_subclass_of($class, self::class) ? new $class($db) : new self($db);
     }
 
     public function quote(array $product, array &$priceData): array { return []; }

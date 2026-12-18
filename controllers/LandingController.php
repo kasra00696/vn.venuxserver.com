@@ -10,6 +10,7 @@ use VnServer\Core\Database;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\Router;
 use VnServer\Core\OrderQuote;
+use VnServer\Core\CustomBuild;
 use VnServer\Core\ModuleCheckout;
 use VnServer\Core\SalesCatalog;
 
@@ -50,8 +51,28 @@ class LandingController
         try {
             $catalog = new SalesCatalog($this->db);
             $product = $catalog->find($data['product_id'] ?? null, $data['product'] ?? null);
+            $custom = in_array($data['is_custom'] ?? false, [true, 1, '1'], true);
+            if ($custom && $product) {
+                $product = $catalog->customProduct($product, $data['custom_server_id'] ?? null);
+            }
             if (!$product || !$catalog->isReady($product)) {
                 throw new \DomainException('پلن انتخابی در حال حاضر قابل سفارش نیست.');
+            }
+            $fixed = $data['adjust_resource'] ?? null;
+            $disk = $data['disk_type'] ?? null;
+            if ($custom && is_string($fixed) && in_array($fixed, [...array_keys(CustomBuild::RESOURCES), 'disk_type'], true)
+                && in_array($disk, CustomBuild::diskTypes($product), true)) {
+                foreach (array_keys(CustomBuild::RESOURCES) as $key) {
+                    if (filter_var($data[$key] ?? '', FILTER_VALIDATE_INT) === false) {
+                        throw new \DomainException('مقادیر منابع باید عدد صحیح باشند.');
+                    }
+                }
+                $fields = CustomBuild::limits($product, $this->pricingEngine->getActiveRates(), $disk);
+                $proposal = CustomBuild::suggest($fields, CustomBuild::settings($product)['ratios'] ?? [], $data, $fixed);
+                if ($proposal === null || ($fixed !== 'disk_type' && (string)$proposal[$fixed] !== (string)($data[$fixed] ?? ''))) {
+                    throw new \DomainException('برای مقدار انتخاب‌شده ترکیب سازگار وجود ندارد.');
+                }
+                $data = array_replace($data, $proposal);
             }
             $price = (new OrderQuote($this->pricingEngine))->calculate($product, $data, $_SESSION['venux_user']['id'] ?? null);
             ModuleCheckout::for($product['module'], $this->db)->quote($product, $price);
@@ -60,8 +81,8 @@ class LandingController
                 'billing_cycle' => $price['billing_cycle'],
                 'coupon' => $price['coupon_code'] ?? '',
             ];
-            if (in_array($data['is_custom'] ?? false, [true, 1, '1'], true)) {
-                $selection += ['is_custom' => '1'] + $price['specs'];
+            if ($custom) {
+                $selection += ['is_custom' => '1', 'custom_server_id' => (string)$product['server_id']] + $price['specs'];
             }
             $key = OrderQuote::remember($selection, $price);
             Router::json($price + ['checkout_url' => '/order/checkout?quote=' . $key]);

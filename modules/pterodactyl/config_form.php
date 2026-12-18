@@ -4,7 +4,7 @@
  * این فرم به صورت ماژولار توسط PterodactylModule لود می‌شود.
  */
 ?>
-<div id="module-config-pterodactyl" class="module-config-box p-5 rounded-3xl bg-purple-950/20 border-2 border-purple-500/30 space-y-4" style="display: none;">
+<div id="module-config-<?= htmlspecialchars($moduleSlug) ?>" class="module-config-box p-5 rounded-3xl bg-purple-950/20 border-2 border-purple-500/30 space-y-4" style="display: none;">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-purple-500/20 gap-2">
     <div class="flex items-center gap-2">
       <div class="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold text-sm">
@@ -192,6 +192,8 @@
 </div>
 
 <script>
+const pteroModuleSlug = <?= json_encode($moduleSlug, JSON_HEX_TAG) ?>;
+const pteroModuleEndpoint = <?= json_encode($moduleEndpoint, JSON_HEX_TAG) ?>;
 let pteroNestsData = [];
 
 function togglePortRangeInput(mode) {
@@ -297,7 +299,7 @@ async function loadPteroEggVariables() {
   const query = new URLSearchParams({server_id: server, nest_id: nest, egg_id: egg});
   const slug = '<?= !empty($adminSlug) ? $adminSlug : (defined("ADMIN_SLUG") ? ADMIN_SLUG : "vx-manage-x79") ?>';
   try {
-    const response = await fetch('/' + slug + '/modules/pterodactyl/live-nests?' + query);
+    const response = await fetch('/' + slug + '/modules/' + pteroModuleSlug + '/' + pteroModuleEndpoint + '?' + query);
     const data = await response.json();
     if (request !== eggVariablesRequest) return;
     if (!data.success) throw new Error(data.message || 'خواندن متغیرهای Egg ناموفق بود.');
@@ -366,7 +368,7 @@ function fetchLivePterodactylData() {
   if (icon) icon.classList.add('animate-spin');
 
   const adminSlug = '<?= !empty($adminSlug) ? $adminSlug : (defined("ADMIN_SLUG") ? ADMIN_SLUG : "vx-manage-x79") ?>';
-  const url = `/${adminSlug}/modules/pterodactyl/live-nests?server_id=${serverId}`;
+  const url = `/${adminSlug}/modules/${pteroModuleSlug}/${pteroModuleEndpoint}?server_id=${serverId}`;
 
   fetch(url, { headers: { 'Accept': 'application/json' } })
     .then(r => r.json())
@@ -429,7 +431,7 @@ function fetchLivePterodactylData() {
     });
 }
 
-document.getElementById('module-config-pterodactyl').addEventListener('module-config', event => loadPterodactylConfig(event.detail));
+document.getElementById('module-config-' + pteroModuleSlug).addEventListener('module-config', event => loadPterodactylConfig(event.detail));
 function loadPterodactylConfig(mcfg) {
   if (!mcfg) return;
   if (mcfg.nest_id) {

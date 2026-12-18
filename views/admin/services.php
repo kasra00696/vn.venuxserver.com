@@ -49,7 +49,7 @@ require __DIR__ . '/layout/header.php';
           <select name="module" class="panel-field">
             <option value="">همهٔ انواع</option>
             <?php foreach ($modules as $key => $name): ?>
-              <option value="<?= $key ?>"<?= $module === $key ? ' selected' : '' ?>><?= $name ?></option>
+              <option value="<?= htmlspecialchars($key) ?>"<?= $module === $key ? ' selected' : '' ?>><?= htmlspecialchars($name) ?></option>
             <?php endforeach; ?>
           </select>
         </label>

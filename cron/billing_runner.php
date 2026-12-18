@@ -18,8 +18,6 @@ require_once dirname(__DIR__) . '/core/bootstrap.php';
 use VnServer\Core\Database;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\VenuxCoreBridge;
-use VnServer\Modules\Pterodactyl\PterodactylModule;
-use VnServer\Modules\Virtualizor\VirtualizorModule;
 
 $db = Database::getInstance();
 if ((int)$db->fetchColumn("SELECT GET_LOCK(CONCAT('vnserver-billing:', SHA1(DATABASE())), 0)") !== 1) {

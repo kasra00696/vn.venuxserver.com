@@ -69,7 +69,10 @@ final class ServiceController extends AdminController
             'pending' => ['در انتظار راه‌اندازی', 'info'],
             'terminated' => ['حذف‌شده', 'neutral'],
         ];
-        $modules = ['manual' => 'تحویل دستی', 'virtualizor' => 'Virtualizor', 'pterodactyl' => 'Pterodactyl'];
+        $modules = ['manual' => ModuleRegistry::label('manual')];
+        foreach (array_keys(ModuleRegistry::classes()) as $slug) {
+            $modules[$slug] = ModuleRegistry::label($slug);
+        }
         $status = is_string($_GET['status'] ?? null) && isset($statuses[$_GET['status']]) ? $_GET['status'] : '';
         $module = is_string($_GET['module'] ?? null) && isset($modules[$_GET['module']]) ? $_GET['module'] : '';
         $services = [];
