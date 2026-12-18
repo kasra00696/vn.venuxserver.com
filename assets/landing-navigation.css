@@ -528,15 +528,26 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 .vn-support-card .vn-card-link { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding-block-start:13px; border-block-start:1px solid var(--border-subtle); }
 .vn-home-refund { display:flex; align-items:start; gap:14px; margin-block-start:18px; padding:clamp(16px,2.5vw,26px); }
 .vn-home-refund h2 { margin:0; font-size:clamp(1.05rem,2vw,1.25rem); }
-.vn-projects .vn-section-head { display:block; text-align:center; }
-.vn-project-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.vn-projects .vn-section-head { display:block; text-align:center; text-wrap:balance; }
+.vn-project-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,1.5vw,18px); }
 .vn-project-card {
-    display:flex; flex-direction:column; align-items:start; gap:12px;
-    min-inline-size:0; padding:clamp(18px,3vw,30px); border-block-start:3px solid var(--accent-vivid);
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+    gap:clamp(10px,1.5vw,18px); padding:clamp(12px,2vw,24px);
+    border:1px solid var(--border-subtle); border-radius:16px; background:var(--bg-card);
 }
-.vn-project-card h3 { line-height:1.55; }
-.vn-project-card p { margin:0; }
-.vn-project-card .vn-btn { margin-block-start:auto; }
+.vn-project-card h3 { margin:0; font-size:clamp(1rem,1.4vw,1.2rem); line-height:1.55; }
+.vn-project-card p { margin:4px 0 0; color:var(--text-secondary); font-size:clamp(.85rem,1.2vw,.96rem); line-height:1.7; }
+.vn-project-card .vn-icon-chip { width:clamp(40px,5vw,54px); height:auto; aspect-ratio:1; border-radius:14px; }
+.vn-project-card .vn-icon-chip .vn-icon { width:55%; height:55%; }
+.vn-project-minecraft .vn-icon-chip { color:#236338; background:#daf2e3; }
+.vn-project-storage .vn-icon-chip { color:#6240ab; background:#ede6ff; }
+[data-theme="navy"] .vn-project-minecraft .vn-icon-chip { color:#82edb4; background:#143a33; }
+[data-theme="navy"] .vn-project-storage .vn-icon-chip { color:#cbb6ff; background:#302951; }
+.vn-project-card > .vn-icon { width:22px; height:22px; color:var(--accent-vivid); }
+a.vn-project-card:is(:hover,:active,:focus-visible) { border-color:var(--accent-vivid); background:var(--accent-vivid-soft); }
+.vn-project-market { border-style:dashed; background:transparent; }
+.vn-project-market .vn-icon-chip, .vn-project-market p { color:var(--text-secondary); background:var(--bg-surface); }
+.vn-project-market p { width:fit-content; padding:2px 10px; border-radius:20px; font-size:.8rem; }
 .vn-guide-steps .vn-icon { color:var(--accent-vivid); }
 @media (max-width:920px) {
     .vn-home-products { grid-template-columns:repeat(2,minmax(0,1fr)); }
