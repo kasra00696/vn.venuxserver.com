@@ -5,7 +5,7 @@ require_once __DIR__ . '/layout/header.php';
 $groups = $groups ?? [];
 $activeGroup = $activeGroup ?? null;
 $products = $products ?? [];
-$customTemplate = $customTemplate ?? null;
+$customOrderUrl = $customOrderUrl ?? null;
 ?>
 
 <div class="max-w-7xl mx-auto w-full space-y-6">
@@ -54,60 +54,13 @@ $customTemplate = $customTemplate ?? null;
             <?php endif; ?>
           </div>
 
-          <?php if ($customTemplate): ?>
-            <a href="<?= htmlspecialchars(\VnServer\Core\SalesCatalog::customUrl($activeGroup['slug'])) ?>"
-               class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs transition-colors flex items-center gap-2 shadow-sm shrink-0 self-start sm:self-auto">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
-              <span>سفارشی‌سازی سخت‌افزار</span>
+          <?php if ($customOrderUrl): ?>
+            <a href="<?= htmlspecialchars($customOrderUrl) ?>"
+               class="px-4 py-2.5 rounded-xl bg-[var(--accent-vivid)] text-white font-bold text-sm hover:brightness-110 transition-colors inline-flex items-center gap-2 shrink-0 self-end sm:self-auto">
+              <span>ساخت سرور سفارشی</span>
+              <span aria-hidden="true">←</span>
             </a>
           <?php endif; ?>
-        </div>
-      <?php endif; ?>
-
-      <!-- ======================================================================= -->
-      <!-- 3. CUSTOM HARDWARE SERVER BUILDER CARD (کارت ساخت سرور اختصاصی)          -->
-      <!-- ======================================================================= -->
-      <?php if ($customTemplate): ?>
-        <div class="p-6 sm:p-7 rounded-3xl border-2 border-amber-500/40 bg-gradient-to-br from-[var(--bg-card)] via-[var(--bg-card)] to-amber-500/5 shadow-lg relative overflow-hidden space-y-5">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            
-            <div class="space-y-2">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-3 py-1 vn-badge text-[10px] font-black bg-amber-500 text-slate-950 shadow-sm flex items-center gap-1">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                  <span>امکان ویژه: ساخت سرور اختصاصی</span>
-                </span>
-                <?php if ($customTemplate && !empty($customTemplate['is_free'])): ?>
-                  <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                    پلن کاملاً رایگان (Free Plan)
-                  </span>
-                <?php elseif ($customTemplate): ?>
-                  <span class="px-2.5 py-0.5 vn-badge text-[10px] font-medium text-[var(--text-muted)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-                    الگوی نرخ: <?= htmlspecialchars($customTemplate['name']) ?>
-                  </span>
-                <?php endif; ?>
-              </div>
-
-              <h3 class="text-base sm:text-lg font-black text-[var(--text-primary)]">
-                ساخت سرور اختصاصی و تعیین مشخصات سخت‌افزاری دلخواه
-              </h3>
-
-              <p class="text-xs text-[var(--text-secondary)] leading-relaxed max-w-2xl">
-                پردازنده، حافظه، فضای دیسک و تعداد آی‌پی را انتخاب کنید و پیش‌فاکتور بگیرید.
-              </p>
-            </div>
-
-            <!-- CTA Button -->
-            <div class="shrink-0 self-start md:self-center">
-              <a href="<?= htmlspecialchars(\VnServer\Core\SalesCatalog::customUrl($activeGroup['slug'])) ?>"
-                 class="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-xs transition-all flex items-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer">
-                <span>ورود به سفارشی‌ساز سخت‌افزار</span>
-                <span class="text-sm font-bold">&larr;</span>
-              </a>
-            </div>
-
-          </div>
-
         </div>
       <?php endif; ?>
 
@@ -120,7 +73,7 @@ $customTemplate = $customTemplate ?? null;
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
           </div>
           <h4 class="text-xs font-bold text-[var(--text-primary)]">در حال حاضر پلن آماده‌ای در این دسته ثبت نشده است</h4>
-          <p class="text-[11px] text-[var(--text-secondary)]">می‌توانید از قابلیت ساخت سرور اختصاصی استفاده کرده یا از دسته‌بندی‌های دیگر دیدن فرمایید.</p>
+          <p class="text-[11px] text-[var(--text-secondary)]"><?= $customOrderUrl ? 'برای انتخاب منابع دلخواه، از دکمهٔ ساخت سرور سفارشی استفاده کنید.' : 'برای دیدن پلن‌های دیگر، گروه دیگری را انتخاب کنید.' ?></p>
         </div>
       <?php else: ?>
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">

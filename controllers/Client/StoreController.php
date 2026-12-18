@@ -10,25 +10,11 @@ final class StoreController extends ClientController
 {
     public function store(): void
     {
-        $userId = $this->requireAuth();
+        $this->requireAuth();
         $currentUser = $_SESSION['venux_user'] ?? [];
 
-        // دریافت کلیه گروه‌های فعال محصولات به همراه تعداد محصولات
         $groups = $this->db->fetchAll("
-            SELECT g.*,
-                   pt.name as custom_template_name,
-                   pt.is_free as custom_template_is_free,
-                   pt.rate_cpu_core_irr,
-                   pt.rate_ram_gb_irr,
-                   pt.rate_disk_nvme_irr,
-                   pt.rate_disk_ssd_irr,
-                   pt.rate_extra_ip_irr,
-                   pt.base_fee_irr,
-                   (SELECT COUNT(*) FROM `vn_products` p WHERE p.group_id = g.id AND p.is_active = 1) as products_count
-            FROM `vn_product_groups` g
-            LEFT JOIN `vn_pricing_templates` pt ON g.custom_pricing_template_id = pt.id
-            WHERE g.is_active = 1
-            ORDER BY g.sort_order ASC, g.id ASC
+            SELECT * FROM vn_product_groups WHERE is_active = 1 ORDER BY sort_order, id
         ");
 
         // تعیین گروه فعال (از روی slug یا id)
@@ -37,9 +23,12 @@ final class StoreController extends ClientController
 
         if (!empty($requestedGroup)) {
             foreach ($groups as $g) {
-                if ($g['slug'] === $requestedGroup || (string)$g['id'] === $requestedGroup) {
+                if ($g['slug'] === $requestedGroup) {
                     $activeGroup = $g;
                     break;
+                }
+                if ((string)$g['id'] === $requestedGroup) {
+                    $activeGroup = $g;
                 }
             }
         }
@@ -81,10 +70,15 @@ final class StoreController extends ClientController
             $products[$index]['store_price'] = $price;
         }
 
-        // تمپلیت سرور اختصاصی گروه در صورت فعال بودن
-        $customTemplate = null;
-        if (!empty($activeGroup['allow_custom_specs']) && $catalog->customProducts((string)$activeGroup['id'])) {
-            $customTemplate = $this->db->fetchOne("SELECT * FROM `vn_pricing_templates` WHERE `id` = ? AND is_active = 1", [$activeGroup['custom_pricing_template_id']]);
+        $customOrderUrl = null;
+        if (!empty($activeGroup['allow_custom_specs'])) {
+            foreach ($catalog->customProducts((int)$activeGroup['id']) as $preset) {
+                $ratios = CustomBuild::settings($preset)['ratios'] ?? [];
+                if (self::diskOptions($preset, $prices->getActiveRates(), $ratios)) {
+                    $customOrderUrl = SalesCatalog::customUrl($activeGroup['slug']);
+                    break;
+                }
+            }
         }
 
         $pageTitle = 'خرید سرویس جدید' . ($activeGroup ? ' | ' . $activeGroup['name'] : '') . ' | پرتال ونوکس';
@@ -97,48 +91,64 @@ final class StoreController extends ClientController
 
     public function customStore(array $params = []): void
     {
-        $userId = $this->requireAuth();
+        $legacyGroup = $_GET['group'] ?? '';
+        $requestedGroup = isset($params['group']) ? rawurldecode($params['group']) : (is_string($legacyGroup) ? trim($legacyGroup) : '');
+        if (!isset($params['group'])) {
+            $location = $requestedGroup === '' ? '/client/store' : SalesCatalog::customUrl($requestedGroup);
+            header('Location: ' . $location, true, 302);
+            return;
+        }
+
+        $this->requireAuth();
         $currentUser = $_SESSION['venux_user'] ?? [];
 
-        $requestedGroup = $params['group'] ?? ($_GET['group'] ?? '');
-        $requestedGroup = is_string($requestedGroup) ? rawurldecode($requestedGroup) : null;
+        $group = $this->db->fetchOne(
+            'SELECT id, slug, name FROM vn_product_groups WHERE is_active = 1 AND (slug = ? OR id = ?)
+             ORDER BY (slug = ?) DESC LIMIT 1',
+            [$requestedGroup, ctype_digit($requestedGroup) ? (int)$requestedGroup : 0, $requestedGroup]
+        );
         $requestedServer = $params['server'] ?? null;
-        $customProducts = (new SalesCatalog($this->db))->customProducts($requestedGroup);
+        $customProducts = $group ? (new SalesCatalog($this->db))->customProducts((int)$group['id']) : [];
         $rates = (new PricingEngine())->getActiveRates();
-        $group = null;
         $baseProduct = null;
         $diskOptions = [];
         $ratios = [];
         $serverLinks = [];
         foreach ($customProducts as $product) {
             $productRatios = CustomBuild::settings($product)['ratios'] ?? [];
-            $options = [];
-            foreach (CustomBuild::diskTypes($product) as $diskType) {
-                $limits = CustomBuild::limits($product, $rates, $diskType);
-                $initial = CustomBuild::suggest($limits, $productRatios, []);
-                if ($initial !== null) {
-                    foreach ($initial as $key => $value) {
-                        $limits[$key]['value'] = $value;
-                    }
-                    $options[$diskType] = $limits;
-                }
+            $options = self::diskOptions($product, $rates, $productRatios);
+            if (!$options) {
+                continue;
             }
-            if (!$options) continue;
             $serverLinks[] = [
-                'id' => (int)$product['server_id'], 'group' => $product['group_name'],
+                'id' => (int)$product['server_id'],
                 'url' => SalesCatalog::customUrl($product['group_slug'], (int)$product['server_id']),
             ];
             if ($baseProduct || ($requestedServer !== null && $requestedServer !== (string)$product['server_id'])) continue;
             $baseProduct = $product;
-            $group = ['slug' => $product['group_slug'], 'name' => $product['group_name']];
             $diskOptions = $options;
             $ratios = $productRatios;
         }
-        if (!$baseProduct && ($requestedGroup !== '' || $requestedServer !== null)) {
+        if (!$baseProduct) {
             http_response_code(404);
         }
-        $pageTitle = 'سفارش سرور سفارشی | پرتال ونوکس';
+        $pageTitle = 'سفارش سرور سفارشی' . ($group ? ' | ' . $group['name'] : '') . ' | پرتال ونوکس';
         require dirname(__DIR__, 2) . '/views/client/store_custom.php';
     }
 
+    private static function diskOptions(array $product, array $rates, array $ratios): array
+    {
+        $options = [];
+        foreach (CustomBuild::diskTypes($product) as $diskType) {
+            $limits = CustomBuild::limits($product, $rates, $diskType);
+            $initial = CustomBuild::suggest($limits, $ratios, []);
+            if ($initial !== null) {
+                foreach ($initial as $key => $value) {
+                    $limits[$key]['value'] = $value;
+                }
+                $options[$diskType] = $limits;
+            }
+        }
+        return $options;
+    }
 }

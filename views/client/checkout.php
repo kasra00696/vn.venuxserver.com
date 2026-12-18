@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'تکمیل سفارش و پرداخت نهایی (' . htmlspecialchars($product['name'] ?? 'سرور ابری') . ') | پرتال ونوکس';
+$backUrl = $isCustom ? \VnServer\Core\SalesCatalog::customUrl($product['group_slug'], (int)$product['server_id']) : '/client/store';
 require_once __DIR__ . '/layout/header.php';
 
 $specs = $priceData['specs'] ?? [
@@ -34,9 +35,9 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
   <!-- Breadcrumb & Header -->
   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
     <div>
-      <a href="/client/store" class="inline-flex items-center gap-1.5 text-xs text-[var(--accent-vivid)] hover:underline mb-1.5">
+      <a href="<?= htmlspecialchars($backUrl) ?>" class="inline-flex items-center gap-1.5 text-xs text-[var(--accent-vivid)] hover:underline mb-1.5">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"></path></svg>
-        <span>بازگشت به فروشگاه سرویس‌ها</span>
+        <span><?= $isCustom ? 'بازگشت به انتخاب منابع' : 'بازگشت به فروشگاه سرویس‌ها' ?></span>
       </a>
       <h1 class="text-lg sm:text-2xl font-black text-[var(--text-primary)]">
         تایید نهایی سفارش و راه‌اندازی سرور

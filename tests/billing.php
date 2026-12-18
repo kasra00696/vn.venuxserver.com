@@ -236,6 +236,30 @@ check($selected && $selected['server_id'] === $node && count($catalog->customPro
     && $catalog->customProduct($catalog->find($other), $node) === null
     && $catalog->customProduct($catalog->find($preset), $node + 1) === null, 'Custom URL pins its server and only accepts the group preset');
 $customPath = SalesCatalog::customUrl('custom-fixtures', $node);
+$otherGroup = $db->insert('vn_product_groups', [
+    'name' => 'Another custom group', 'slug' => 'another-custom-group', 'module' => 'pterodactyl',
+    'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
+]);
+$db->insert('vn_products', ['name' => 'Another group preset', 'slug' => 'another-group-preset', 'group_id' => $otherGroup] + $presetFields);
+$groupPath = SalesCatalog::customUrl('custom-fixtures');
+$store = renderPage('/client/store?group=custom-fixtures', $router->dispatch(...));
+check(substr_count($store, 'href="' . $groupPath . '"') === 1
+    && str_contains($store, 'ساخت سرور سفارشی') && !str_contains($store, 'طراحی سرور دلخواه'),
+    'Group card has a single custom order link and the generic menu entry is gone');
+$groupBuilder = renderPage($groupPath, $router->dispatch(...));
+check(str_contains($groupBuilder, 'name="product" value="custom-fixture-preset"')
+    && str_contains($groupBuilder, 'href="/client/store?group=custom-fixtures"')
+    && !str_contains($groupBuilder, 'another-group-preset'),
+    'Group order form uses its own preset and links back to its group');
+$noBuilder = renderPage(SalesCatalog::customUrl('unknown-group'), $router->dispatch(...));
+check(http_response_code() === 404 && !str_contains($noBuilder, 'data-resource-quote'), 'Unknown group cannot fall back to another group');
+http_response_code(200);
+$_SERVER['REQUEST_URI'] = '/client/store/custom';
+$_GET = [];
+ob_start();
+$router->dispatch();
+check(ob_get_clean() === '' && http_response_code() === 302, 'Legacy custom store URL redirects without rendering a builder');
+http_response_code(200);
 $builder = renderPage($customPath, $router->dispatch(...));
 check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset'),
     'Group and server route renders the correct preset');

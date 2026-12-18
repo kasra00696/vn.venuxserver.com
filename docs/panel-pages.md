@@ -34,7 +34,7 @@
 |---|---|
 | `/client` | `views/client/dashboard.php` |
 | `/client/store` | `views/client/store.php` |
-| `/client/store/custom` | `views/client/store_custom.php` |
+| `/client/store/custom/{group}` | `views/client/store_custom.php` |
 | `/client/services` | `views/client/services.php` |
 | `/client/services/{id}` | `views/client/service_detail.php` |
 | `/client/tickets` | `views/client/tickets.php` |

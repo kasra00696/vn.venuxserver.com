@@ -4,7 +4,7 @@ if (!defined('VNSERVER_EXEC')) {
 }
 
 $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '/client', PHP_URL_PATH);
-$currentGroupParam = trim($_GET['group'] ?? '');
+$currentGroupParam = $storeGroupSlug ?? (is_string($_GET['group'] ?? null) ? trim($_GET['group']) : '');
 $pageTitle = $pageTitle ?? 'پرتال کاربری ونوکس سرور | Venux Client Suite';
 $currentUser = $currentUser ?? $_SESSION['venux_user'] ?? [];
 $sidebarUserId = (int)($_SESSION['venux_user']['id'] ?? 0);
@@ -37,7 +37,7 @@ $userOpenTicketsCount = 0;
 try {
     $dbInstance = \VnServer\Core\Database::getInstance();
     $sidebarProductGroups = $dbInstance->fetchAll("
-        SELECT id, name, slug, allow_custom_specs 
+        SELECT id, name, slug
         FROM `vn_product_groups` 
         WHERE `is_active` = 1 
         ORDER BY `sort_order` ASC, `id` ASC

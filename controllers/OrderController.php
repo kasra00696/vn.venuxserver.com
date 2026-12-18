@@ -41,7 +41,7 @@ class OrderController
 
         $preview = OrderQuote::recall($_GET['quote'] ?? null);
         if (isset($_GET['quote']) && !$preview) {
-            $this->result(false, 'اعتبار پیش‌فاکتور پایان یافته است. دوباره قیمت را استعلام کنید.', '/client/store/custom', 409);
+            $this->result(false, 'اعتبار پیش‌فاکتور پایان یافته است. دوباره قیمت را استعلام کنید.', '/client/store', 409);
         }
         $selection = $preview ? $preview['selection'] : $_GET;
         $selection['coupon'] = $_GET['coupon'] ?? $selection['coupon'] ?? '';
@@ -150,9 +150,10 @@ class OrderController
             $this->result(false, 'نوع سفارش تغییر کرده است. قیمت را دوباره بررسی کنید.', '/client/store', 409);
         }
         if ($custom) {
+            $customUrl = isset($product['group_slug']) ? SalesCatalog::customUrl($product['group_slug']) : '/client/store';
             $product = $this->catalog->customProduct($product, $quote['custom_server_id'] ?? null);
             if (!$product || empty($quote['custom_module_config'])) {
-                $this->result(false, 'سرور یا پیش‌تنظیم سفارش تغییر کرده است. دوباره قیمت را بررسی کنید.', '/client/store/custom', 409);
+                $this->result(false, 'سرور یا پیش‌تنظیم سفارش تغییر کرده است. دوباره قیمت را بررسی کنید.', $customUrl, 409);
             }
         }
 
@@ -200,7 +201,7 @@ class OrderController
         if ($custom) {
             $moduleConfig = CustomBuild::moduleConfig($product, $calc['specs']['disk_type']);
             if (!hash_equals($quote['custom_module_config'], hash('sha256', $moduleConfig))) {
-                $this->result(false, 'پیش‌تنظیم ماژول تغییر کرده است. پیش‌فاکتور جدید بگیرید.', '/client/store/custom', 409);
+                $this->result(false, 'پیش‌تنظیم ماژول تغییر کرده است. پیش‌فاکتور جدید بگیرید.', $customUrl, 409);
             }
             $calc['custom_preset_source'] = $product['module_config'] ?? null;
             $product['module_config'] = $moduleConfig;

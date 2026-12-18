@@ -1,7 +1,6 @@
 <?php
 
 $showPurchaseGuidance = false;
-$showCustomBuildInPageEnd = false;
 $productGuideAnchor = true;
 
 require __DIR__ . '/page-start.php';

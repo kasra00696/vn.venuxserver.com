@@ -57,19 +57,9 @@ $isBillingSectionActive = isset($billingLinks[$billingPath]);
           <?php $isGrpActive = ($isStoreActive && ($currentGroupParam === $grp['slug'] || $currentGroupParam === (string)$grp['id'])); ?>
           <a href="/client/store?group=<?= urlencode($grp['slug'] ?: $grp['id']) ?>" class="flex items-center justify-between <?= $desktopMenu ? 'px-2.5 py-1.5' : 'p-2' ?> rounded-lg text-[11px] <?= $isGrpActive ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> transition-colors truncate"<?php if ($desktopMenu): ?> title="<?= htmlspecialchars($grp['name']) ?>"<?php endif; ?>>
             <span class="truncate"><?= htmlspecialchars($grp['name']) ?></span>
-            <?php if (!empty($grp['allow_custom_specs'])): ?>
-              <span class="px-1 py-0.2 rounded text-[8px] font-bold <?= $isGrpActive ? 'bg-white/20 text-white' : 'bg-amber-500/15 text-amber-500' ?>">سفارشی</span>
-            <?php endif; ?>
           </a>
         <?php endforeach; ?>
 
-        <a href="/client/store/custom" class="flex items-center justify-between <?= $desktopMenu ? 'px-2.5 py-1.5' : 'p-2' ?> rounded-lg text-[11px] <?= strpos($currentUri, '/client/store/custom') === 0 ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-amber-600 dark:text-amber-400 font-semibold' ?> transition-colors">
-          <span class="flex items-center gap-1.5">
-            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-            <span>طراحی سرور دلخواه</span>
-          </span>
-          <span class="text-[8px] font-bold px-1 py-0.2 rounded bg-amber-500/15 text-amber-500">سفارشی</span>
-        </a>
       </div>
 
     </div>

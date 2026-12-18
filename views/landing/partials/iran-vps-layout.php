@@ -1,7 +1,6 @@
 <?php
 
 $showPurchaseGuidance = false;
-$showCustomBuildInPageEnd = false;
 
 require __DIR__ . '/page-start.php';
 ?>
@@ -26,7 +25,6 @@ require __DIR__ . '/page-start.php';
 
 <?php
 require __DIR__ . '/choices.php';
-require __DIR__ . '/custom-build.php';
 ?>
 
 <section class="vn-section vn-iran-features" aria-labelledby="iran-features-title">

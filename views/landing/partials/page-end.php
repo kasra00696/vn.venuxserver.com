@@ -1,7 +1,3 @@
-  <?php if ($product && ($showCustomBuildInPageEnd ?? true)): ?>
-    <?php require __DIR__ . '/custom-build.php'; ?>
-  <?php endif; ?>
-
   <?php if ($showPurchaseGuidance ?? true): ?>
     <?php require __DIR__ . '/after-plans.php'; ?>
 

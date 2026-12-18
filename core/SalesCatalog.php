@@ -10,6 +10,7 @@ final class SalesCatalog
         LEFT JOIN vn_product_groups g ON g.id = p.group_id
         LEFT JOIN vn_pricing_templates t ON t.id = g.custom_pricing_template_id
             AND t.is_active = 1 AND g.allow_custom_specs = 1 AND p.is_onetime = 0 AND p.is_free = 0
+            AND (g.module = \'none\' OR p.module = g.module)
             AND (g.custom_preset_id IS NULL OR (g.custom_preset_id = p.id AND p.module = g.module))
         WHERE p.is_active = 1 AND (p.group_id IS NULL OR g.is_active = 1)';
 
@@ -70,8 +71,10 @@ final class SalesCatalog
     public function customProducts(mixed $group = ''): array
     {
         $products = [];
-        foreach ($this->db->fetchAll(self::PRODUCT_QUERY . ' AND t.id IS NOT NULL ORDER BY p.sort_order, p.id') as $product) {
-            if ($group !== '' && !in_array($group, [$product['group_slug'], (string)$product['group_id']], true)) {
+        $byId = is_int($group);
+        $query = self::PRODUCT_QUERY . ' AND t.id IS NOT NULL' . ($byId ? ' AND g.id = ?' : '') . ' ORDER BY p.sort_order, p.id';
+        foreach ($this->db->fetchAll($query, $byId ? [$group] : []) as $product) {
+            if (!$byId && $group !== '' && !in_array($group, [$product['group_slug'], (string)$product['group_id']], true)) {
                 continue;
             }
             $ready = $this->customProduct($product);
