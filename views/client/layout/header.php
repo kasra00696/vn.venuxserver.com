@@ -91,6 +91,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
   <link rel="stylesheet" href="/assets/venux-controls.css?v=1">
   <link rel="stylesheet" href="/assets/panel-type-radius.css?v=4">
+  <?php if (!empty($showTicketChat)): ?><link rel="stylesheet" href="/assets/ticket-chat.css"><?php endif; ?>
 </head>
 <body id="client-top" class="vn-panel min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex w-full relative">
 

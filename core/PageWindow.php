@@ -18,6 +18,11 @@ final class PageWindow
         return 'LIMIT ' . (self::SIZE + 1) . ' OFFSET ' . (($this->number - 1) * self::SIZE);
     }
 
+    public static function pageForOffset(int $offset): int
+    {
+        return intdiv($offset, self::SIZE) + 1;
+    }
+
     public function rows(array $rows): array
     {
         $this->hasNext = count($rows) > self::SIZE;

@@ -39,6 +39,7 @@ $router->post('/admin/orders/{id}/review', [Admin\ServiceController::class, 'rev
 $router->get('/admin/tickets', [Admin\TicketController::class, 'tickets']);
 $router->get('/admin/tickets/{id}', [Admin\TicketController::class, 'ticketDetail']);
 $router->post('/admin/tickets/{id}/reply', [Admin\TicketController::class, 'replyTicket']);
+$router->post('/admin/tickets/{id}/read', [Admin\TicketController::class, 'readTicket']);
 $router->get('/admin/discounts', [Admin\PricingController::class, 'discounts']);
 $router->post('/admin/discounts/save', [Admin\PricingController::class, 'saveDiscount']);
 $router->post('/admin/discounts/delete', [Admin\PricingController::class, 'deleteDiscount']);

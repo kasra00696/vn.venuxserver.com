@@ -18,6 +18,7 @@ $router->get('/client/tickets/new', [Client\TicketController::class, 'newTicketF
 $router->post('/client/tickets/new', [Client\TicketController::class, 'submitNewTicket']);
 $router->get('/client/tickets/{id}', [Client\TicketController::class, 'ticketDetail']);
 $router->post('/client/tickets/{id}/reply', [Client\TicketController::class, 'replyTicket']);
+$router->post('/client/tickets/{id}/read', [Client\TicketController::class, 'readTicket']);
 
 // فاکتورها و پیگیری سفارش‌های مشتری
 $router->get('/client/orders', [Client\BillingController::class, 'orders']);

@@ -5,6 +5,7 @@ namespace VnServer\Controllers\Client;
 use VnServer\Core\PageWindow;
 use VnServer\Core\StaffAccess;
 use VnServer\Core\TicketAttachments;
+use VnServer\Core\TicketConversation;
 
 final class TicketController extends ClientController
 {
@@ -133,9 +134,9 @@ final class TicketController extends ClientController
             exit;
         }
 
-        $window = new PageWindow($_GET['page'] ?? null);
-        $replies = array_reverse($window->rows($this->db->fetchAll(
-            "SELECT * FROM vn_ticket_replies WHERE ticket_id = ? ORDER BY id DESC " . $window->limitSql(), [$ticketId])));
+        [$window, $replies, $firstUnread, $lastRead] =
+            (new TicketConversation($this->db, $ticketId, $userId, false))->page($_GET['page'] ?? null);
+        $chatForStaff = false;
 
         require_once dirname(__DIR__, 2) . '/views/client/ticket_detail.php';
     }
@@ -143,6 +144,19 @@ final class TicketController extends ClientController
     /**
      * ارسال پاسخ جدید مشتری در تیکت
      */
+
+    public function readTicket(array $params): void
+    {
+        $ticketId = (int)($params['id'] ?? 0);
+        $userId = $this->requireAuth();
+        \VnServer\Core\Csrf::check();
+        $ticket = $this->db->fetchColumn('SELECT id FROM vn_tickets WHERE id = ? AND user_id = ?', [$ticketId, $userId]);
+        if (!$ticket) {
+            http_response_code(404);
+            return;
+        }
+        (new TicketConversation($this->db, $ticketId, $userId, false))->markRead($_POST['reply_id'] ?? null);
+    }
 
     public function replyTicket(array $params): void
     {

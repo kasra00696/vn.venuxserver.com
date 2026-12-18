@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'تیکت ' . htmlspecialchars($ticket['ticket_number']) . ' | ونوکس سرور';
+$showTicketChat = true;
 require_once __DIR__ . '/layout/header.php';
 ?>
 
@@ -40,61 +41,16 @@ require_once __DIR__ . '/layout/header.php';
     </div>
   </div>
 
-  <!-- Replies Timeline -->
-  <div class="space-y-4">
-    <?php foreach ($replies as $reply): ?>
-      <?php $isAdmin = (bool)$reply['is_admin']; ?>
-      <div class="p-5 rounded-3xl border <?= $isAdmin ? 'border-blue-500/30 bg-blue-500/5 sm:mr-8' : 'border-[var(--border-subtle)] bg-[var(--bg-card)] sm:ml-8' ?> shadow-sm space-y-3">
-        
-        <!-- Reply Sender Header -->
-        <div class="flex items-center justify-between pb-2.5 border-b border-[var(--border-subtle)]">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl <?= $isAdmin ? 'bg-blue-600 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)]' ?> flex items-center justify-center font-bold text-xs shrink-0">
-              <?php if ($isAdmin): ?>
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-              <?php else: ?>
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-              <?php endif; ?>
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="font-bold text-xs text-[var(--text-primary)]">
-                  <?= $isAdmin ? 'پشتیبانی فنی ونوکس سرور' : 'شما (کاربر)' ?>
-                </span>
-                <?php if ($isAdmin): ?>
-                  <span class="px-2 py-0.2 vn-badge text-[9px] font-bold bg-blue-600 text-white">STAFF</span>
-                <?php endif; ?>
-              </div>
-              <span class="text-[10px] text-[var(--text-muted)] font-mono block">
-                <?= htmlspecialchars($reply['created_at']) ?>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Reply Message Body -->
-        <div class="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-line font-normal">
-          <?= htmlspecialchars($reply['message']) ?>
-        </div>
-
-        <?php require dirname(__DIR__) . '/layout/ticket-attachment-list.php'; ?>
-
-      </div>
-    <?php endforeach; ?>
-  </div>
-
+  <section class="vn-ticket-chat" aria-labelledby="ticket-chat-title">
+  <?php require dirname(__DIR__) . '/layout/ticket-chat.php'; ?>
   <!-- Post Reply Form -->
   <?php if ($ticket['status'] !== 'closed'): ?>
-    <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
-      <div class="flex items-center gap-2 pb-2 border-b border-[var(--border-subtle)]">
-        <svg class="w-4 h-4 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
-        <h3 class="text-sm font-bold text-[var(--text-primary)]">ارسال پاسخ جدید</h3>
-      </div>
+    <div class="vn-ticket-chat-composer">
 
       <form action="/client/tickets/<?= (int)$ticket['id'] ?>/reply" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
           <?= \VnServer\Core\Csrf::field() ?>
         <div class="space-y-1.5">
-          <textarea name="message" rows="5" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="پاسخ خود را بنویسید..." required></textarea>
+          <textarea name="message" aria-label="متن پاسخ" rows="2" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="پاسخ خود را بنویسید..." required></textarea>
         </div>
 
         <?php require dirname(__DIR__) . '/layout/ticket-attachment-input.php'; ?>
@@ -113,12 +69,7 @@ require_once __DIR__ . '/layout/header.php';
     </div>
   <?php endif; ?>
 
+  </section>
 </div>
 
-<?php
-$pagination = $window;
-$paginationKey = 'page';
-$paginationLabel = 'صفحه‌بندی';
-$paginationParams = [];
-require dirname(__DIR__) . '/layout/pagination.php';
-require_once __DIR__ . '/layout/footer.php'; ?>
+<?php require_once __DIR__ . '/layout/footer.php'; ?>

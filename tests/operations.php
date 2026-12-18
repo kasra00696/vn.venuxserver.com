@@ -118,7 +118,7 @@ renderPage('/admin/services?q=demo', (new Admin\ServiceController())->services(.
 $queue = renderPage('/admin/services?tab=orders', (new Admin\ServiceController())->services(...));
 check(str_contains($queue, 'value="cancel-order"'), 'cancel control in admin queue');
 $db->update('vn_tickets', ['status' => 'answered'], 'id = ?', [$ticketId]);
-$messages = renderPage("/admin/tickets/$ticketId", fn() => (new Admin\TicketController())->ticketDetail(['id'=>$ticketId]));
+$messages = renderPage("/admin/tickets/$ticketId?page=1", fn() => (new Admin\TicketController())->ticketDetail(['id'=>$ticketId]));
 check(str_contains($messages, 'message-51.') && !str_contains($messages, 'message-1.')
     && str_contains($messages, "/ticket-attachments/$staffReply?file=0")
     && str_contains($messages, "action=\"/admin/tickets/$ticketId/reply\""), 'staff can reopen an answered ticket and see the reply form and attachment');

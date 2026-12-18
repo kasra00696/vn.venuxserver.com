@@ -32,6 +32,7 @@ final class SchemaMigrations
                 7 => fn() => $this->ensureColumns('vn_products', ['archived_at' => 'DATETIME NULL']),
                 8 => $this->addClientSessions(...),
                 9 => fn() => $this->ensureColumns('vn_ticket_replies', ['attachments' => 'JSON NULL']),
+                10 => $this->addTicketReads(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -49,6 +50,18 @@ final class SchemaMigrations
             $this->pdo->query("SELECT RELEASE_LOCK(CONCAT('vnserver:', SHA1(DATABASE())))");
         }
         return $applied;
+    }
+
+    private function addTicketReads(): void
+    {
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS vn_ticket_reads (
+            ticket_id INT UNSIGNED NOT NULL,
+            viewer_id BIGINT UNSIGNED NOT NULL,
+            is_staff TINYINT UNSIGNED NOT NULL,
+            last_reply_id INT UNSIGNED NOT NULL,
+            PRIMARY KEY (ticket_id, viewer_id, is_staff),
+            CONSTRAINT fk_vn_ticket_reads_ticket FOREIGN KEY (ticket_id) REFERENCES vn_tickets(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     }
 
     private function addClientSessions(): void

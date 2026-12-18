@@ -5,6 +5,7 @@ namespace VnServer\Controllers\Admin;
 use VnServer\Core\PageWindow;
 use VnServer\Core\StaffAccess;
 use VnServer\Core\TicketAttachments;
+use VnServer\Core\TicketConversation;
 
 final class TicketController extends AdminController
 {
@@ -64,12 +65,25 @@ final class TicketController extends AdminController
             exit;
         }
 
-        $window = new PageWindow($_GET['page'] ?? null);
-        $replies = array_reverse($window->rows($this->db->fetchAll(
-            "SELECT * FROM vn_ticket_replies WHERE ticket_id = ? ORDER BY id DESC " . $window->limitSql(), [$ticketId])));
+        [$window, $replies, $firstUnread, $lastRead] =
+            (new TicketConversation($this->db, $ticketId, (int)$account['id'], true))->page($_GET['page'] ?? null);
+        $chatForStaff = true;
         $adminSlug = $this->adminSlug;
         $replySmsEnabled = $this->replySmsEnabled();
         require_once dirname(__DIR__, 2) . '/views/admin/ticket_detail.php';
+    }
+
+    public function readTicket(array $params): void
+    {
+        $ticketId = (int)($params['id'] ?? 0);
+        $account = $this->requireAdminAuth(true);
+        [$scope, $scopeParams] = StaffAccess::ticketScope($account, 'department');
+        $ticket = $this->db->fetchColumn("SELECT id FROM vn_tickets WHERE id = ? AND $scope", [$ticketId, ...$scopeParams]);
+        if (!$ticket) {
+            http_response_code(404);
+            return;
+        }
+        (new TicketConversation($this->db, $ticketId, (int)$account['id'], true))->markRead($_POST['reply_id'] ?? null);
     }
 
     public function replyTicket(array $params): void
