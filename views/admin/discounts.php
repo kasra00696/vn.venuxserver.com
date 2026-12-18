@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'مدیریت کوپن‌های تخفیف | پنل ادمین';
 require_once __DIR__ . '/layout/header.php';
 $adminSlug = $adminSlug ?? 'vx-manage-x79';
@@ -91,8 +93,8 @@ $products  = $products ?? [];
         </div>
 
         <div class="space-y-1.5">
-          <label class="font-bold text-[var(--text-primary)] block">تاریخ انقضا:</label>
-          <input type="date" name="valid_until" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono">
+          <label for="valid-until-persian" class="font-bold text-[var(--text-primary)] block">تاریخ انقضا (شمسی)</label>
+          <input id="valid-until-persian" type="text" name="valid_until_persian" dir="ltr" maxlength="10" placeholder="۱۴۰۵/۱۲/۲۹" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono">
         </div>
       </div>
 
@@ -182,7 +184,7 @@ $products  = $products ?? [];
                 </td>
 
                 <td class="py-3.5 font-mono text-[var(--text-muted)] text-[11px]">
-                  <?= $d['valid_until'] ? htmlspecialchars($d['valid_until']) : 'نامحدود' ?>
+                  <?= $d['valid_until'] ? PersianDate::display($d['valid_until']) : 'نامحدود' ?>
                 </td>
 
                 <td class="py-3.5">

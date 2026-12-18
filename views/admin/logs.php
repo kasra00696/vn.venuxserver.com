@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'لاگ‌ها و رویدادهای سیستم | پنل ادمین';
 require_once __DIR__ . '/layout/header.php';
 $adminSlug = $adminSlug ?? 'vx-manage-x79';
@@ -66,7 +68,7 @@ $filter = $_GET['filter'] ?? 'all';
             <?php foreach ($logs as $log): ?>
               <tr class="hover:bg-[var(--bg-surface)]/60 transition-colors">
                 <td class="py-3.5 pr-2 font-mono text-[var(--text-muted)] text-[11px]">
-                  <?= htmlspecialchars($log['created_at']) ?>
+                  <?= PersianDate::display($log['created_at'], 'H:i:s') ?>
                 </td>
 
                 <td class="py-3.5">
@@ -97,7 +99,7 @@ $filter = $_GET['filter'] ?? 'all';
 
                 <td class="py-3.5 pl-2 text-left">
                   <?php if (!empty($log['raw_response']) || !empty($log['raw_request']) || !empty($log['details'])): ?>
-                    <button type="button" class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] text-[11px] font-bold text-[var(--text-primary)] transition-colors cursor-pointer" onclick='showLogDetails(<?= htmlspecialchars(json_encode($log, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), ENT_QUOTES, 'UTF-8') ?>)'>
+                    <button type="button" class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] text-[11px] font-bold text-[var(--text-primary)] transition-colors cursor-pointer" onclick='showLogDetails(<?= htmlspecialchars(json_encode(['created_at' => PersianDate::display($log['created_at'], 'H:i:s')] + $log, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), ENT_QUOTES, 'UTF-8') ?>)'>
                       مشاهده
                     </button>
                   <?php else: ?>

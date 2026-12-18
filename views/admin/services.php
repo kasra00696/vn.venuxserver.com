@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'مدیریت سرویس‌ها | پنل ادمین';
 $serviceWorkspace = true;
 $listPath = '/' . $adminSlug . '/services';
@@ -90,7 +92,7 @@ require __DIR__ . '/layout/header.php';
                   <a class="service-text-link" href="<?= $url(['customer' => (int)$item['user_id']]) ?>"><bdi><?= $escape($owner) ?></bdi></a>
                 </td>
                 <td role="cell" data-label="آدرس IP"><bdi><?= $escape($item['ip_address'] ?: '—') ?></bdi></td>
-                <td role="cell" data-label="سررسید"><bdi><?= $escape($item['is_recurring'] ? $item['next_due_date'] : 'بدون تمدید') ?></bdi></td>
+                <td role="cell" data-label="سررسید"><bdi><?= $item['is_recurring'] ? PersianDate::display($item['next_due_date']) : 'بدون تمدید' ?></bdi></td>
                 <td role="cell"><span class="panel-tag panel-tag--<?= $tone ?>"><?= $label ?></span></td>
                 <td role="cell"><a class="service-secondary service-manage" href="<?= $serviceLink ?>" aria-label="<?= $escape('مدیریت ' . $item['server_name']) ?>">مدیریت <span aria-hidden="true">←</span></a></td>
               </tr>

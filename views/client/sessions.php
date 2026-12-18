@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 use VnServer\Core\Csrf;
 
 require __DIR__ . '/layout/header.php';
@@ -34,7 +36,7 @@ $timezone = new DateTimeZone('Asia/Tehran');
                 <?php $date = (new DateTimeImmutable('@' . $session[$field]))->setTimezone($timezone); ?>
                 <div>
                   <dt class="text-[var(--text-muted)]"><?= $label ?></dt>
-                  <dd class="mt-1 text-[var(--text-secondary)]"><time datetime="<?= $date->format(DATE_ATOM) ?>" dir="ltr"><?= $date->format('Y/m/d H:i') ?></time></dd>
+                  <dd class="mt-1 text-[var(--text-secondary)]"><time datetime="<?= $date->format(DATE_ATOM) ?>" dir="ltr"><?= PersianDate::display($date, 'H:i') ?></time></dd>
                 </div>
               <?php endforeach; ?>
             </dl>

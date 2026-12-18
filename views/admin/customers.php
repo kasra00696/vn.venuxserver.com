@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'مدیریت مشتریان | ونوکس سرور';
 require __DIR__ . '/layout/header.php';
 ?>
@@ -24,7 +26,7 @@ require __DIR__ . '/layout/header.php';
               <?php if ($customer['username'] && $customer['display_name'] !== $customer['username']): ?><small class="block text-[var(--text-muted)]"><bdi><?= htmlspecialchars($customer['username']) ?></bdi></small><?php endif; ?>
             </td>
             <td><bdi><?= htmlspecialchars($customer['email'] ?? '—') ?></bdi><small class="block"><bdi><?= htmlspecialchars($customer['phone'] ?? '—') ?></bdi></small></td>
-            <td><bdi><?= htmlspecialchars($customer['last_vnserver_login_at']) ?></bdi></td>
+            <td><bdi><?= PersianDate::display($customer['last_vnserver_login_at'], 'H:i:s') ?></bdi></td>
             <td><a class="font-bold text-[var(--accent-vivid)] hover:underline" href="/admin/services?customer=<?= (int)$customer['id'] ?>">مشاهدهٔ سرویس‌ها (<?= (int)$customer['service_count'] ?>)</a></td>
           </tr>
         <?php endforeach; ?>

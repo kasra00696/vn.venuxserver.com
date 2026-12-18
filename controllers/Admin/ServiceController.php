@@ -3,6 +3,7 @@
 namespace VnServer\Controllers\Admin;
 
 use VnServer\Core\AdminServiceSettings;
+use VnServer\Core\PersianDate;
 use VnServer\Core\ModuleRegistry;
 use VnServer\Core\PageWindow;
 use VnServer\Core\StaffAccess;
@@ -197,7 +198,14 @@ final class ServiceController extends AdminController
                 require dirname(__DIR__, 2) . '/views/admin/resource_preview.php';
                 return;
             }
-            $_SESSION['flash_success'] = (new AdminServiceSettings($this->db))->save($id, StaffAccess::userId(), $_POST);
+            $input = $_POST;
+            if (($input['section'] ?? '') === 'billing' && array_key_exists('next_due_date_persian', $input)) {
+                $input['next_due_date'] = PersianDate::parse($input['next_due_date_persian']);
+                if ($input['next_due_date'] === null) {
+                    throw new \DomainException('تاریخ سررسید شمسی را به شکل ۱۴۰۵/۱۲/۲۹ وارد کنید.');
+                }
+            }
+            $_SESSION['flash_success'] = (new AdminServiceSettings($this->db))->save($id, StaffAccess::userId(), $input);
         } catch (\DomainException $error) {
             $_SESSION['flash_error'] = $error->getMessage();
         }

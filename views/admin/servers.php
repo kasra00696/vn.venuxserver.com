@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'مدیریت سرورها و نودهای ماژول | پنل ادمین';
 require_once __DIR__ . '/layout/header.php';
 $adminSlug = $adminSlug ?? 'vx-manage-x79';
@@ -192,7 +194,7 @@ unset($_SESSION['flash_error']);
                       </span>
                     <?php endif; ?>
                   </div>
-                  <span class="text-[10px] text-[var(--text-muted)] font-mono block mt-0.5">ثبت: <?= htmlspecialchars($srv['created_at']) ?></span>
+                  <span class="text-[10px] text-[var(--text-muted)] font-mono block mt-0.5">ثبت: <?= PersianDate::display($srv['created_at'], 'H:i:s') ?></span>
                 </td>
 
                 <td class="py-3.5">

@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'تیکت‌های پشتیبانی | ونوکس سرور';
 $ticketTopbarTitle = 'تیکت‌های پشتیبانی';
 require_once __DIR__ . '/layout/header.php';
@@ -39,7 +41,7 @@ require_once __DIR__ . '/layout/header.php';
               <?php endif; ?>
             </div>
             <div class="vn-ticket-card-bottom">
-              <span>آخرین به‌روزرسانی <time dir="ltr"><?= htmlspecialchars(substr($tk['updated_at'], 0, 16)) ?></time></span>
+              <span>آخرین به‌روزرسانی <time dir="ltr"><?= PersianDate::display($tk['updated_at'], 'H:i') ?></time></span>
               <span class="vn-ticket-open">مشاهدهٔ تیکت
                 <svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
               </span>

@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'فاکتورها';
 $billingPage = true;
 $invoiceStatuses = [
@@ -79,7 +81,7 @@ require_once __DIR__ . '/layout/header.php';
               </div>
               <p class="invoice-date invoice-muted">
                 <?= $unpaid ? 'سررسید' : 'تاریخ صدور' ?>
-                <time datetime="<?= htmlspecialchars($date) ?>" dir="ltr"><?= htmlspecialchars($date) ?></time>
+                <time datetime="<?= htmlspecialchars($date) ?>" dir="ltr"><?= PersianDate::display($date) ?></time>
               </p>
               <?php if ($canPay): ?>
                 <form method="post" action="/client/invoices/<?= (int)$inv['id'] ?>/pay" class="invoice-payment">
@@ -97,10 +99,10 @@ require_once __DIR__ . '/layout/header.php';
                 <?php endif; ?>
                 <?php if (!$free && !empty($inv['paid_at'])): ?>
                   <?php $paidDate = substr($inv['paid_at'], 0, 10); ?>
-                  <div><dt>تاریخ پرداخت</dt><dd><time datetime="<?= htmlspecialchars($paidDate) ?>" dir="ltr"><?= htmlspecialchars($paidDate) ?></time></dd></div>
+                  <div><dt>تاریخ پرداخت</dt><dd><time datetime="<?= htmlspecialchars($paidDate) ?>" dir="ltr"><?= PersianDate::display($paidDate) ?></time></dd></div>
                 <?php endif; ?>
                 <?php if (!$unpaid && !$free && !empty($inv['due_date'])): ?>
-                  <div><dt>سررسید</dt><dd><time datetime="<?= htmlspecialchars($inv['due_date']) ?>" dir="ltr"><?= htmlspecialchars($inv['due_date']) ?></time></dd></div>
+                  <div><dt>سررسید</dt><dd><time datetime="<?= htmlspecialchars($inv['due_date']) ?>" dir="ltr"><?= PersianDate::display($inv['due_date']) ?></time></dd></div>
                 <?php endif; ?>
                 <?php if ($description !== '' && $description !== $title && $description !== $type && $description !== "تمدید سرویس $service"
                     && !preg_match('/^Order ORD-\\S+$/D', $description)): ?>

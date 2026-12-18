@@ -142,7 +142,7 @@ final class SystemController extends AdminController
         $adminSlug = $this->adminSlug;
 
         $checks = (new \VnServer\Core\SystemHealth($this->db))->checks();
-        $checkedAt = gmdate('Y-m-d H:i:s');
+        $checkedAt = time();
 
         require_once dirname(__DIR__, 2) . '/views/admin/health.php';
     }

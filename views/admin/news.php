@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'مدیریت اخبار و اطلاعیه‌ها | پنل ادمین ونوکس سرور';
 require_once __DIR__ . '/layout/header.php';
 $adminSlug = $adminSlug ?? 'vx-manage-x79';
@@ -147,7 +149,7 @@ $totalViews = array_sum(array_column($newsList, 'views_count'));
                 </td>
 
                 <td class="py-3.5 font-mono text-[var(--text-muted)] text-[11px]">
-                  <?= htmlspecialchars(substr($n['created_at'], 0, 10)) ?>
+                  <?= PersianDate::display($n['created_at']) ?>
                 </td>
 
                 <td class="py-3.5 pl-2 text-left">

@@ -3,6 +3,7 @@
 namespace VnServer\Controllers\Client;
 
 use VnServer\Core\PageWindow;
+use VnServer\Core\PersianDate;
 use VnServer\Core\StaffAccess;
 use VnServer\Core\TicketAttachments;
 use VnServer\Core\TicketConversation;
@@ -76,7 +77,9 @@ final class TicketController extends ClientController
             $attachments = TicketAttachments::store();
             $this->db->beginTransaction();
 
-        $ticketNumber = 'TK-' . date('Ymd') . '-' . bin2hex(random_bytes(6));
+        $today = new \DateTimeImmutable('today', new \DateTimeZone('Asia/Tehran'));
+        [$year, $month, $day] = PersianDate::parts($today);
+        $ticketNumber = sprintf('TK-%04d%02d%02d-', $year, $month, $day) . bin2hex(random_bytes(6));
         $ticketId = $this->db->insert('vn_tickets', [
             'ticket_number' => $ticketNumber,
             'user_id'       => $userId,

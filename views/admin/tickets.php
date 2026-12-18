@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'مدیریت تیکت‌های پشتیبانی | پنل ادمین';
 require_once __DIR__ . '/layout/header.php';
 $adminSlug = $adminSlug ?? 'vx-manage-x79';
@@ -174,7 +176,7 @@ foreach ($departments as $d) {
                 </td>
 
                 <td class="py-3.5 font-mono text-[var(--text-muted)] text-[11px]">
-                  <?= htmlspecialchars($tk['updated_at']) ?>
+                  <?= PersianDate::display($tk['updated_at'], 'H:i:s') ?>
                 </td>
 
                 <td class="py-3.5 pl-2 text-left">

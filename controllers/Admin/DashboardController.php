@@ -2,6 +2,9 @@
 
 namespace VnServer\Controllers\Admin;
 
+use DateTimeImmutable;
+use VnServer\Core\PersianDate;
+
 final class DashboardController extends AdminController
 {
     public function dashboard(): void
@@ -53,39 +56,10 @@ final class DashboardController extends AdminController
               AND `id` NOT IN (SELECT `order_id` FROM `vn_invoices` WHERE `order_id` IS NOT NULL AND `status` = 'paid')
         ");
 
-        $thisMonthRevenueIrr = (int)$this->db->fetchColumn("
-            SELECT COALESCE(SUM(amount_irr), 0)
-            FROM `vn_invoices`
-            WHERE `status` = 'paid'
-              AND (
-                  (YEAR(`paid_at`) = YEAR(CURDATE()) AND MONTH(`paid_at`) = MONTH(CURDATE()))
-                  OR (`paid_at` IS NULL AND YEAR(`created_at`) = YEAR(CURDATE()) AND MONTH(`created_at`) = MONTH(CURDATE()))
-              )
-        ");
-        $thisMonthRevenueIrr += (int)$this->db->fetchColumn("
-            SELECT COALESCE(SUM(total_amount_irr), 0)
-            FROM `vn_orders`
-            WHERE `status` = 'completed'
-              AND YEAR(`created_at`) = YEAR(CURDATE()) AND MONTH(`created_at`) = MONTH(CURDATE())
-              AND `id` NOT IN (SELECT `order_id` FROM `vn_invoices` WHERE `order_id` IS NOT NULL AND `status` = 'paid')
-        ");
-
-        $thisYearRevenueIrr = (int)$this->db->fetchColumn("
-            SELECT COALESCE(SUM(amount_irr), 0)
-            FROM `vn_invoices`
-            WHERE `status` = 'paid'
-              AND (
-                  YEAR(`paid_at`) = YEAR(CURDATE())
-                  OR (`paid_at` IS NULL AND YEAR(`created_at`) = YEAR(CURDATE()))
-              )
-        ");
-        $thisYearRevenueIrr += (int)$this->db->fetchColumn("
-            SELECT COALESCE(SUM(total_amount_irr), 0)
-            FROM `vn_orders`
-            WHERE `status` = 'completed'
-              AND YEAR(`created_at`) = YEAR(CURDATE())
-              AND `id` NOT IN (SELECT `order_id` FROM `vn_invoices` WHERE `order_id` IS NOT NULL AND `status` = 'paid')
-        ");
+        [$year, $month] = PersianDate::parts(new DateTimeImmutable($this->db->fetchColumn("SELECT CURDATE()")));
+        $monthEnd = $month === 12 ? PersianDate::monthStart($year + 1, 1) : PersianDate::monthStart($year, $month + 1);
+        $thisMonthRevenueIrr = $this->revenueBetween(PersianDate::monthStart($year, $month), $monthEnd);
+        $thisYearRevenueIrr = $this->revenueBetween(PersianDate::monthStart($year, 1), PersianDate::monthStart($year + 1, 1));
 
         $totalRevenueIrr = (int)$this->db->fetchColumn("
             SELECT COALESCE(SUM(amount_irr), 0)
@@ -100,7 +74,7 @@ final class DashboardController extends AdminController
         ");
 
         // ۲. داده‌های واقعی نمودار بررسی اجمالی سیستم (System Overview)
-        $chartData = $this->getSystemOverviewChartData();
+        $chartData = $this->getSystemOverviewChartData($year, $month);
 
         $adminSlug = $this->adminSlug;
         require_once dirname(__DIR__, 2) . '/views/admin/dashboard.php';
@@ -110,7 +84,7 @@ final class DashboardController extends AdminController
      * استخراج داده‌های واقعی نمودار بررسی اجمالی سیستم (System Overview)
      */
 
-    private function getSystemOverviewChartData(): array
+    private function getSystemOverviewChartData(int $year, int $month): array
     {
         // ۱. داده‌های امروز (Today): ۱۲ بازه ۲ ساعته
         $todayLabels = ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00'];
@@ -184,29 +158,28 @@ final class DashboardController extends AdminController
         } catch (\Throwable $e) {}
 
         // ۳. ماه جاری و ۱۱ ماه قبل، مطابق تقویم گزارش درآمد
-        $monthNames = ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'مه', 'ژوئن', 'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'];
-        $firstMonth = new \DateTimeImmutable('first day of this month midnight');
-        $firstMonth = $firstMonth->modify('-11 months');
+        $firstMonth = $year * 12 + $month - 12;
+        $yearStart = PersianDate::monthStart(intdiv($firstMonth, 12), $firstMonth % 12 + 1);
         $yearLabels = [];
-        $monthIndexes = [];
         for ($index = 0; $index < 12; $index++) {
-            $month = $firstMonth->modify("+$index months");
-            $yearLabels[] = $monthNames[(int)$month->format('n') - 1];
-            $monthIndexes[$month->format('Y-m')] = $index;
+            $yearLabels[] = PersianDate::MONTHS[($firstMonth + $index) % 12];
         }
         $yearOrders = array_fill(0, 12, 0);
         $yearActivated = array_fill(0, 12, 0);
         $yearRevenue = array_fill(0, 12, 0);
 
         try {
-            $yearStart = $firstMonth->format('Y-m-d H:i:s');
             $ordersYear = $this->db->fetchAll("
                 SELECT `created_at`, `status`
                 FROM `vn_orders`
                 WHERE `created_at` >= ? AND `created_at` <= NOW()
             ", [$yearStart]);
             foreach ($ordersYear as $o) {
-                $index = $monthIndexes[substr($o['created_at'], 0, 7)];
+                [$rowYear, $rowMonth] = PersianDate::parts(new DateTimeImmutable($o['created_at']));
+                $index = $rowYear * 12 + $rowMonth - 1 - $firstMonth;
+                if ($index < 0 || $index >= 12) {
+                    continue;
+                }
                 $yearOrders[$index]++;
                 if ($o['status'] === 'completed') {
                     $yearActivated[$index]++;
@@ -214,14 +187,18 @@ final class DashboardController extends AdminController
             }
 
             foreach ($this->dashboardReceipts('year', $yearStart) as $inv) {
-                $index = $monthIndexes[substr($inv['p_time'], 0, 7)];
+                [$rowYear, $rowMonth] = PersianDate::parts(new DateTimeImmutable($inv['p_time']));
+                $index = $rowYear * 12 + $rowMonth - 1 - $firstMonth;
+                if ($index < 0 || $index >= 12) {
+                    continue;
+                }
                 $yearRevenue[$index] += (int)$inv['amount_irr'];
             }
         } catch (\Throwable $e) {}
 
         return [
             'today' => [
-                'labels'    => $todayLabels,
+                'labels'    => array_map([PersianDate::class, 'digits'], $todayLabels),
                 'orders'    => $todayOrders,
                 'activated' => $todayActivated,
                 'revenue'   => array_map(static fn (int $amount) => $amount / 10000, $todayRevenue),
@@ -239,6 +216,23 @@ final class DashboardController extends AdminController
                 'revenue'   => array_map(static fn (int $amount) => $amount / 10000, $yearRevenue),
             ],
         ];
+    }
+
+    private function revenueBetween(string $start, string $end): int
+    {
+        return (int)$this->db->fetchColumn("
+            SELECT COALESCE(SUM(amount_irr), 0) FROM (
+                SELECT i.amount_irr FROM vn_invoices i
+                WHERE i.status = 'paid' AND COALESCE(i.paid_at, i.created_at) >= ?
+                  AND COALESCE(i.paid_at, i.created_at) < ?
+                UNION ALL
+                SELECT o.total_amount_irr FROM vn_orders o
+                WHERE o.status = 'completed' AND o.created_at >= ? AND o.created_at < ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM vn_invoices i WHERE i.order_id = o.id AND i.status = 'paid'
+                  )
+            ) AS receipts
+        ", [$start, $end, $start, $end]);
     }
 
     private function dashboardReceipts(string $period, ?string $yearStart = null): array

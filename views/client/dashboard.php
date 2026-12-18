@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'پیشخوان و نمای کلی | پرتال مشتریان ونوکس';
 require_once __DIR__ . '/layout/header.php';
 
@@ -12,7 +14,7 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
     <section class="vn-focus">
       <h2>سررسیدهای گذشته و هفت روز آینده</h2>
       <?php foreach ($upcoming as $item): ?>
-        <a href="/client/services/<?= (int)$item['id'] ?>"><bdi><?= htmlspecialchars($item['server_name']) ?></bdi> · <bdi><?= htmlspecialchars($item['next_due_date']) ?></bdi></a>
+        <a href="/client/services/<?= (int)$item['id'] ?>"><bdi><?= htmlspecialchars($item['server_name']) ?></bdi> · <bdi><?= PersianDate::display($item['next_due_date']) ?></bdi></a>
       <?php endforeach; ?>
       <?php if ($unpaidInvoicesCount): ?><a href="/client/invoices?status=unpaid"><?= $unpaidInvoicesCount ?> فاکتور پرداخت‌نشده</a><?php endif; ?>
     </section>
@@ -276,7 +278,7 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
                 </td>
 
                 <td class="py-3.5 text-[var(--text-muted)] font-mono text-[11px]">
-                  <?= htmlspecialchars(substr($tk['updated_at'] ?? $tk['created_at'], 0, 16)) ?>
+                  <?= PersianDate::display($tk['updated_at'] ?? $tk['created_at'], 'H:i') ?>
                 </td>
 
                 <td class="py-3.5 pl-2 text-left">
@@ -355,7 +357,7 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
               <?php else: ?>
                 <span class="px-2 py-0.5 vn-badge text-[10px] font-bold bg-slate-500/10 text-[var(--text-secondary)]">اطلاعیه رسمی</span>
               <?php endif; ?>
-              <span class="text-[10px] font-mono text-[var(--text-muted)]"><?= htmlspecialchars(substr($n['created_at'], 0, 10)) ?></span>
+              <span class="text-[10px] font-mono text-[var(--text-muted)]"><?= PersianDate::display($n['created_at']) ?></span>
             </div>
             <h3 class="text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors line-clamp-2 leading-snug">
               <?= htmlspecialchars($n['title']) ?>

@@ -2,6 +2,8 @@
 
 namespace VnServer\Controllers\Admin;
 
+use VnServer\Core\PersianDate;
+
 final class PricingController extends AdminController
 {
     public function rates(): void
@@ -171,7 +173,14 @@ final class PricingController extends AdminController
         $minOrder    = (int)($_POST['min_order_irr'] ?? 0);
         $usageLimit  = !empty($_POST['usage_limit']) ? (int)$_POST['usage_limit'] : null;
         $firstOrder  = isset($_POST['first_order_only']) ? 1 : 0;
-        $validUntil  = !empty($_POST['valid_until']) ? $_POST['valid_until'] . ' 23:59:59' : null;
+        $expiryInput = $_POST['valid_until_persian'] ?? '';
+        $expiryDate  = PersianDate::parse($expiryInput);
+        if (!empty($_POST['valid_until']) || ((!is_string($expiryInput) || trim($expiryInput) !== '') && $expiryDate === null)) {
+            $_SESSION['flash_error'] = 'تاریخ انقضای شمسی را به شکل ۱۴۰۵/۱۲/۲۹ وارد کنید.';
+            header('Location: /' . $this->adminSlug . '/discounts', true, 303);
+            return;
+        }
+        $validUntil = $expiryDate === null ? null : $expiryDate . ' 23:59:59';
 
         if (empty($code) || !in_array($type, ['percent', 'fixed'], true) || $value < 0 || ($type === 'percent' && $value > 100)) {
             $_SESSION['flash_error'] = 'کد تخفیف الزامی است.';

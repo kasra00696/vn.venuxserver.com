@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = $pageTitle ?? ($article['title'] . ' | اخبار ونوکس');
 require_once __DIR__ . '/layout/header.php';
 
@@ -45,7 +47,7 @@ $recentNews = $recentNews ?? [];
           <?php endif; ?>
 
           <span class="text-xs text-[var(--text-muted)] font-mono">
-            تاریخ انتشار: <?= htmlspecialchars(substr($article['created_at'], 0, 10)) ?>
+            تاریخ انتشار: <?= PersianDate::display($article['created_at']) ?>
           </span>
 
           <span class="text-xs text-[var(--text-muted)] font-mono flex items-center gap-1 mr-auto">
@@ -94,7 +96,7 @@ $recentNews = $recentNews ?? [];
             <?php foreach ($recentNews as $rn): ?>
               <a href="/client/news/<?= (int)$rn['id'] ?>" class="block p-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-vivid)] transition-colors group">
                 <span class="text-[10px] text-[var(--text-muted)] font-mono block mb-0.5">
-                  <?= htmlspecialchars(substr($rn['created_at'], 0, 10)) ?>
+                  <?= PersianDate::display($rn['created_at']) ?>
                 </span>
                 <span class="text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-vivid)] transition-colors line-clamp-2 block leading-snug">
                   <?= htmlspecialchars($rn['title']) ?>

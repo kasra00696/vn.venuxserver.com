@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = 'مدیریت سرور ' . htmlspecialchars($service['server_name']) . ' | ونوکس سرور';
 require_once __DIR__ . '/layout/header.php';
 ?>
@@ -213,7 +215,7 @@ require_once __DIR__ . '/layout/header.php';
           <p>خرید یک‌باره · این سرویس تمدید دوره‌ای ندارد.</p>
         <?php else: ?>
           <div class="vn-focus">
-            <span>سررسید <bdi><?= htmlspecialchars($service['next_due_date']) ?></bdi> · دورهٔ <?= (int)(\VnServer\Core\PricingEngine::BILLING_CYCLES[$service['billing_cycle']]['months'] ?? 1) ?> ماهه</span>
+            <span>سررسید <bdi><?= PersianDate::display($service['next_due_date']) ?></bdi> · دورهٔ <?= (int)(\VnServer\Core\PricingEngine::BILLING_CYCLES[$service['billing_cycle']]['months'] ?? 1) ?> ماهه</span>
             <?php if ($renewalInfo): ?>
               <strong><?= $renewalInfo['label'] ?> · <?= number_format($renewalInfo['amount'] / 10) ?> تومان</strong>
             <?php else: ?><span>برای استعلام مبلغ با پشتیبانی تماس بگیرید.</span><?php endif; ?>

@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $pageTitle = $pageTitle ?? 'اخبار و اطلاعیه‌های رسمی | پرتال مشتریان ونوکس';
 require_once __DIR__ . '/layout/header.php';
 
@@ -71,7 +73,7 @@ $newsList = $newsList ?? [];
               </div>
 
               <span class="text-[10px] font-mono text-[var(--text-muted)]">
-                <?= htmlspecialchars(substr($item['created_at'], 0, 10)) ?>
+                <?= PersianDate::display($item['created_at']) ?>
               </span>
             </div>
 

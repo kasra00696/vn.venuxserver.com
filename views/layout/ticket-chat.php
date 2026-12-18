@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 $chatUrl = ($chatForStaff ? '/' . $adminSlug : '/client') . '/tickets/' . (int)$ticket['id'];
 ?>
 <div class="vn-ticket-chat-bar">
@@ -27,7 +29,7 @@ $chatUrl = ($chatForStaff ? '/' . $adminSlug : '/client') . '/tickets/' . (int)$
       <?php if (!$own && $replyId > $lastRead): ?>data-unread-reply="<?= $replyId ?>"<?php endif; ?>>
       <header>
         <strong><?= $sender ?></strong>
-        <time dir="ltr"><?= htmlspecialchars($reply['created_at']) ?></time>
+        <time dir="ltr"><?= PersianDate::display($reply['created_at'], 'H:i:s') ?></time>
       </header>
       <div class="vn-ticket-message-text" dir="auto"><?= htmlspecialchars($reply['message']) ?></div>
       <?php require __DIR__ . '/ticket-attachment-list.php'; ?>

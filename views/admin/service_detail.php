@@ -1,4 +1,6 @@
 <?php
+use VnServer\Core\PersianDate;
+
 use VnServer\Core\AdminServiceSettings;
 use VnServer\Core\Csrf;
 use VnServer\Core\PricingEngine;
@@ -98,7 +100,7 @@ require __DIR__ . '/layout/header.php';
       <p class="service-meta">وضعیت سرویس را در پنل مقصد بررسی کنید. تا ثبت نتیجه، عملیات جدید متوقف است.</p>
       <dl class="service-facts">
         <div><dt>عملیات</dt><dd><?= $escape($operationLabel) ?></dd></div>
-        <div><dt>زمان شروع</dt><dd><bdi><?= $escape(date('Y-m-d H:i:s', $op['started'])) ?></bdi></dd></div>
+        <div><dt>زمان شروع</dt><dd><bdi><?= PersianDate::display((int)$op['started'], 'H:i:s') ?></bdi></dd></div>
         <?php foreach (AdminServiceSettings::RESOURCE_FIELDS as $key => [$name]): ?>
           <?php if (isset($requestedSpecs[$key])): ?>
             <div><dt><?= $escape($name) ?> درخواستی</dt><dd><?= $escape($requestedSpecs[$key]) ?></dd></div>
@@ -106,7 +108,7 @@ require __DIR__ . '/layout/header.php';
         <?php endforeach; ?>
       </dl>
       <?php if (time() < $reviewAt): ?>
-        <p>ثبت نتیجه از ساعت <bdi><?= $escape(date('H:i:s', $reviewAt)) ?></bdi> در دسترس است. بعد از آن صفحه را به‌روز کنید.</p>
+        <p>ثبت نتیجه از <bdi><?= PersianDate::display($reviewAt, 'H:i:s') ?></bdi> در دسترس است. بعد از آن صفحه را به‌روز کنید.</p>
       <?php else: ?>
         <form class="service-form-grid service-reconcile-form" method="post" action="<?= $actionPath ?>reconcile">
           <?= Csrf::field() ?>
@@ -129,7 +131,7 @@ require __DIR__ . '/layout/header.php';
     <div><dt>مشتری</dt><dd><a class="service-text-link" href="<?= $escape($listPath . '?customer=' . (int)$service['user_id']) ?>"><bdi><?= $escape($owner) ?></bdi></a></dd></div>
     <div><dt>میزبان</dt><dd><bdi><?= $escape($service['hostname'] ?: '—') ?></bdi></dd></div>
     <div><dt>آدرس IP</dt><dd><bdi><?= $escape($service['ip_address'] ?: '—') ?></bdi></dd></div>
-    <div><dt>سررسید</dt><dd><bdi><?= $escape($service['is_recurring'] ? $service['next_due_date'] : 'بدون تمدید') ?></bdi></dd></div>
+    <div><dt>سررسید</dt><dd><bdi><?= $service['is_recurring'] ? PersianDate::display($service['next_due_date']) : 'بدون تمدید' ?></bdi></dd></div>
   </dl>
 
   <nav class="service-tabs service-section-links" aria-label="بخش‌های تنظیمات سرویس">
@@ -283,7 +285,7 @@ require __DIR__ . '/layout/header.php';
         <?php if ($editable): ?>
           <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
             <?= $settingsFields('billing') ?>
-            <label>سررسید بعدی<input class="panel-field" name="next_due_date" type="date" dir="ltr" value="<?= $escape($service['next_due_date']) ?>" required></label>
+            <label>سررسید بعدی (شمسی)<input class="panel-field" name="next_due_date_persian" type="text" dir="ltr" maxlength="10" placeholder="۱۴۰۵/۱۲/۲۹" value="<?= PersianDate::display($service['next_due_date']) ?>" required></label>
             <label>دورهٔ تمدید<select class="panel-field" name="billing_cycle" required>
               <?php if (!isset($cycles[$service['billing_cycle']])): ?><option value="">انتخاب دوره</option><?php endif; ?>
               <?php foreach ($cycles as $key => $cycle): ?>
@@ -387,7 +389,7 @@ require __DIR__ . '/layout/header.php';
           <li>
             <strong><bdi><?= $escape($actionLabels[$log['action']] ?? $log['action']) ?></bdi></strong>
             <span class="panel-tag panel-tag--<?= $log['status'] === 'success' ? 'success' : 'warning' ?>"><?= $log['status'] === 'success' ? 'موفق' : 'ناموفق' ?></span>
-            <bdi class="service-meta"><?= $escape($log['created_at']) ?></bdi>
+            <bdi class="service-meta"><?= PersianDate::display($log['created_at'], 'H:i:s') ?></bdi>
           </li>
         <?php endforeach; ?>
       </ul>
