@@ -22,9 +22,10 @@ final class DashboardController extends ClientController
         $unpaidInvoicesCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_invoices` WHERE `user_id` = ? AND `status` = 'unpaid'", [$userId]);
         $totalInvoicesCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_invoices` WHERE `user_id` = ?", [$userId]);
 
-        $upcoming = $this->db->fetchAll("SELECT id, server_name, next_due_date FROM vn_services
+        $upcoming = $this->db->fetchAll("SELECT id, server_name, next_due_date, COUNT(*) OVER () AS renewal_count FROM vn_services
             WHERE user_id = ? AND is_recurring = 1 AND status IN ('active','suspended')
             AND next_due_date <= CURDATE() + INTERVAL 7 DAY ORDER BY next_due_date, id LIMIT 5", [$userId]);
+        $renewalCount = (int)($upcoming[0]['renewal_count'] ?? 0);
         $recentServices = $this->db->fetchAll("
             SELECT s.*, p.name as product_name, p.category
             FROM `vn_services` s

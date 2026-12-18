@@ -11,8 +11,8 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
 <div class="max-w-7xl mx-auto w-full space-y-8">
   <h1 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">پیشخوان مشتری</h1>
   <?php if ($upcoming || $unpaidInvoicesCount): ?>
-    <section class="vn-focus">
-      <h2>سررسیدهای گذشته و هفت روز آینده</h2>
+    <section id="dashboard-renewals" class="vn-focus scroll-mt-24" aria-labelledby="dashboard-renewals-title">
+      <h2 id="dashboard-renewals-title">سررسیدهای گذشته و هفت روز آینده</h2>
       <?php foreach ($upcoming as $item): ?>
         <a href="/client/services/<?= (int)$item['id'] ?>"><bdi><?= htmlspecialchars($item['server_name']) ?></bdi> · <bdi><?= PersianDate::display($item['next_due_date']) ?></bdi></a>
       <?php endforeach; ?>
@@ -45,10 +45,13 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
             </span>
             <span class="text-xs font-bold text-[var(--text-muted)]">سرور فعال</span>
           </div>
-          <span class="text-[10px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            وضعیت شبکه: آنلاین ۱۰۰٪
-          </span>
+          <?php if ($renewalCount): ?>
+            <a href="#dashboard-renewals" class="mt-1 block text-[11px] font-bold text-[var(--accent-vivid)] underline underline-offset-2">
+              <?= PersianDate::digits((string)$renewalCount) ?> سرویس در نوبت تمدید
+            </a>
+          <?php else: ?>
+            <span class="mt-1 block text-[11px] font-semibold text-[var(--text-secondary)]">سررسید نزدیکی ندارید</span>
+          <?php endif; ?>
         </div>
       </div>
 
@@ -78,7 +81,7 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
             <span class="text-xs font-bold text-[var(--text-muted)]">تیکت باز</span>
           </div>
           <span class="text-[10px] text-[var(--text-muted)] font-semibold mt-1 block">
-            <?= $ticketsCount > 0 ? 'در انتظار بررسی کارشناس' : 'پشتیبانی ۲۴ ساعته VIP' ?>
+            پشتیبانی ۲۴ ساعته
           </span>
         </div>
       </div>
