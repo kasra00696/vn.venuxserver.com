@@ -6,6 +6,7 @@ use VnServer\Core\PricingEngine;
 use VnServer\Core\PageWindow;
 use VnServer\Core\RenewalPayment;
 use VnServer\Core\Router;
+use VnServer\Core\ServiceCancellation;
 
 final class ServiceController extends ClientController
 {
@@ -15,9 +16,10 @@ final class ServiceController extends ClientController
 
         $window = new PageWindow($_GET['page'] ?? null);
         $services = $window->rows($this->db->fetchAll("
-            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.cancel_policy
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, " . ServiceCancellation::POLICY_COLUMN . "
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
+            " . ServiceCancellation::POLICY_JOINS . "
             WHERE s.user_id = ? AND s.status <> 'terminated'
             ORDER BY s.id DESC " . $window->limitSql(), [$userId]));
 
@@ -34,9 +36,10 @@ final class ServiceController extends ClientController
         $serviceId = (int)($params['id'] ?? 0);
 
         $service = $this->db->fetchOne("
-            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config, p.cancel_policy
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config, " . ServiceCancellation::POLICY_COLUMN . "
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
+            " . ServiceCancellation::POLICY_JOINS . "
             WHERE s.id = ? AND s.user_id = ? AND s.status <> 'terminated'
         ", [$serviceId, $userId]);
 
@@ -90,9 +93,9 @@ final class ServiceController extends ClientController
                 error_log("Renewal estimate unavailable for service $serviceId");
             }
         }
-        $canCancel = \VnServer\Core\ServiceCancellation::customerAllowed($service);
+        $canCancel = ServiceCancellation::customerAllowed($service);
         $refund = $canCancel && $service['cancel_policy'] === 'refund'
-            ? (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))->quote($service)['amount'] : 0;
+            ? (new ServiceCancellation($this->db, $this->coreBridge))->quote($service)['amount'] : 0;
         $page = \VnServer\Core\ServicePage::for($service['module'], $this->db);
         header('Cache-Control: no-store');
         extract($page->context($moduleInstance, $service, $userId), EXTR_SKIP);
@@ -105,7 +108,7 @@ final class ServiceController extends ClientController
         \VnServer\Core\Csrf::check();
         $id = (int)$params['id'];
         try {
-            $_SESSION['flash_success'] = (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))
+            $_SESSION['flash_success'] = (new ServiceCancellation($this->db, $this->coreBridge))
                 ->cancel($id, $user, 0, $_POST);
             header('Location: /client/services', true, 303);
         } catch (\DomainException $error) {

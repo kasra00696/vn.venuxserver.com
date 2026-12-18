@@ -389,6 +389,7 @@ final class ProductController extends AdminController
         $sortOrder   = (int)($_POST['sort_order'] ?? 0);
         $isActive    = isset($_POST['is_active']) ? 1 : 0;
         $allowCustom = !empty($_POST['allow_custom_specs']);
+        $customCancelPolicy = $_POST['custom_cancel_policy'] ?? '';
         $module      = $_POST['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug();
         $serverId    = (int)($_POST['server_id'] ?? 0) ?: null;
         $presetId    = $allowCustom ? ((int)($_POST['custom_preset_id'] ?? 0) ?: null) : null;
@@ -409,6 +410,9 @@ final class ProductController extends AdminController
                 'SELECT id FROM vn_pricing_templates WHERE id = ? AND is_active = 1', [$templateId]
             ))) {
                 throw new \DomainException('برای سفارش اختصاصی، ماژول و الگوی نرخ فعال انتخاب کنید.');
+            }
+            if ($allowCustom && !in_array($customCancelPolicy, ['', 'admin', 'cancel', 'refund'], true)) {
+                throw new \DomainException('روش لغو سرویس سفارشی نامعتبر است.');
             }
             $settings = $allowCustom ? CustomBuild::fromForm($_POST, $module) : [];
             if ($allowCustom) {
@@ -447,6 +451,9 @@ final class ProductController extends AdminController
         ];
 
         $editing = (bool)$id;
+        if ($allowCustom) {
+            $data['custom_cancel_policy'] = $customCancelPolicy === '' ? null : $customCancelPolicy;
+        }
         $this->db->beginTransaction();
         try {
             if ($editing) {

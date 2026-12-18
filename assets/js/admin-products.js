@@ -45,6 +45,7 @@ function openNewGroupModal() {
   document.getElementById('group_module').value = productDefaultModule;
   document.getElementById('group_server_id').value = '';
   document.getElementById('group_custom_preset_id').value = '';
+  document.getElementById('group_custom_cancel_policy').value = '';
   loadGroupCustomSettings({});
   refreshGroupCustomFields();
   document.getElementById('group_sort_order').value = '0';
@@ -73,6 +74,7 @@ function editGroup(g) {
   refreshGroupCustomFields();
   document.getElementById('group_server_id').value = g.server_id || '';
   document.getElementById('group_custom_preset_id').value = g.custom_preset_id || '';
+  document.getElementById('group_custom_cancel_policy').value = g.custom_cancel_policy || '';
   loadGroupCustomSettings(typeof g.custom_settings === 'string' ? JSON.parse(g.custom_settings) : (g.custom_settings || {}), g.module);
   refreshGroupCustomFields();
   document.getElementById('group_sort_order').value = g.sort_order || 0;

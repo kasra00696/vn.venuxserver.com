@@ -97,6 +97,13 @@
             <?php endforeach; ?>
           </select>
           <p class="text-[var(--text-secondary)]"><span id="group-base-summary"></span> مقادیر زیر فقط برای سفارش‌های اختصاصی این گروه ذخیره می‌شوند.</p>
+          <label for="group_custom_cancel_policy" class="font-bold block">لغو سرویس سفارشی</label>
+          <select name="custom_cancel_policy" id="group_custom_cancel_policy" class="panel-field w-full">
+            <option value="">طبق تنظیم محصول</option>
+            <option value="admin">فقط مدیر</option>
+            <option value="cancel">لغو توسط مشتری پس از فعال‌سازی، بدون بازپرداخت</option>
+            <option value="refund">لغو توسط مشتری پس از فعال‌سازی، با بازپرداخت روزشمار</option>
+          </select>
           <label for="group-custom-url" class="font-bold block">آدرس ساخت سرویس اختصاصی</label>
           <div class="flex flex-wrap items-center gap-2">
             <input id="group-custom-url" type="text" dir="ltr" readonly class="panel-field grow min-w-0">

@@ -40,6 +40,7 @@ final class SchemaMigrations
                 },
                 13 => fn() => $this->ensureColumns('vn_module_servers', ['custom_disk_type' => "ENUM('ssd','nvme') NULL"]),
                 14 => fn() => $this->ensureColumns('vn_discounts', ['custom_order_only' => 'TINYINT(1) NOT NULL DEFAULT 0']),
+                15 => fn() => $this->ensureColumns('vn_product_groups', ['custom_cancel_policy' => 'VARCHAR(16) NULL']),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

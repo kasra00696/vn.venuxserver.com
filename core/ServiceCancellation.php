@@ -3,6 +3,15 @@ namespace VnServer\Core;
 
 final class ServiceCancellation
 {
+    // Use the group recorded at checkout even if an admin moves the base plan.
+    public const POLICY_JOINS = "LEFT JOIN vn_orders cancellation_order ON cancellation_order.id = s.order_id
+        LEFT JOIN vn_product_groups cancellation_group
+            ON JSON_UNQUOTE(JSON_EXTRACT(s.specs, '$.is_custom')) IN ('true', '1')
+            AND cancellation_group.id = COALESCE(
+                NULLIF(JSON_UNQUOTE(JSON_EXTRACT(cancellation_order.product_snapshot, '$.group_id')), 'null'), p.group_id
+            )";
+    public const POLICY_COLUMN = 'COALESCE(cancellation_group.custom_cancel_policy, p.cancel_policy) AS cancel_policy';
+
     public function __construct(private Database $db, private VenuxCoreBridge $bridge) {}
 
     public static function remaining(int $paid, string $start, string $end, string $today): int
@@ -162,7 +171,9 @@ final class ServiceCancellation
             throw new \DomainException('روش لغو را انتخاب کنید.');
         }
         if (!$staff) {
-            $policy = $this->db->fetchColumn('SELECT cancel_policy FROM vn_products WHERE id = ? FOR UPDATE', [$service['product_id']]);
+            $policy = $this->db->fetchColumn('SELECT ' . self::POLICY_COLUMN . '
+                FROM vn_services s JOIN vn_products p ON p.id = s.product_id
+                ' . self::POLICY_JOINS . ' WHERE s.id = ? FOR UPDATE', [$id]);
             if (!self::customerAllowed($service + ['cancel_policy' => $policy]) || $policy !== $mode) {
                 throw new \DomainException('لغو با این روش برای سرویس شما مجاز نیست.');
             }
