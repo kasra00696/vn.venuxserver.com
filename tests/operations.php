@@ -132,6 +132,17 @@ check(str_contains($serviceDetail, 'id="reconcile-title"') && str_contains($serv
     && !str_contains($serviceDetail, 'name="reference"') && !str_contains($serviceDetail, 'onTerminate'), 'plain-language reconciliation form');
 $db->update('vn_services', ['pending_operation' => null], 'id = ?', [$serviceId]);
 renderPage('/admin/health', (new Admin\SystemController())->health(...));
+$db->insert('vn_invoices', [
+    'invoice_number' => 'INV-ORD-HISTORY', 'user_id' => 7, 'order_id' => $historicalOrder,
+    'type' => 'new_service', 'description' => 'Order ORD-HISTORY', 'amount_irr' => 0,
+    'status' => 'paid', 'payment_method' => 'free', 'due_date' => '2026-12-05',
+]);
+$invoiceService = $db->insert('vn_services', ['module' => 'manual', 'server_name' => 'Invoice preview service'] + $baseService);
+$payableInvoice = $db->insert('vn_invoices', [
+    'invoice_number' => 'INV-REN-PREVIEW', 'user_id' => 7, 'service_id' => $invoiceService,
+    'type' => 'renewal', 'description' => 'تمدید سرویس Invoice preview service', 'amount_irr' => 2500000,
+    'status' => 'unpaid', 'due_date' => $baseService['next_due_date'],
+]);
 $_SESSION['flash_error'] = '<client notice>';
 $invoices = renderPage('/client/invoices', (new Client\BillingController())->invoices(...));
 check(str_contains($invoices, 'client-billing.css') && str_contains($invoices, 'id="invoice-list"')
@@ -139,6 +150,13 @@ check(str_contains($invoices, 'client-billing.css') && str_contains($invoices, '
     && substr_count($invoices, 'href="/client/invoices" aria-current="page"') === 2, 'separate invoices page and billing navigation');
 check(str_contains($invoices, '&lt;client notice&gt;') && !isset($_SESSION['flash_error'])
     && str_contains($invoices, '/assets/js/panel-theme.js'), 'shared client messages and theme');
+check(str_contains($invoices, '<h2><bdi>' . $productName . '</bdi></h2>')
+    && str_contains($invoices, 'بدون نیاز به پرداخت') && !str_contains($invoices, 'Order ORD-HISTORY')
+    && preg_match('~<details class="invoice-details">(?:(?!</details>).)*INV-ORD-HISTORY~s', $invoices) === 1,
+    'free historical invoice shows the product, with its full number in expandable details');
+check(str_contains($invoices, 'action="/client/invoices/' . $payableInvoice . '/pay"')
+    && str_contains($invoices, 'name="csrf" value="' . $_SESSION['renewal_csrf'] . '"')
+    && str_contains($invoices, 'href="/client/invoices?status=unpaid"'), 'renewal payment and unpaid filter remain available');
 $terminatedOrder = $db->insert('vn_orders', [
     'order_number' => 'ORD-TERMINATED', 'user_id' => 7, 'product_id' => $product['id'],
     'specs' => '{}', 'subtotal_irr' => 0, 'total_amount_irr' => 0, 'status' => 'completed',

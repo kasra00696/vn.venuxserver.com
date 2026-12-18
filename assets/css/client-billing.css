@@ -11,7 +11,7 @@
   border-radius: 1.125rem;
   background: var(--bg-card);
 }
-.billing-header, .billing-panel-header, .billing-wallet, .billing-filter, .billing-links {
+.billing-header, .billing-panel-header, .billing-wallet {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -20,9 +20,6 @@
 .billing-header, .billing-panel-header { justify-content: space-between; padding: 1rem 1.25rem; }
 .billing-header { padding-block: 1.25rem; }
 .billing-header h1 { font-size: clamp(1.2rem, 2.4vw, 1.75rem); line-height: 1.4; }
-.billing-links { margin-block-start: .55rem; font-size: .85rem; color: var(--accent-vivid); }
-.billing-links a, .billing-button { font-weight: 750; }
-.billing-links a:hover { text-decoration: underline; }
 .billing-wallet {
   padding: .6rem .8rem;
   border: 1px solid var(--border-subtle);
@@ -33,7 +30,6 @@
 .billing-wallet strong { font-size: 1rem; }
 .billing-panel { scroll-margin-block-start: 5.5rem; }
 .billing-panel-header h2 { font-size: 1.05rem; font-weight: 800; }
-.billing-filter { align-items: end; font-size: .85rem; }
 .billing-button {
   display: inline-flex;
   align-items: center;
@@ -46,22 +42,91 @@
   background: var(--bg-card);
   cursor: pointer;
   font-size: .81rem;
+  font-weight: 750;
   text-align: center;
 }
 .billing-button:hover { border-color: var(--accent-vivid); }
 .billing-button-primary { border-color: transparent; background: var(--accent-vivid-soft); }
-.billing-page a:focus-visible, .billing-page button:focus-visible, .billing-page select:focus-visible,
-.billing-table-wrap:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: -2px; }
+.billing-page :is(a, button, summary):focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: -2px; }
 
-.billing-table-wrap { overflow-x: auto; }
-.billing-table { width: 100%; min-width: 47rem; text-align: start; font-size: .85rem; }
-.billing-table :is(th, td) { padding: .7rem .75rem; text-align: start; overflow-wrap: anywhere; }
-.billing-table th:first-child, .billing-table td:first-child { padding-inline-start: 1.25rem; }
-.billing-table th:last-child, .billing-table td:last-child { padding-inline-end: 1.25rem; }
-.billing-table th, .billing-order-columns { background: var(--bg-surface); color: var(--text-secondary); font-size: .78rem; }
-.billing-table td:first-child { max-width: 13rem; }
-.billing-panel > nav { padding: 1rem 1.25rem; border-block-start: 1px solid var(--border-subtle); }
+.billing-order-columns { background: var(--bg-surface); color: var(--text-secondary); font-size: .78rem; }
+.billing-panel > nav:not(.invoice-filters) { padding: 1rem 1.25rem; border-block-start: 1px solid var(--border-subtle); }
 .billing-empty { padding: 1.25rem; color: var(--text-secondary); text-align: center; }
+
+.invoice-page { max-width: 64rem; }
+.invoice-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: .75rem 1.25rem;
+}
+.invoice-filters a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .35rem .65rem;
+  border-radius: .65rem;
+  color: var(--text-secondary);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.invoice-filters a:hover { background: var(--bg-surface); }
+.invoice-filters a[aria-current="true"] { color: var(--accent-vivid); background: var(--accent-vivid-soft); font-weight: 800; }
+.invoice-entry {
+  padding: .95rem 1.25rem .45rem;
+  border-block-start: 1px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+}
+.invoice-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 8rem);
+  grid-template-areas: "service total date" "service total pay";
+  align-items: center;
+  column-gap: 1.25rem;
+}
+.invoice-service { grid-area: service; }
+.invoice-service h2 { font-size: 1rem; font-weight: 800; }
+.invoice-total { grid-area: total; display: grid; justify-items: start; gap: .3rem; }
+.invoice-total strong { font-size: 1rem; }
+.invoice-date { grid-area: date; }
+.invoice-muted { color: var(--text-secondary); font-size: .8rem; }
+.invoice-date time { display: block; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.invoice-payment { grid-area: pay; margin-block-start: .5rem; }
+.invoice-pay-button { min-height: 2.75rem; color: white; background: var(--accent-vivid); }
+.invoice-pay-button:hover { filter: brightness(.9); }
+.invoice-details summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: .65rem .2rem;
+  color: var(--accent-vivid);
+  font-size: .8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.invoice-details dl {
+  display: grid;
+  gap: .55rem;
+  margin-block-end: .45rem;
+  padding: .75rem;
+  border-radius: .65rem;
+  background: var(--bg-surface);
+  font-size: .8rem;
+}
+.invoice-details dt { color: var(--text-secondary); }
+.invoice-details dd { margin-block-start: .15rem; }
+
+@media (max-width: 42rem) {
+  .invoice-filters, .invoice-entry { padding-inline: .85rem; }
+  .invoice-summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+    grid-template-areas: "service total" "date total" "pay pay";
+    gap: .45rem .65rem;
+  }
+  .invoice-total { align-self: start; justify-items: end; text-align: end; }
+  .invoice-date time { display: inline-block; margin-inline-start: .2rem; }
+  .invoice-payment button { width: 100%; }
+  .invoice-page .billing-wallet { width: 100%; justify-content: space-between; }
+}
 
 .billing-order, .billing-order-columns {
   display: grid;

@@ -90,9 +90,12 @@ final class BillingController extends ClientController
         $status = is_string($_GET['status'] ?? null) && in_array($_GET['status'], ['paid', 'unpaid', 'cancelled', 'refunded'], true)
             ? $_GET['status'] : '';
         $invoices = $page->rows($this->db->fetchAll("
-            SELECT i.*, s.server_name, s.status AS service_status, s.next_due_date, s.suspend_reason, s.is_recurring, s.pending_operation
+            SELECT i.*, s.server_name, s.status AS service_status, s.next_due_date, s.suspend_reason,
+                   s.is_recurring, s.pending_operation, p.name AS product_name
             FROM vn_invoices i
-            LEFT JOIN vn_services s ON i.service_id = s.id
+            LEFT JOIN vn_services s ON i.service_id = s.id AND s.user_id = i.user_id
+            LEFT JOIN vn_orders o ON i.order_id = o.id AND o.user_id = i.user_id
+            LEFT JOIN vn_products p ON p.id = COALESCE(s.product_id, o.product_id)
             WHERE i.user_id = ? AND (? = '' OR i.status = ?)
             ORDER BY i.id DESC " . $page->limitSql(), [$userId, $status, $status]));
 
