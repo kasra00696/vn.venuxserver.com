@@ -79,7 +79,7 @@ $isBillingSectionActive = isset($billingLinks[$billingPath]);
     <button aria-controls="<?= $menuId ?>-billing-menu" aria-expanded="<?= $isBillingSectionActive ? 'true' : 'false' ?>" data-accordion-chevron="<?= $menuId ?>-billing-chevron" type="button" class="w-full flex items-center justify-between <?= $desktopMenu ? 'px-3.5 py-3' : 'p-3' ?> <?= $isBillingSectionActive ? 'bg-[var(--accent-vivid-soft)] text-[var(--accent-vivid)] font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> transition-colors cursor-pointer text-right">
       <span class="flex items-center gap-3">
         <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-        <span>پرداخت‌ها و فاکتورها</span>
+        <span>مالی</span>
       </span>
       <svg aria-hidden="true" id="<?= $menuId ?>-billing-chevron" class="w-3.5 h-3.5 transition-transform duration-200 <?= $isBillingSectionActive ? 'rotate-180' : '' ?>" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"></path></svg>
     </button>
