@@ -416,7 +416,7 @@ class OrderController
             $this->result(false, 'شناسه پرداخت معتبر نیست.', '/client/invoices', 400);
         }
         if (str_starts_with($number, 'INV-REN-')) {
-            (new ClientController())->confirmRenewal($number, $invoice);
+            (new Client\BillingController())->confirmRenewal($number, $invoice);
         }
         if (preg_match('/^WALLET-[a-f0-9]{32}$/D', $number) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)) {
             header('Location: /client/wallet/topup?' . http_build_query(['order' => $number, 'invoice' => $invoice]), true, 303);

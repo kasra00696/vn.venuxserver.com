@@ -4,6 +4,7 @@ namespace VnServer\Controllers\Client;
 
 use VnServer\Core\PricingEngine;
 use VnServer\Core\PageWindow;
+use VnServer\Core\RenewalPayment;
 use VnServer\Core\Router;
 
 final class ServiceController extends ClientController
@@ -67,15 +68,23 @@ final class ServiceController extends ClientController
 
         $renewalInfo = null;
         if ($service['is_recurring']) {
-            $invoice = $this->db->fetchOne("SELECT amount_irr, status FROM vn_invoices WHERE service_id = ? AND user_id = ?
-                AND due_date = ? AND type = 'renewal' AND status IN ('unpaid','paid') ORDER BY id DESC LIMIT 1",
+            $invoice = $this->db->fetchOne("SELECT id, amount_irr, status, due_date FROM vn_invoices WHERE service_id = ? AND user_id = ?
+                AND due_date = ? AND type = 'renewal' AND status IN ('unpaid','paid')
+                ORDER BY (status = 'paid') DESC, id DESC LIMIT 1",
                 [$serviceId, $userId, $service['next_due_date']]);
             try {
                 $quote = $invoice ? null : (new PricingEngine())->renewalQuote($service);
                 if ($invoice || PricingEngine::payable($quote['total_irr'], $quote['is_free'])) {
-                    $renewalInfo = ['amount' => $invoice['amount_irr'] ?? $quote['total_irr'],
-                        'label' => $invoice ? ($invoice['status'] === 'paid' ? 'پرداخت شده، در انتظار اعمال' : 'فاکتور تمدید')
-                            : ($service['renewal_override_irr'] !== null ? 'نرخ ثابت تمدید' : 'برآورد تمدید با نرخ امروز')];
+                    $renewalInfo = [
+                        'amount' => $invoice['amount_irr'] ?? $quote['total_irr'],
+                        'status' => $invoice ? ($invoice['status'] === 'paid' ? 'پرداخت‌شده، در انتظار اعمال تمدید' : 'فاکتور این دوره صادر شده است')
+                            : ($service['renewal_override_irr'] !== null ? 'نرخ ثابت تمدید' : 'برآورد با نرخ امروز'),
+                    ];
+                    if ($invoice && $invoice['status'] === 'unpaid' && PricingEngine::payable((int)$invoice['amount_irr'], false)
+                        && RenewalPayment::eligible($invoice + ['service_status' => $service['status']] + $service)) {
+                        $renewalInfo['pay_invoice_id'] = (int)$invoice['id'];
+                        $renewalInfo['csrf'] = $_SESSION['renewal_csrf'] ??= bin2hex(random_bytes(32));
+                    }
                 }
             } catch (\Throwable $error) {
                 error_log("Renewal estimate unavailable for service $serviceId");

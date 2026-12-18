@@ -201,27 +201,38 @@ require_once __DIR__ . '/layout/header.php';
     <!-- Right Column: Billing & Renewal (Span 4) -->
     <div class="lg:col-span-4 space-y-6">
       
-      <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
-        <h3 class="text-sm font-bold text-[var(--text-primary)] pb-2 border-b border-[var(--border-subtle)]">
-          وضعیت تمدید و صورتحساب
-        </h3>
+      <section class="vn-renewal-card" aria-labelledby="service-renewal-title">
+        <h2 id="service-renewal-title">تمدید و صورتحساب</h2>
 
         <?php if (!$service['is_recurring']): ?>
           <p>خرید یک‌باره · این سرویس تمدید دوره‌ای ندارد.</p>
         <?php else: ?>
-          <div class="vn-focus">
-            <span>سررسید <bdi><?= PersianDate::display($service['next_due_date']) ?></bdi> · دورهٔ <?= (int)(\VnServer\Core\PricingEngine::BILLING_CYCLES[$service['billing_cycle']]['months'] ?? 1) ?> ماهه</span>
+          <dl class="vn-renewal-facts">
+            <div><dt>سررسید</dt><dd><bdi><?= PersianDate::display($service['next_due_date']) ?></bdi></dd></div>
+            <div><dt>دورهٔ تمدید</dt><dd><?= (int)(\VnServer\Core\PricingEngine::BILLING_CYCLES[$service['billing_cycle']]['months'] ?? 1) ?> ماهه</dd></div>
+          </dl>
+          <div class="vn-renewal-price">
             <?php if ($renewalInfo): ?>
-              <strong><?= $renewalInfo['label'] ?> · <?= number_format($renewalInfo['amount'] / 10) ?> تومان</strong>
-            <?php else: ?><span>برای استعلام مبلغ با پشتیبانی تماس بگیرید.</span><?php endif; ?>
-            <?php if ($service['status'] === 'suspended' && $service['suspend_reason'] !== 'billing_overdue'): ?>
-              <a href="/client/tickets/new">پیگیری تعلیق با پشتیبانی</a>
+              <span>قیمت تمدید</span>
+              <strong><?= number_format(intdiv((int)$renewalInfo['amount'], 10)) ?> تومان</strong>
+              <small><?= $renewalInfo['status'] ?></small>
             <?php else: ?>
-              <a href="/client/invoices">مشاهدهٔ فاکتورها و پرداخت تمدید</a>
+              <p>برای استعلام مبلغ تمدید با پشتیبانی تماس بگیرید.</p>
             <?php endif; ?>
           </div>
+          <?php if (isset($renewalInfo['pay_invoice_id'])): ?>
+            <form method="post" action="/client/invoices/<?= $renewalInfo['pay_invoice_id'] ?>/pay">
+              <input type="hidden" name="csrf" value="<?= htmlspecialchars($renewalInfo['csrf']) ?>">
+              <button type="submit" class="vn-renewal-pay">پرداخت فاکتور تمدید</button>
+            </form>
+          <?php endif; ?>
+          <?php if ($service['status'] === 'suspended' && $service['suspend_reason'] !== 'billing_overdue'): ?>
+            <a href="/client/tickets/new">پیگیری تعلیق با پشتیبانی</a>
+          <?php else: ?>
+            <a href="/client/invoices">مشاهدهٔ فاکتورها</a>
+          <?php endif; ?>
         <?php endif; ?>
-      </div>
+      </section>
 
     </div>
 

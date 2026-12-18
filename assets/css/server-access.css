@@ -1,10 +1,46 @@
-.vn-access-card {
+.vn-access-card, .vn-renewal-card {
     padding: clamp(14px, 3vw, 24px);
     border: 1px solid var(--border-subtle);
     border-radius: 20px;
     background: var(--bg-card);
     color: var(--text-primary);
 }
+.vn-renewal-card { display: grid; gap: 12px; }
+.vn-renewal-card h2 {
+    padding-block-end: 10px;
+    border-block-end: 1px solid var(--border-subtle);
+    font-size: .95rem;
+    font-weight: 800;
+}
+.vn-renewal-facts { display: grid; gap: 6px; font-size: .8rem; }
+.vn-renewal-facts > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.vn-renewal-facts dt, .vn-renewal-price small, .vn-renewal-card p { color: var(--text-secondary); }
+.vn-renewal-price {
+    display: grid;
+    gap: 3px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--bg-surface);
+    font-size: .82rem;
+}
+.vn-renewal-price strong { font-size: 1.1rem; font-weight: 800; overflow-wrap: anywhere; }
+.vn-renewal-pay {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--accent-vivid);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+[data-theme="navy"] .vn-renewal-pay { color: #061827; }
+.vn-renewal-pay:hover { filter: brightness(.92); }
+.vn-renewal-card a { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; color: var(--accent-vivid); font-size: .8rem; font-weight: 700; }
+.vn-renewal-card a:hover { text-decoration: underline; }
 .vn-access-heading {
     display: flex;
     align-items: center;
