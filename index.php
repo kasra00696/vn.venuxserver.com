@@ -26,6 +26,7 @@ require_once __DIR__ . '/core/bootstrap.php';
 
 use VnServer\Core\Router;
 use VnServer\Core\PublicSite;
+use VnServer\Core\ClientSessions;
 
 $publicLanding = false;
 try {
@@ -42,8 +43,11 @@ try {
         ]);
     }
 
-    if ($publicLanding && session_status() === PHP_SESSION_ACTIVE) {
-        session_write_close();
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        ClientSessions::refreshCurrent();
+        if ($publicLanding) {
+            session_write_close();
+        }
     }
 
     $router = new Router();

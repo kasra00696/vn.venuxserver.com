@@ -4,6 +4,7 @@ namespace VnServer\Controllers\Client;
 
 use VnServer\Core\Csrf;
 use VnServer\Core\AccountCaptcha;
+use VnServer\Core\ClientSessions;
 
 final class AuthController extends ClientController
 {
@@ -230,6 +231,7 @@ final class AuthController extends ClientController
                     return;
                 }
                 if ($step === 'complete_reset') {
+                    (new ClientSessions($this->db))->forgetCurrent();
                     unset($_SESSION['account_reset'], $_SESSION['venux_user'], $_SESSION['venux_token'],
                         $_SESSION['venux_core_sso_confirmed_at'], $_SESSION['wallet_topups']);
                     $_SESSION['account_notice'] = 'رمز عبور تغییر کرد. با رمز جدید وارد شوید.';
@@ -309,9 +311,13 @@ final class AuthController extends ClientController
         $res = $this->coreBridge->verifyToken($token);
         if (!empty($res['success']) && !empty($res['user']['id'])) {
             session_regenerate_id(true);
+            $sessions = new ClientSessions($this->db);
+            $sessions->forgetCurrent();
+            $signedInAt = time();
+            $sessions->open((int)$res['user']['id'], $signedInAt);
             unset($_SESSION['account_reset'], $_SESSION['wallet_topups'], $_SESSION['csrf'],
                 $_SESSION['venux_sso_paused'], $_SESSION['venux_sso_flows'], $_SESSION['venux_handoff']);
-            $_SESSION['venux_core_sso_confirmed_at'] = time();
+            $_SESSION['venux_core_sso_confirmed_at'] = $signedInAt;
             $_SESSION['venux_token'] = $token;
             $_SESSION['venux_user']  = $res['user'];
             try {
@@ -338,6 +344,7 @@ final class AuthController extends ClientController
     public function logout(): void
     {
         Csrf::check();
+        (new ClientSessions($this->db))->forgetCurrent();
         $_SESSION = ['venux_sso_paused' => true];
         session_regenerate_id(true);
         header('Location: /');

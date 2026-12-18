@@ -30,6 +30,7 @@ final class SchemaMigrations
                 5 => $this->operations(...),
                 6 => $this->cancellation(...),
                 7 => fn() => $this->ensureColumns('vn_products', ['archived_at' => 'DATETIME NULL']),
+                8 => $this->addClientSessions(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -47,6 +48,21 @@ final class SchemaMigrations
             $this->pdo->query("SELECT RELEASE_LOCK(CONCAT('vnserver:', SHA1(DATABASE())))");
         }
         return $applied;
+    }
+
+    private function addClientSessions(): void
+    {
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS vn_client_sessions (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            user_id BIGINT UNSIGNED NOT NULL,
+            device VARCHAR(80) NOT NULL,
+            ip_address VARCHAR(45) NULL,
+            created_at BIGINT UNSIGNED NOT NULL,
+            last_seen_at BIGINT UNSIGNED NOT NULL,
+            expires_at BIGINT UNSIGNED NOT NULL,
+            INDEX (user_id, expires_at),
+            INDEX (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     }
 
     private function cancellation(): void

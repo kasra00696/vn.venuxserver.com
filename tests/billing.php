@@ -1,6 +1,6 @@
 <?php
 // Start php -S 127.0.0.1:34928 tests/provider.php, then php tests/billing.php <local disposable MariaDB port>.
-use VnServer\Core\{AdminServiceSettings, Database, OrderDelivery, OrderPlacement, OrderQuote, PricingEngine,
+use VnServer\Core\{AdminServiceSettings, ClientSessions, Database, OrderDelivery, OrderPlacement, OrderQuote, PricingEngine,
     RenewalPayment, SchemaMigrations, ServiceOperation, VenuxCoreBridge};
 
 if (PHP_SAPI !== 'cli' || empty($argv[1])) exit(2);
@@ -55,11 +55,36 @@ register_shutdown_function(static function () use ($pdo, $name) {
 });
 $pdo->exec("USE $name");
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === [1,2,3,4,5,6,7] && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === [1,2,3,4,5,6,7,8] && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
 $reflection->getProperty('instance')->setValue(null, $db);
+$sessions = new ClientSessions($db);
+$_SESSION = ['venux_user' => ['id' => 7], 'venux_core_sso_confirmed_at' => time(), 'venux_token' => 'fixture'];
+ClientSessions::refreshCurrent();
+$firstSession = $_SESSION;
+$firstId = ClientSessions::currentId();
+unset($_SESSION['venux_client_session_id']);
+ClientSessions::refreshCurrent();
+$secondId = ClientSessions::currentId();
+check($firstId > 0 && $secondId !== $firstId
+    && array_map('intval', array_column($sessions->activeFor(7), 'id')) === [$secondId, $firstId],
+    'existing browser sessions are registered and current session appears first');
+check(!$sessions->revoke(8, $firstId) && !$sessions->activeFor(8) && $sessions->revoke(7, $firstId),
+    'session listing and revocation are scoped to the account');
+$secondSession = $_SESSION;
+$_SESSION = $firstSession;
+ClientSessions::refreshCurrent();
+check(!isset($_SESSION['venux_user']) && !isset($_SESSION['venux_token']) && !empty($_SESSION['venux_sso_paused']),
+    'revoked browser loses portal access and silent SSO is paused');
+$_SESSION = $secondSession;
+ClientSessions::refreshCurrent();
+check(ClientSessions::currentId() === $secondId && count($sessions->activeFor(7)) === 1,
+    'the other browser remains signed in');
+$sessions->forgetCurrent();
+$_SESSION = [];
+check(!$sessions->activeFor(7), 'signing out removes the current browser from the list');
 $http = new VenuxCoreBridge();
 check((new RenewalPayment($db, $http))->status(['invoice_number'=>'INV-REN-LOCAL',
     'amount_irr'=>100000, 'core_invoice_num'=>'expired'], true) === 'expired_unpaid', 'Core expiry verification HTTP contract');

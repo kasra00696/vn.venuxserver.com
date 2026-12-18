@@ -95,4 +95,9 @@
     <span>مشخصات من</span>
   </a>
 
+  <a href="/client/sessions"<?= $currentUri === '/client/sessions' ? ' aria-current="page"' : '' ?> class="<?= $desktopMenu ? 'w-full px-3.5 py-3' : 'p-3' ?> flex items-center gap-3 rounded-2xl <?= $currentUri === '/client/sessions' ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> text-right transition-colors">
+    <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path d="M8 21h8m-4-4v4"></path></svg>
+    <span>نشست‌ها</span>
+  </a>
+
 </nav>

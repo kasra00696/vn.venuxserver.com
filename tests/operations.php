@@ -168,6 +168,12 @@ require dirname(__DIR__) . '/routes/auth.php';
 require dirname(__DIR__) . '/routes/client.php';
 require dirname(__DIR__) . '/routes/admin.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
+\VnServer\Core\ClientSessions::refreshCurrent();
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$sessionPage = renderPage('/client/sessions', $router->dispatch(...));
+check(substr_count($sessionPage, 'href="/client/sessions" aria-current="page"') === 2
+    && str_contains($sessionPage, 'نشست فعلی') && str_contains($sessionPage, 'action="/auth/logout"'),
+    'sessions page highlights both menus and provides current-session logout');
 foreach ([
     '/configure' => 'GET',
     '/configure/vps' => 'GET',

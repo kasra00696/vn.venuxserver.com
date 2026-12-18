@@ -33,3 +33,6 @@ $router->get('/client/news/{id}', [Client\NewsController::class, 'newsDetail']);
 // مشخصات و پروفایل کاربر (مشخصات من)
 $router->get('/client/profile', [Client\ProfileController::class, 'profile']);
 $router->post('/client/profile', [Client\ProfileController::class, 'updateProfile']);
+
+$router->get('/client/sessions', [Client\SessionController::class, 'sessions']);
+$router->post('/client/sessions/revoke', [Client\SessionController::class, 'revoke']);

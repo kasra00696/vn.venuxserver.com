@@ -69,6 +69,7 @@ foreach ($db->fetchAll("SELECT id FROM vn_services WHERE status = 'terminated'
 }
 $delivery->expireReservations();
 $db->query('DELETE FROM vn_login_limits WHERE expires_at <= NOW() LIMIT 500');
+$db->query('DELETE FROM vn_client_sessions WHERE expires_at <= UNIX_TIMESTAMP() LIMIT 500');
 $fresh = $db->fetchAll("SELECT * FROM vn_orders WHERE (check_after IS NULL OR check_after <= NOW())
     AND delivery_state IS NULL AND ((status = 'pending_payment' AND (core_invoice_num IS NOT NULL OR payment_method = 'free'))
     OR (status IN ('processing','failed') AND core_invoice_num IS NOT NULL AND payment_method = 'gateway'))
