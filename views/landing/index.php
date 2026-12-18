@@ -90,6 +90,32 @@ foreach ($catalog as $familyKey => $group) {
   </div>
 </section>
 
+<section class="vn-section" aria-labelledby="venux-sites-title">
+  <h2 id="venux-sites-title">سایت‌های مجموعهٔ ونوکس</h2>
+  <div class="vn-guide-grid">
+    <a class="vn-guide-tile" href="https://mc.venuxserver.com/">
+      <span class="vn-icon-chip"><?= $icon('game') ?></span>
+      <h3>سرور عمومی ماینکرفت <?= $icon('external') ?></h3>
+      <p>سایت سرور عمومی ماینکرفت ونوکس</p>
+    </a>
+    <a class="vn-guide-tile" href="https://vstorage.venuxserver.com/">
+      <span class="vn-icon-chip"><?= $icon('disk') ?></span>
+      <h3><bdi>VStorage</bdi> <?= $icon('external') ?></h3>
+      <p>سرویس ذخیره‌سازی ونوکس</p>
+    </a>
+    <div class="vn-guide-tile">
+      <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
+      <h3>ونوکس مارکت</h3>
+      <p>در حال راه‌اندازی</p>
+    </div>
+    <a class="vn-guide-tile" href="https://gametracker.ir/">
+      <span class="vn-icon-chip"><?= $icon('server') ?></span>
+      <h3><bdi>GameTracker.ir</bdi> <?= $icon('external') ?></h3>
+      <p>ردیاب سرورهای بازی</p>
+    </a>
+  </div>
+</section>
+
 <section class="vn-section" aria-labelledby="why-venux-title">
   <h2 id="why-venux-title">چرا ونوکس سرور؟</h2>
   <div class="vn-guide-grid vn-guide-three vn-home-benefits">
