@@ -25,13 +25,6 @@ $serviceSummaries = [
     'sinusbot' => 'برای پخش خودکار موسیقی در کانال صوتی، شرایط میزبانی بات را بررسی کنید.',
     'database' => 'برای نگهداری داده‌های سایت یا بازی، شرایط میزبانی موتور پایگاه دادهٔ موردنیازتان را بررسی کنید.',
 ];
-$serviceImageDescriptions = [
-    'cs16' => 'صحنه‌ای از بازی کانتر استرایک ۱٫۶',
-    'cs2' => 'شخصیت‌های بازی کانتر استرایک ۲',
-    'minecraft' => 'چشم‌انداز بلوکی بازی ماینکرفت',
-    'vmp' => 'کنسول مدیریت سرور بازی VMP',
-];
-
 $orderableServices = [];
 $inquiryServices = [];
 foreach ($catalog as $familyKey => $group) {
@@ -88,7 +81,7 @@ foreach ($catalog as $familyKey => $group) {
       <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>"
         aria-labelledby="product-<?= $escape($path) ?> product-action-<?= $escape($path) ?>" aria-describedby="product-summary-<?= $escape($path) ?>">
         <div class="vn-card-media">
-          <img src="/assets/services/landing-<?= $escape($media[$path]) ?>-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="<?= $escape($serviceImageDescriptions[$media[$path]] ?? '') ?>">
+          <img src="/assets/services/product-cards/<?= $escape($path) ?>.webp" width="900" height="400" loading="lazy" decoding="async" alt="">
         </div>
         <div class="vn-card-body">
           <h3 id="product-<?= $escape($path) ?>"><?= $escape($entry[0]) ?></h3>
