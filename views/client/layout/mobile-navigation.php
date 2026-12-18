@@ -8,16 +8,13 @@
 
       <!-- Brand & Close with 3D Logo -->
       <div class="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)]">
-        <div class="flex items-center gap-3">
-          <img src="/assets/images/logo.png" alt="Venux" class="w-10 h-10 rounded-2xl object-cover shadow-sm ring-1 ring-[var(--border-subtle)] shrink-0">
+        <a href="/" class="flex items-center gap-3">
+          <img src="/assets/images/logo.png" alt="" class="w-10 h-10 rounded-2xl object-cover shadow-sm ring-1 ring-[var(--border-subtle)] shrink-0">
           <div>
-            <div class="flex items-center gap-1.5">
-              <span class="font-extrabold text-sm block leading-tight text-[var(--text-primary)]">ونوکس سرور</span>
-              <span class="w-2 h-2 rounded-full bg-[var(--status-live)] animate-pulse"></span>
-            </div>
-            <span class="text-[10px] text-[var(--text-muted)] font-mono">پنل کاربری ابری</span>
+            <span class="font-extrabold text-sm block leading-tight text-[var(--text-primary)]">ونوکس سرور</span>
+            <span class="text-[10px] text-[var(--text-muted)] font-mono" lang="en" dir="ltr">Venux</span>
           </div>
-        </div>
+        </a>
         <button data-drawer-close aria-label="بستن منو" class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent-vivid)] transition-colors cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>

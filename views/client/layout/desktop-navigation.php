@@ -6,14 +6,11 @@
 
       <!-- Brand Logo with Isometric 3D "V" -->
       <div class="flex items-center gap-3 pb-4 border-b border-[var(--border-subtle)]">
-        <a href="/client" class="flex items-center gap-3">
-          <img src="/assets/images/logo.png" alt="Venux Server" class="w-10 h-10 rounded-2xl object-cover shadow-sm ring-1 ring-[var(--border-subtle)] shrink-0">
+        <a href="/" class="flex items-center gap-3">
+          <img src="/assets/images/logo.png" alt="" class="w-10 h-10 rounded-2xl object-cover shadow-sm ring-1 ring-[var(--border-subtle)] shrink-0">
           <div>
-            <div class="flex items-center gap-2">
-              <span class="font-extrabold text-sm block leading-tight text-[var(--text-primary)]">ونوکس سرور</span>
-              <span class="w-2 h-2 rounded-full bg-[var(--status-live)] animate-pulse" title="سیستم‌ها پایدار و آنلاین است"></span>
-            </div>
-            <span class="text-[10px] text-[var(--text-muted)] font-mono">Venux Cloud Suite</span>
+            <span class="font-extrabold text-sm block leading-tight text-[var(--text-primary)]">ونوکس سرور</span>
+            <span class="text-[10px] text-[var(--text-muted)] font-mono" lang="en" dir="ltr">Venux</span>
           </div>
         </a>
       </div>
