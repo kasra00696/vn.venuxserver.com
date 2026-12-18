@@ -215,6 +215,10 @@ $node = $db->insert('vn_module_servers', [
     'name' => 'Custom fixture', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
     'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
 ]);
+$newerNode = $db->insert('vn_module_servers', [
+    'name' => 'Other active server', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
+    'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
+]);
 $template = $db->insert('vn_pricing_templates', [
     'name' => 'Custom resource rates', 'slug' => 'custom-fixture-rates', 'rate_cpu_core_irr' => 100000, 'is_active' => 1,
 ]);
@@ -227,20 +231,27 @@ $presetFields = [
     'group_id' => $group, 'module' => 'pterodactyl', 'server_id' => $node, 'is_active' => 1,
     'module_config' => '{"location_id":1,"egg_id":2,"nest_id":1,"backups":2}',
 ];
-$preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset'] + $presetFields);
+$preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset', 'server_id' => null] + $presetFields);
 $other = $db->insert('vn_products', ['name' => 'Other plan', 'slug' => 'custom-fixture-other'] + $presetFields);
 $db->update('vn_product_groups', ['custom_preset_id' => $preset], 'id = ?', [$group]);
 $catalog = new SalesCatalog($db);
 $selected = $catalog->customProduct($catalog->find($preset), $node);
 check($selected && $selected['server_id'] === $node && count($catalog->customProducts('custom-fixtures')) === 1
+    && $catalog->customProduct($catalog->find($preset))['server_id'] === $node
     && $catalog->customProduct($catalog->find($other), $node) === null
-    && $catalog->customProduct($catalog->find($preset), $node + 1) === null, 'Custom URL pins its server and only accepts the group preset');
+    && $catalog->customProduct($catalog->find($preset), $newerNode) === null,
+    'Unbound preset uses the group server instead of the newer server of the same module');
 $customPath = SalesCatalog::customUrl('custom-fixtures', $node);
 $otherGroup = $db->insert('vn_product_groups', [
     'name' => 'Another custom group', 'slug' => 'another-custom-group', 'module' => 'pterodactyl',
-    'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
+    'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
 ]);
-$db->insert('vn_products', ['name' => 'Another group preset', 'slug' => 'another-group-preset', 'group_id' => $otherGroup] + $presetFields);
+$otherPreset = $db->insert('vn_products', [
+    'name' => 'Another group preset', 'slug' => 'another-group-preset', 'group_id' => $otherGroup, 'server_id' => null,
+] + $presetFields);
+check(in_array($node, array_column($catalog->customProducts($otherGroup), 'server_id'), true)
+    && $catalog->customProduct($catalog->find($otherPreset), $node)['server_id'] === $node,
+    'An unbound group and preset can quote a compatible active server by its URL');
 $groupPath = SalesCatalog::customUrl('custom-fixtures');
 $store = renderPage('/client/store?group=custom-fixtures', $router->dispatch(...));
 check(substr_count($store, 'href="' . $groupPath . '"') === 1
@@ -261,12 +272,19 @@ $router->dispatch();
 check(ob_get_clean() === '' && http_response_code() === 302, 'Legacy custom store URL redirects without rendering a builder');
 http_response_code(200);
 $builder = renderPage($customPath, $router->dispatch(...));
-check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset'),
+check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset')
+    && str_contains($builder, 'data-quote-price') && str_contains($builder, 'data-resource-step'),
     'Group and server route renders the correct preset');
 $missingServer = renderPage(SalesCatalog::customUrl('custom-fixtures', $node + 1), $router->dispatch(...));
 check(http_response_code() === 404 && !str_contains($missingServer, 'name="custom_server_id"'), 'Unknown server route cannot fall back to another preset');
 http_response_code(200);
 $resources = ['is_custom' => '1', 'cpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40, 'ips' => 1, 'disk_type' => 'nvme'];
+require dirname(__DIR__) . '/routes/orders.php';
+$checkoutHtml = renderPage('/order/checkout?' . http_build_query([
+    'product' => 'custom-fixture-preset', 'custom_server_id' => $node,
+] + $resources), $router->dispatch(...));
+check(str_contains($checkoutHtml, 'name="checkout_key"') && str_contains($checkoutHtml, 'href="' . $customPath . '"'),
+    'Custom form selection reaches checkout and can return to the same server');
 $quotes = new OrderQuote($engine);
 check(rejected(fn() => $quotes->calculate($selected, ['ram_gb' => 1] + $resources)), 'Custom quote rejects incompatible resource ratios');
 $customPrice = $quotes->calculate($selected, $resources);

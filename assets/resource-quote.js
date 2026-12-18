@@ -1,5 +1,6 @@
 document.querySelectorAll('[data-resource-quote]').forEach(form => {
     const price = form.querySelector('[data-quote-price]');
+    const status = form.querySelector('[data-quote-status]');
     const retry = form.querySelector('[data-quote-retry]');
     const adjustments = form.querySelector('[data-quote-adjustments]');
     const submit = form.querySelector('button[type="submit"]');
@@ -7,6 +8,32 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
     let version = 0;
     let checkoutUrl = null;
     let pendingAdjustment = '';
+    const number = new Intl.NumberFormat('fa-IR');
+    const labels = {cpu: 'پردازنده', ram_gb: 'رم', disk_gb: 'دیسک'};
+    const stepButtons = [...form.querySelectorAll('[data-resource-step]')];
+
+    function showStatus(message) {
+        status.textContent = message;
+        status.hidden = !message;
+    }
+
+    function updateStepButtons() {
+        for (const button of stepButtons) {
+            const input = button.parentElement.querySelector('input');
+            const bound = button.dataset.resourceStep === '1' ? input.max : input.min;
+            button.disabled = input.value === '' || Number(input.value) === Number(bound);
+        }
+    }
+
+    for (const button of stepButtons) {
+        const input = button.parentElement.querySelector('input');
+        button.hidden = false;
+        button.addEventListener('click', () => {
+            if (button.dataset.resourceStep === '1') input.stepUp();
+            else input.stepDown();
+            input.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+    }
 
     function calculate(adjustResource) {
         if (adjustResource) pendingAdjustment = adjustResource;
@@ -16,12 +43,15 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
         checkoutUrl = null;
         submit.disabled = true;
         retry.hidden = true;
+        adjustments.hidden = true;
         adjustments.textContent = '';
+        price.textContent = '—';
+        updateStepButtons();
         if (!form.checkValidity()) {
-            price.textContent = 'مقدار منابع را در بازهٔ مجاز وارد کنید.';
+            showStatus('مقدار منابع را در بازهٔ مجاز وارد کنید.');
             return;
         }
-        price.textContent = 'در حال استعلام قیمت…';
+        showStatus('در حال استعلام قیمت…');
         timer = setTimeout(async () => {
             try {
                 const selection = Object.fromEntries(new FormData(form));
@@ -43,26 +73,30 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                 }
                 checkoutUrl = url.href;
                 if (resource) {
-                    const labels = {cpu: 'پردازنده', ram_gb: 'رم', disk_gb: 'دیسک'};
                     const changed = [];
                     for (const [key, label] of Object.entries(labels)) {
                         const input = form.elements[key];
                         const value = data.specs[key];
                         if (Number(input.value) !== value) {
                             input.value = value;
-                            changed.push(label + ' ' + Number(value).toLocaleString('fa-IR'));
+                            changed.push(label + ' ' + number.format(value));
                         }
                     }
-                    if (changed.length) adjustments.textContent = 'منابع با نسبت‌های این سرور هماهنگ شد. ' + changed.join('، ');
+                    if (changed.length) {
+                        adjustments.textContent = 'منابع مرتبط به‌روز شد. ' + changed.join('، ');
+                        adjustments.hidden = false;
+                    }
                 }
                 pendingAdjustment = '';
-                price.textContent = Number(data.total_toman).toLocaleString('fa-IR') + ' تومان';
+                showStatus('');
+                price.textContent = number.format(data.total_toman) + ' تومان';
+                updateStepButtons();
                 submit.disabled = false;
             } catch (error) {
                 if (request !== version) return;
-                price.textContent = error instanceof TypeError || error instanceof SyntaxError || error.name === 'TimeoutError'
+                showStatus(error instanceof TypeError || error instanceof SyntaxError || error.name === 'TimeoutError'
                     ? 'استعلام قیمت دریافت نشد. دوباره تلاش کنید.'
-                    : error.message;
+                    : error.message);
                 retry.hidden = false;
             }
         }, 180);
@@ -75,6 +109,8 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
             const input = form.elements[name];
             Object.assign(input, {min, max, step});
             if (!input.checkValidity()) input.value = value;
+            const range = form.querySelector('[data-resource-range="' + name + '"]');
+            range.textContent = number.format(min) + (min === max ? '' : ' تا ' + number.format(max)) + ' ' + range.dataset.unit;
         }
     });
     form.addEventListener('input', event => {

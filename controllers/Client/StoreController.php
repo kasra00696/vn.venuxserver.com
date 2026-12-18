@@ -112,22 +112,23 @@ final class StoreController extends ClientController
         $rates = (new PricingEngine())->getActiveRates();
         $baseProduct = null;
         $diskOptions = [];
-        $ratios = [];
         $serverLinks = [];
         foreach ($customProducts as $product) {
+            $serverId = (int)$product['server_id'];
+            if (isset($serverLinks[$serverId])) {
+                continue;
+            }
             $productRatios = CustomBuild::settings($product)['ratios'] ?? [];
             $options = self::diskOptions($product, $rates, $productRatios);
             if (!$options) {
                 continue;
             }
-            $serverLinks[] = [
-                'id' => (int)$product['server_id'],
-                'url' => SalesCatalog::customUrl($product['group_slug'], (int)$product['server_id']),
-            ];
-            if ($baseProduct || ($requestedServer !== null && $requestedServer !== (string)$product['server_id'])) continue;
+            $serverLinks[$serverId] = SalesCatalog::customUrl($product['group_slug'], $serverId);
+            if ($baseProduct || ($requestedServer !== null && $requestedServer !== (string)$serverId)) {
+                continue;
+            }
             $baseProduct = $product;
             $diskOptions = $options;
-            $ratios = $productRatios;
         }
         if (!$baseProduct) {
             http_response_code(404);

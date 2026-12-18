@@ -1,0 +1,207 @@
+.custom-order {
+    width: min(100%, 1120px);
+    margin-inline: auto;
+    color: var(--text-primary);
+}
+
+.custom-order-back {
+    color: var(--accent-vivid);
+    font-size: .875rem;
+    font-weight: 700;
+}
+
+.custom-order-heading {
+    margin: 18px 0 24px;
+}
+
+.custom-order-heading h1 {
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    font-weight: 900;
+}
+
+.custom-order-heading p, .custom-order-empty p {
+    margin-top: 6px;
+    color: var(--text-secondary);
+}
+
+.custom-order-servers {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    font-size: .875rem;
+}
+
+.custom-order-servers a {
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 7px 12px;
+}
+
+.custom-order-servers a[aria-current], .custom-order-servers a:hover {
+    background: var(--accent-vivid-soft);
+    border-color: var(--accent-vivid);
+    color: var(--accent-vivid);
+}
+
+.custom-order-form {
+    display: grid;
+    gap: 16px;
+    align-items: start;
+}
+
+.custom-order-card {
+    display: grid;
+    gap: 18px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 20px;
+    background: var(--bg-card);
+    padding: clamp(16px, 2.5vw, 24px);
+    min-width: 0;
+}
+
+.custom-order-card h2 {
+    font-size: 1rem;
+    font-weight: 900;
+}
+
+.custom-order-form > section {
+    container-type: inline-size;
+}
+
+.custom-order-resources, .custom-order-options {
+    display: grid;
+    gap: 10px;
+}
+
+.custom-order-resource {
+    display: grid;
+    min-width: 0;
+    gap: 7px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 12px;
+}
+
+.custom-order label {
+    font-size: .875rem;
+    font-weight: 700;
+}
+
+.custom-order-stepper {
+    display: flex;
+    gap: 4px;
+}
+
+.custom-order-stepper button {
+    flex: 0 0 36px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 9px;
+    font-size: 1.125rem;
+}
+
+.custom-order-stepper button:disabled {
+    opacity: .45;
+}
+
+.custom-order-stepper input, .custom-order select {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    padding: 4px 8px;
+    color: var(--text-primary);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 9px;
+}
+
+.custom-order-stepper input {
+    text-align: center;
+    font-weight: 800;
+    appearance: textfield;
+}
+
+.custom-order-stepper input::-webkit-inner-spin-button {
+    appearance: none;
+}
+
+.custom-order select {
+    display: block;
+    margin-top: 7px;
+}
+
+.custom-order small, .custom-order-details dt, .custom-order-status, .custom-order-adjustments {
+    color: var(--text-secondary);
+    font-size: .8rem;
+}
+
+.custom-order-details {
+    display: grid;
+    gap: 9px;
+    font-size: .875rem;
+}
+
+.custom-order-details div {
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+}
+
+.custom-order-details dd {
+    font-weight: 700;
+    text-align: end;
+}
+
+.custom-order-total {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px 0;
+    border-top: 1px solid var(--border-subtle);
+    font-size: .875rem;
+}
+
+.custom-order-total output {
+    color: var(--text-primary);
+    font-weight: 900;
+    font-size: 1.15rem;
+}
+
+.custom-order-submit, .custom-order-retry {
+    min-height: 42px;
+    border-radius: 10px;
+    padding-inline: 12px;
+    font-size: .875rem;
+    font-weight: 800;
+}
+
+.custom-order-submit {
+    background: var(--accent-vivid);
+    color: #fff;
+}
+
+[data-theme="navy"] .custom-order-submit {
+    color: #061827;
+}
+
+.custom-order-submit:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+.custom-order-retry {
+    border: 1px solid var(--border-subtle);
+}
+
+@container (min-width: 320px) {
+    .custom-order-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (min-width: 490px) {
+    .custom-order-resources { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+    .custom-order-form { grid-template-columns: minmax(0, 1fr) minmax(235px, 29%); }
+}

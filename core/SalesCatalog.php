@@ -59,9 +59,18 @@ final class SalesCatalog
         if (empty($product['custom_template_id']) || ($server !== null && !is_string($server) && !is_int($server))) {
             return null;
         }
+        $presetServer = (int)($product['server_id'] ?? 0);
+        $groupServer = (int)($product['custom_group_server_id'] ?? 0);
+        if ($presetServer && $groupServer && $presetServer !== $groupServer) {
+            return null;
+        }
+        $pinnedServer = $groupServer ?: $presetServer;
+        if ($server !== null && (!ctype_digit((string)$server) || (int)$server < 1 || ($pinnedServer && (int)$server !== $pinnedServer))) {
+            return null;
+        }
+        $product['server_id'] = $pinnedServer ?: (int)$server;
         $target = (new ModuleRegistry($this->db))->target($product);
-        if (!$target || ($server !== null && (string)$target['id'] !== (string)$server)
-            || (!empty($product['custom_group_server_id']) && (int)$product['custom_group_server_id'] !== (int)$target['id'])) {
+        if (!$target) {
             return null;
         }
         $product['server_id'] = (int)$target['id'];
@@ -71,18 +80,27 @@ final class SalesCatalog
     public function customProducts(mixed $group = ''): array
     {
         $products = [];
+        $serversByModule = [];
         $byId = is_int($group);
         $query = self::PRODUCT_QUERY . ' AND t.id IS NOT NULL' . ($byId ? ' AND g.id = ?' : '') . ' ORDER BY p.sort_order, p.id';
         foreach ($this->db->fetchAll($query, $byId ? [$group] : []) as $product) {
             if (!$byId && $group !== '' && !in_array($group, [$product['group_slug'], (string)$product['group_id']], true)) {
                 continue;
             }
-            $ready = $this->customProduct($product);
-            if ($ready !== null) {
-                $products[$ready['group_id'] . ':' . $ready['server_id']] ??= $ready;
+            $server = $product['custom_group_server_id'] ?: $product['server_id'];
+            $module = $product['module'];
+            $servers = $server ? [$server] : ($serversByModule[$module] ??= array_column(
+                $this->db->fetchAll("SELECT id FROM vn_module_servers WHERE module = ? AND status = 'active' ORDER BY id DESC", [$module]),
+                'id'
+            ));
+            foreach ($servers as $server) {
+                $ready = $this->customProduct($product, $server);
+                if ($ready !== null) {
+                    $products[] = $ready;
+                }
             }
         }
-        return array_values($products);
+        return $products;
     }
 
     public static function customUrl(string $slug, ?int $server = null): string

@@ -324,7 +324,7 @@ final class ProductController extends AdminController
         $preset = null;
         foreach ($plans as $plan) {
             if ($presetId && (int)$plan['id'] !== $presetId) continue;
-            $node = $registry->target($plan);
+            $node = $registry->target(array_replace($plan, ['server_id' => $plan['server_id'] ?: $serverId]));
             if ($node && (!$serverId || (int)$node['id'] === $serverId)) {
                 $preset = $plan;
                 break;
