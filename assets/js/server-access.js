@@ -3,6 +3,17 @@
     const access = document.getElementById('server-access');
     if (!access) return;
     const status = access.querySelector('[role="status"]');
+    const cancelDialog = document.getElementById('cancel-service');
+    if (cancelDialog) {
+        const opener = document.getElementById('open-cancel-service');
+        opener.addEventListener('click', () => cancelDialog.showModal());
+        document.getElementById('close-cancel-service').addEventListener('click', () => cancelDialog.close());
+        cancelDialog.addEventListener('close', () => {
+            cancelDialog.querySelector('form').reset();
+            opener.focus();
+        });
+        if (cancelDialog.hasAttribute('data-open-on-load')) cancelDialog.showModal();
+    }
 
     async function copy(text) {
         try {

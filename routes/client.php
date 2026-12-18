@@ -11,6 +11,7 @@ $router->get('/client/store/custom/{group}/{server}', [Client\StoreController::c
 $router->get('/client/services', [Client\ServiceController::class, 'services']);
 $router->get('/client/services/{id}', [Client\ServiceController::class, 'serviceDetail']);
 $router->post('/client/services/{id}/cancel', [Client\ServiceController::class, 'cancelService']);
+$router->post('/client/services/{id}/auto-renew', [Client\ServiceController::class, 'updateAutoRenew']);
 $router->post('/client/services/{id}/action/{action}', [Client\ServiceController::class, 'performServiceAction']);
 
 // تیکتینگ مشتری

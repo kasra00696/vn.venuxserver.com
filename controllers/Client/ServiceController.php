@@ -4,6 +4,7 @@ namespace VnServer\Controllers\Client;
 
 use VnServer\Core\PricingEngine;
 use VnServer\Core\PageWindow;
+use VnServer\Core\PersianDate;
 use VnServer\Core\RenewalPayment;
 use VnServer\Core\Router;
 use VnServer\Core\ServiceCancellation;
@@ -16,12 +17,13 @@ final class ServiceController extends ClientController
 
         $window = new PageWindow($_GET['page'] ?? null);
         $services = $window->rows($this->db->fetchAll("
-            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, " . ServiceCancellation::POLICY_COLUMN . "
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
-            " . ServiceCancellation::POLICY_JOINS . "
             WHERE s.user_id = ? AND s.status <> 'terminated'
             ORDER BY s.id DESC " . $window->limitSql(), [$userId]));
+        $cancelSuccess = $_SESSION['service_cancel_success'] ?? null;
+        unset($_SESSION['service_cancel_success']);
 
         require_once dirname(__DIR__, 2) . '/views/client/services.php';
     }
@@ -36,7 +38,8 @@ final class ServiceController extends ClientController
         $serviceId = (int)($params['id'] ?? 0);
 
         $service = $this->db->fetchOne("
-            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config, " . ServiceCancellation::POLICY_COLUMN . "
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config,
+                p.is_onetime AS product_is_onetime, " . ServiceCancellation::POLICY_COLUMN . "
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
             " . ServiceCancellation::POLICY_JOINS . "
@@ -70,8 +73,9 @@ final class ServiceController extends ClientController
         }
 
         $renewalInfo = null;
+        $renewalUnavailable = 'فاکتور تمدید در دسترس نیست';
         if ($service['is_recurring']) {
-            $invoice = $this->db->fetchOne("SELECT id, amount_irr, status, due_date FROM vn_invoices WHERE service_id = ? AND user_id = ?
+            $invoice = $this->db->fetchOne("SELECT id, amount_irr, status, due_date, payment_method FROM vn_invoices WHERE service_id = ? AND user_id = ?
                 AND due_date = ? AND type = 'renewal' AND status IN ('unpaid','paid')
                 ORDER BY (status = 'paid') DESC, id DESC LIMIT 1",
                 [$serviceId, $userId, $service['next_due_date']]);
@@ -83,10 +87,25 @@ final class ServiceController extends ClientController
                         'status' => $invoice ? ($invoice['status'] === 'paid' ? 'پرداخت‌شده، در انتظار اعمال تمدید' : 'فاکتور این دوره صادر شده است')
                             : ($service['renewal_override_irr'] !== null ? 'نرخ ثابت تمدید' : 'برآورد با نرخ امروز'),
                     ];
-                    if ($invoice && $invoice['status'] === 'unpaid' && PricingEngine::payable((int)$invoice['amount_irr'], false)
+                    if ($invoice && RenewalPayment::walletPending($invoice)) {
+                        $renewalUnavailable = 'پرداخت از کیف پول در حال بررسی است';
+                    } elseif ($invoice && $invoice['status'] === 'unpaid' && PricingEngine::payable((int)$invoice['amount_irr'], false)
                         && RenewalPayment::eligible($invoice + ['service_status' => $service['status']] + $service)) {
                         $renewalInfo['pay_invoice_id'] = (int)$invoice['id'];
                         $renewalInfo['csrf'] = $_SESSION['renewal_csrf'] ??= bin2hex(random_bytes(32));
+                    } elseif ($invoice && $invoice['status'] === 'paid') {
+                        $renewalUnavailable = 'در انتظار اعمال تمدید';
+                    } elseif (!$invoice && !$quote['is_free'] && $service['status'] === 'active'
+                        && empty($service['pending_operation']) && ($service['module_server_id'] || !$service['product_is_onetime'])) {
+                        // The billing runner first issues the invoice on the due date.
+                        $dueDate = $service['next_due_date'];
+                        $due = \DateTimeImmutable::createFromFormat('!Y-m-d', $dueDate ?? '');
+                        if ($due && $due->format('Y-m-d') === $dueDate) {
+                            $days = (int)(new \DateTimeImmutable('today'))->diff($due)->format('%r%a');
+                            $renewalUnavailable = $days > 0
+                                ? 'فاکتور ' . PersianDate::digits((string)$days) . ' روز دیگر در دسترس است'
+                                : 'در انتظار صدور فاکتور تمدید';
+                        }
                     }
                 }
             } catch (\Throwable $error) {
@@ -96,6 +115,15 @@ final class ServiceController extends ClientController
         $canCancel = ServiceCancellation::customerAllowed($service);
         $refund = $canCancel && $service['cancel_policy'] === 'refund'
             ? (new ServiceCancellation($this->db, $this->coreBridge))->quote($service)['amount'] : 0;
+        $cancelError = $_SESSION['service_cancel_error'][$serviceId] ?? null;
+        unset($_SESSION['service_cancel_error'][$serviceId]);
+        $autoRenewMessage = $_SESSION['auto_renew_message'][$serviceId] ?? null;
+        unset($_SESSION['auto_renew_message'][$serviceId]);
+        $autoRenewEnabled = !empty($service['auto_renew']) && !empty($service['auto_renew_limit_irr']);
+        $autoRenewOffer = (int)($renewalInfo['amount'] ?? 0);
+        $canEnableAutoRenew = RenewalPayment::eligible(['service_status' => $service['status'],
+            'due_date' => $service['next_due_date']] + $service)
+            && !empty($service['next_due_date']) && PricingEngine::payable($autoRenewOffer, false);
         $page = \VnServer\Core\ServicePage::for($service['module'], $this->db);
         header('Cache-Control: no-store');
         extract($page->context($moduleInstance, $service, $userId), EXTR_SKIP);
@@ -108,13 +136,60 @@ final class ServiceController extends ClientController
         \VnServer\Core\Csrf::check();
         $id = (int)$params['id'];
         try {
-            $_SESSION['flash_success'] = (new ServiceCancellation($this->db, $this->coreBridge))
+            $_SESSION['service_cancel_success'] = (new ServiceCancellation($this->db, $this->coreBridge))
                 ->cancel($id, $user, 0, $_POST);
             header('Location: /client/services', true, 303);
         } catch (\DomainException $error) {
-            $_SESSION['flash_error'] = $error->getMessage();
-            header('Location: /client/services/' . $id, true, 303);
+            $_SESSION['service_cancel_error'][$id] = $error->getMessage();
+            header('Location: /client/services/' . $id . '#service-renewal', true, 303);
         }
+    }
+
+    public function updateAutoRenew(array $params): void
+    {
+        $userId = $this->requireAuth();
+        \VnServer\Core\Csrf::check();
+        $id = (int)$params['id'];
+        $requested = $_POST['enabled'] ?? null;
+        $this->db->beginTransaction();
+        try {
+            $service = $this->db->fetchOne("SELECT * FROM vn_services WHERE id = ? AND user_id = ?
+                AND status <> 'terminated' AND is_recurring = 1 FOR UPDATE", [$id, $userId]);
+            if (!$service || !in_array($requested, ['0', '1'], true)) {
+                throw new \DomainException('تغییر تنظیم تمدید خودکار برای این سرویس ممکن نیست.');
+            }
+            $enabled = $requested === '1';
+            $request = ['service_id' => $id, 'user_id' => $userId, 'user_token' => $_SESSION['venux_token'] ?? ''];
+            if ($enabled) {
+                if (empty($service['next_due_date']) || !RenewalPayment::eligible([
+                    'service_status' => $service['status'], 'due_date' => $service['next_due_date'],
+                ] + $service)) {
+                    throw new \DomainException('تمدید خودکار در وضعیت فعلی سرویس قابل فعال‌سازی نیست.');
+                }
+                $invoice = $this->db->fetchOne("SELECT amount_irr FROM vn_invoices WHERE service_id = ? AND user_id = ?
+                    AND due_date = ? AND type = 'renewal' AND status IN ('unpaid', 'paid')
+                    ORDER BY (status = 'paid') DESC, id DESC LIMIT 1", [$id, $userId, $service['next_due_date']]);
+                $amount = (int)($invoice['amount_irr'] ?? (new PricingEngine())->renewalQuote($service)['total_irr']);
+                if (!PricingEngine::payable($amount, false) || (string)$amount !== ($_POST['max_amount_irr'] ?? null)) {
+                    throw new \DomainException('مبلغ تمدید تغییر کرده است. مبلغ تازه را بررسی کنید.');
+                }
+                $request += ['due_date' => $service['next_due_date'], 'amount_irr' => $amount];
+            }
+            $result = $this->coreBridge->walletRenewal($enabled ? 'enable' : 'disable', $request);
+            if (($result['success'] ?? false) !== true || ($result['enabled'] ?? null) !== $enabled) {
+                throw new \DomainException('تغییر تمدید خودکار توسط کیف پول تأیید نشد. دوباره تلاش کنید.');
+            }
+            $this->db->update('vn_services', ['auto_renew' => (int)$enabled,
+                'auto_renew_limit_irr' => $enabled ? $amount : null], 'id = ?', [$id]);
+            $this->db->commit();
+            $message = $enabled ? 'تمدید خودکار فعال شد.' : 'تمدید خودکار غیرفعال شد.';
+        } catch (\Throwable $error) {
+            if ($this->db->getPdo()->inTransaction()) $this->db->rollBack();
+            if (!$error instanceof \DomainException) error_log("Auto renewal preference update failed for service $id");
+            $message = $error instanceof \DomainException ? $error->getMessage() : 'ذخیرهٔ تنظیم تمدید خودکار انجام نشد.';
+        }
+        $_SESSION['auto_renew_message'][$id] = $message;
+        header('Location: /client/services/' . $id . '#service-renewal', true, 303);
     }
 
     public function performServiceAction(array $params): void

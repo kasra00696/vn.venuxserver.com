@@ -119,7 +119,7 @@ $renewal = new \VnServer\Core\RenewalPayment($db, $coreBridge);
 $renewalDeadline = microtime(true) + 20;
 foreach ($db->fetchAll("SELECT i.* FROM vn_invoices i JOIN vn_services s ON i.service_id = s.id
     WHERE i.type = 'renewal' AND ((i.payment_method = 'gateway' AND i.core_invoice_num IS NOT NULL)
-        OR (i.payment_method = 'free' AND i.status = 'paid'))
+        OR (i.payment_method IN ('free', 'wallet') AND i.status = 'paid'))
       AND s.next_due_date = i.due_date AND s.status IN ('active', 'suspended')
       AND i.status IN ('unpaid', 'paid') AND (i.check_after IS NULL OR i.check_after <= NOW())
       ORDER BY i.check_after, i.id LIMIT 80") as $invoice) {
@@ -197,6 +197,23 @@ foreach ($dueServices as $service) {
     }
 }
 
+
+$walletDeadline = microtime(true) + 20;
+foreach ($db->fetchAll("SELECT i.id, i.service_id FROM vn_invoices i JOIN vn_services s ON s.id = i.service_id
+    WHERE i.type = 'renewal' AND i.status = 'unpaid' AND i.core_invoice_num IS NULL
+      AND i.due_date = s.next_due_date AND i.due_date <= ? AND s.is_recurring = 1 AND s.pending_operation IS NULL
+      AND (s.status = 'active' OR (s.status = 'suspended' AND s.suspend_reason = 'billing_overdue'))
+      AND (i.check_after IS NULL OR i.check_after <= NOW())
+      AND (i.payment_method = 'wallet_pending' OR (s.auto_renew = 1 AND s.auto_renew_limit_irr >= i.amount_irr))
+    ORDER BY (i.payment_method <=> 'wallet_pending') DESC, i.check_after, i.id LIMIT 40", [$today]) as $invoice) {
+    if (microtime(true) >= $walletDeadline) break;
+    try {
+        $renewal->payFromWallet((int)$invoice['service_id'], (int)$invoice['id']);
+    } catch (Throwable $error) {
+        ++$errors;
+        error_log("Wallet renewal {$invoice['id']} needs reconciliation");
+    }
+}
 
 // ۲. تعلیق خودکار سرویس‌های منقضی‌شده که از مهلت قانونی (Grace Period) عبور کرده‌اند
 // پیش‌فرض مهلت: ۲ روز بعد از سررسید

@@ -224,6 +224,11 @@ class VenuxCoreBridge
         return $res;
     }
 
+    public function walletRenewal(string $action, array $request): array
+    {
+        return $this->callApi('POST', '/api/invoices.php?action=wallet_renewal_' . $action, $request) ?? [];
+    }
+
     public function refundServiceInvoice(string $number, int $user, int $amount, bool $preview = false): bool
     {
         $action = $preview ? 'service_refund_preview' : 'service_refund';

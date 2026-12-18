@@ -146,6 +146,9 @@ final class BillingController extends ClientController
             if ($invoice && !\VnServer\Core\RenewalPayment::eligible($invoice)) {
                 throw new \DomainException('تمدید این سرویس در وضعیت فعلی ممکن نیست.');
             }
+            if ($invoice && \VnServer\Core\RenewalPayment::walletPending($invoice)) {
+                throw new \DomainException('پرداخت از کیف پول در حال بررسی است. کمی بعد دوباره وضعیت فاکتور را بررسی کنید.');
+            }
             if ($invoice) {
                 $renewal = new \VnServer\Core\RenewalPayment($this->db, $this->coreBridge);
                 $amount = (int)$invoice['amount_irr'];

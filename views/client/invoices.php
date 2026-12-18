@@ -59,10 +59,12 @@ require_once __DIR__ . '/layout/header.php';
               default => 'neutral',
           };
           $canPay = $unpaid && $inv['type'] === 'renewal'
+              && !\VnServer\Core\RenewalPayment::walletPending($inv)
               && \VnServer\Core\RenewalPayment::eligible($inv)
               && \VnServer\Core\PricingEngine::payable((int)$inv['amount_irr'], false);
           $method = match ($inv['payment_method']) {
               'wallet' => 'کیف پول ونوکس',
+              'wallet_pending' => 'در انتظار تأیید کیف پول',
               'gateway' => 'درگاه بانکی',
               'free' => 'بدون نیاز به پرداخت',
               default => null,

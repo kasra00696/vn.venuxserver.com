@@ -391,6 +391,14 @@ final class ServiceController extends AdminController
                     ['onTerminate', ['status' => 'terminated', 'terminated_at' => $at]],
                 default => throw new \DomainException('تغییر وضعیت انتخاب‌شده برای این سرویس مجاز نیست.'),
             };
+            if ($action === 'suspend' && $this->db->fetchOne(
+                "SELECT id FROM vn_invoices WHERE service_id = ? AND due_date = ? AND type = 'renewal'
+                    AND ((status = 'unpaid' AND payment_method = 'wallet_pending')
+                      OR (status = 'paid' AND payment_method = 'wallet')) LIMIT 1 FOR UPDATE",
+                [$serviceId, $service['next_due_date']]
+            )) {
+                throw new \DomainException('تمدید از کیف پول در حال بررسی یا اعمال است. پس از تعیین وضعیت فاکتور دوباره تلاش کنید.');
+            }
             if ($action === 'terminate') {
                 if (($_POST['confirm_terminate'] ?? null) !== '1') {
                     throw new \DomainException('حذف دائمی سرویس را تأیید کنید.');

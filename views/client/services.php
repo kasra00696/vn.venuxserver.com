@@ -20,6 +20,10 @@ require_once __DIR__ . '/layout/header.php';
     </div>
   </div>
 
+  <?php if ($cancelSuccess): ?>
+    <p role="status" class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm"><?= htmlspecialchars($cancelSuccess) ?></p>
+  <?php endif; ?>
+
   <?php if (empty($services)): ?>
     <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
       <div class="py-12 text-center space-y-4">

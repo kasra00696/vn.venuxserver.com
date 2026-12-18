@@ -2,8 +2,6 @@
 
 namespace VnServer\Controllers\Client;
 
-use VnServer\Core\ServiceCancellation;
-
 final class DashboardController extends ClientController
 {
     public function dashboard(): void
@@ -28,10 +26,9 @@ final class DashboardController extends ClientController
             WHERE user_id = ? AND is_recurring = 1 AND status IN ('active','suspended')
             AND next_due_date <= CURDATE() + INTERVAL 7 DAY ORDER BY next_due_date, id LIMIT 5", [$userId]);
         $recentServices = $this->db->fetchAll("
-            SELECT s.*, p.name as product_name, p.category, " . ServiceCancellation::POLICY_COLUMN . "
+            SELECT s.*, p.name as product_name, p.category
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
-            " . ServiceCancellation::POLICY_JOINS . "
             WHERE s.user_id = ? AND s.status <> 'terminated'
             ORDER BY s.id DESC LIMIT 5
         ", [$userId]);

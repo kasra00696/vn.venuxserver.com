@@ -5,7 +5,7 @@
     background: var(--bg-card);
     color: var(--text-primary);
 }
-.vn-renewal-card { display: grid; gap: 12px; }
+.vn-renewal-card { display: grid; gap: 12px; scroll-margin-top: 6rem; }
 .vn-renewal-card h2 {
     padding-block-end: 10px;
     border-block-end: 1px solid var(--border-subtle);
@@ -38,7 +38,90 @@
     cursor: pointer;
 }
 [data-theme="navy"] .vn-renewal-pay { color: #061827; }
-.vn-renewal-pay:hover { filter: brightness(.92); }
+.vn-renewal-pay:not(:disabled):hover { filter: brightness(.92); }
+.vn-renewal-pay:disabled {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    cursor: default;
+}
+.vn-auto-renew {
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--bg-surface);
+    padding: 0 12px 10px;
+}
+.vn-auto-renew button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    font-size: .85rem;
+}
+.vn-auto-renew button:disabled { color: var(--text-secondary); }
+.vn-auto-renew p { font-size: .75rem; line-height: 1.7; }
+.vn-renew-switch-state { display: flex; align-items: center; gap: 6px; font-size: .75rem; }
+.vn-renew-switch-state > span {
+    display: inline-flex;
+    align-items: center;
+    width: 34px;
+    height: 20px;
+    padding: 3px;
+    border-radius: 99px;
+    background: var(--text-secondary);
+}
+.vn-renew-switch-state > span::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+}
+[aria-checked="true"] .vn-renew-switch-state > span {
+    justify-content: flex-end;
+    background: var(--accent-vivid);
+}
+.vn-renewal-actions, .vn-cancel-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+.vn-renewal-actions { justify-content: space-between; }
+.vn-cancel-action, .vn-cancel-dialog-actions button {
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    font-size: .8rem;
+    font-weight: 700;
+}
+.vn-renewal-card .vn-cancel-action { color: #be123c; }
+[data-theme="navy"] .vn-renewal-card .vn-cancel-action { color: #fda4af; }
+.vn-renewal-card .vn-cancel-action:hover {
+    border-color: currentColor;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.vn-cancel-dialog {
+    position: fixed;
+    inset: 0;
+    width: min(calc(100% - 2rem), 28rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: clamp(16px, 4vw, 24px);
+    overflow: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 18px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: .9rem;
+    line-height: 1.7;
+}
+.vn-cancel-dialog::backdrop { background: rgb(15 23 42 / 65%); }
+.vn-cancel-confirm { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.vn-cancel-dialog-actions { justify-content: flex-end; }
 .vn-renewal-card a { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; color: var(--accent-vivid); font-size: .8rem; font-weight: 700; }
 .vn-renewal-card a:hover { text-decoration: underline; }
 .vn-access-heading {

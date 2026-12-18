@@ -1,6 +1,7 @@
 <?php
 use VnServer\Core\PersianDate;
 
+$servicePath = '/client/services/' . (int)$service['id'];
 $pageTitle = 'مدیریت سرور ' . htmlspecialchars($service['server_name']) . ' | ونوکس سرور';
 $showServerAccess = true;
 require_once __DIR__ . '/layout/header.php';
@@ -84,25 +85,6 @@ require_once __DIR__ . '/layout/header.php';
   </div>
 
   <?php
-  $servicePath = '/client/services/' . (int)$service['id'];
-  if ($canCancel): ?>
-    <details id="cancel-service" style="scroll-margin-top:6rem" class="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-sm"<?= isset($_GET['cancel']) ? ' open' : '' ?>>
-      <summary class="cursor-pointer font-bold text-rose-600">لغو سرویس</summary>
-      <form class="space-y-3 mt-4" method="post" action="<?= $servicePath ?>/cancel">
-        <?= \VnServer\Core\Csrf::field() ?>
-        <input type="hidden" name="mode" value="<?= $service['cancel_policy'] ?>">
-        <input type="hidden" name="amount" value="<?= $refund ?>">
-        <?php if ($service['cancel_policy'] === 'refund'): ?>
-          <p>مبلغ بازگشتی به کیف پول <strong><?= number_format($refund / 10) ?> تومان</strong></p>
-          <p class="text-xs text-[var(--text-secondary)]">روز لغو جزو روزهای مصرف‌شده است. مبلغ روزهای باقی‌مانده از پرداخت واقعی هر دوره محاسبه می‌شود.</p>
-        <?php else: ?>
-          <p>این سرویس بدون بازپرداخت لغو می‌شود.</p>
-        <?php endif; ?>
-        <label class="flex items-center gap-2"><input type="checkbox" name="confirmed" value="1" required> لغو فوری سرویس و حذف دائمی اطلاعات آن را تأیید می‌کنم.</label>
-        <button type="submit" class="panel-button">لغو قطعی سرویس</button>
-      </form>
-    </details>
-  <?php endif;
   if (isset($moduleView)) require $moduleView;
   if ($showOverview ?? true):
   ?>
@@ -201,8 +183,9 @@ require_once __DIR__ . '/layout/header.php';
     <!-- Right Column: Billing & Renewal (Span 4) -->
     <div class="lg:col-span-4 space-y-6">
       
-      <section class="vn-renewal-card" aria-labelledby="service-renewal-title">
+      <section id="service-renewal" class="vn-renewal-card" aria-labelledby="service-renewal-title">
         <h2 id="service-renewal-title">تمدید و صورتحساب</h2>
+        <?php if ($cancelError): ?><p role="alert"><?= htmlspecialchars($cancelError) ?></p><?php endif; ?>
 
         <?php if (!$service['is_recurring']): ?>
           <p>خرید یک‌باره · این سرویس تمدید دوره‌ای ندارد.</p>
@@ -225,12 +208,65 @@ require_once __DIR__ . '/layout/header.php';
               <input type="hidden" name="csrf" value="<?= htmlspecialchars($renewalInfo['csrf']) ?>">
               <button type="submit" class="vn-renewal-pay">پرداخت فاکتور تمدید</button>
             </form>
-          <?php endif; ?>
-          <?php if ($service['status'] === 'suspended' && $service['suspend_reason'] !== 'billing_overdue'): ?>
-            <a href="/client/tickets/new">پیگیری تعلیق با پشتیبانی</a>
           <?php else: ?>
-            <a href="/client/invoices">مشاهدهٔ فاکتورها</a>
+            <button type="button" class="vn-renewal-pay" disabled><?= $renewalUnavailable ?></button>
           <?php endif; ?>
+          <?php if ($autoRenewMessage): ?><p role="status"><?= htmlspecialchars($autoRenewMessage) ?></p><?php endif; ?>
+          <form method="post" action="<?= $servicePath ?>/auto-renew" class="vn-auto-renew">
+            <?= \VnServer\Core\Csrf::field() ?>
+            <input type="hidden" name="enabled" value="<?= $autoRenewEnabled ? '0' : '1' ?>">
+            <input type="hidden" name="max_amount_irr" value="<?= $autoRenewOffer ?>">
+            <button type="submit" role="switch" aria-checked="<?= $autoRenewEnabled ? 'true' : 'false' ?>"
+              aria-describedby="auto-renew-terms"<?= !$autoRenewEnabled && !$canEnableAutoRenew ? ' disabled' : '' ?>>
+              <strong>تمدید خودکار</strong>
+              <span class="vn-renew-switch-state"><span aria-hidden="true"></span><?= $autoRenewEnabled ? 'روشن' : 'خاموش' ?></span>
+            </button>
+            <p id="auto-renew-terms">
+              <?php if ($autoRenewEnabled || $canEnableAutoRenew): ?>
+                در روز سررسید تا
+                <strong><?= number_format(intdiv($autoRenewEnabled ? (int)$service['auto_renew_limit_irr'] : $autoRenewOffer, 10)) ?> تومان</strong>
+                در هر دوره از کیف پول برداشت می‌شود. اگر موجودی کافی نباشد یا مبلغ تمدید از سقف بیشتر شود، پرداخت از درگاه در دسترس است.
+              <?php else: ?>
+                تمدید خودکار در وضعیت فعلی این سرویس قابل فعال‌سازی نیست.
+              <?php endif; ?>
+            </p>
+          </form>
+        <?php endif; ?>
+        <?php if ($service['is_recurring'] || $canCancel): ?>
+        <div class="vn-renewal-actions">
+          <?php if ($service['is_recurring']): ?>
+            <?php if ($service['status'] === 'suspended' && $service['suspend_reason'] !== 'billing_overdue'): ?>
+              <a href="/client/tickets/new">پیگیری تعلیق با پشتیبانی</a>
+            <?php else: ?>
+              <a href="/client/invoices">مشاهدهٔ فاکتورها</a>
+            <?php endif; ?>
+          <?php endif; ?>
+          <?php if ($canCancel): ?>
+            <button type="button" id="open-cancel-service" class="vn-cancel-action" aria-haspopup="dialog" aria-controls="cancel-service">لغو سرویس</button>
+          <?php endif; ?>
+        </div>
+        <?php endif; ?>
+        <?php if ($canCancel): ?>
+          <dialog id="cancel-service" class="vn-cancel-dialog" aria-labelledby="cancel-service-title"<?= isset($_GET['cancel']) ? ' data-open-on-load' : '' ?>>
+            <form method="post" action="<?= $servicePath ?>/cancel" class="space-y-4">
+              <?= \VnServer\Core\Csrf::field() ?>
+              <input type="hidden" name="mode" value="<?= $service['cancel_policy'] ?>">
+              <input type="hidden" name="amount" value="<?= $refund ?>">
+              <h2 id="cancel-service-title">لغو سرویس</h2>
+              <p>سرویس <strong><bdi><?= htmlspecialchars($service['server_name']) ?></bdi></strong> فوراً لغو می‌شود و اطلاعات آن قابل بازیابی نیست.</p>
+              <?php if ($service['cancel_policy'] === 'refund'): ?>
+                <p>مبلغ بازگشتی به کیف پول <strong><?= number_format($refund / 10) ?> تومان</strong></p>
+                <p>روز لغو جزو روزهای مصرف‌شده است. بازپرداخت از مبلغ پرداخت‌شده برای روزهای باقی‌مانده محاسبه می‌شود.</p>
+              <?php else: ?>
+                <p>این سرویس بدون بازپرداخت لغو می‌شود.</p>
+              <?php endif; ?>
+              <label class="vn-cancel-confirm"><input type="checkbox" name="confirmed" value="1" required> لغو فوری سرویس را تأیید می‌کنم.</label>
+              <div class="vn-cancel-dialog-actions">
+                <button type="button" id="close-cancel-service" autofocus>انصراف</button>
+                <button type="submit" class="vn-cancel-action">لغو قطعی سرویس</button>
+              </div>
+            </form>
+          </dialog>
         <?php endif; ?>
       </section>
 
@@ -240,7 +276,7 @@ require_once __DIR__ . '/layout/header.php';
 
 </div>
 
-<script src="/assets/js/server-access.js" defer></script>
+<script src="/assets/js/server-access.js?v=2" defer></script>
 
 <?php endif; ?>
 <?php require_once __DIR__ . '/layout/footer.php'; ?>
