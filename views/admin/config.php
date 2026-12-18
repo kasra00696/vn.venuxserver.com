@@ -308,6 +308,19 @@ $settings          = $settings ?? [];
       </div>
 
       <div class="space-y-2 text-xs">
+        <label for="renewal-invoice-days" class="font-bold block">صدور فاکتور تمدید چند روز پیش از سررسید</label>
+        <?php
+        $renewalKey = \VnServer\Core\BillingDates::RENEWAL_DAYS_KEY;
+        $renewalDays = \VnServer\Core\BillingDates::parseRenewalDays($settings[$renewalKey] ?? null)
+            ?? \VnServer\Core\BillingDates::DEFAULT_RENEWAL_DAYS;
+        ?>
+        <input id="renewal-invoice-days" name="settings[<?= $renewalKey ?>]" type="number" dir="ltr"
+          min="0" max="<?= \VnServer\Core\BillingDates::MAX_RENEWAL_DAYS ?>" step="1" required value="<?= $renewalDays ?>"
+          class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+        <p class="text-[var(--text-secondary)]">با عدد صفر، فاکتور در روز سررسید صادر می‌شود.</p>
+      </div>
+
+      <div class="space-y-2 text-xs">
         <label for="ticket-reply-sms" class="font-bold block">پیامک اطلاع‌رسانی پاسخ تیکت</label>
         <?php $ticketReplySms = (string)($settings['ticket_reply_sms'] ?? '1') === '1'; ?>
         <select id="ticket-reply-sms" name="settings[ticket_reply_sms]" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]">

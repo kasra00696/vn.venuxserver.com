@@ -12,7 +12,9 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
   <h1 class="text-xl sm:text-2xl font-black text-[var(--text-primary)]">پیشخوان مشتری</h1>
   <?php if ($upcoming || $unpaidInvoicesCount): ?>
     <section id="dashboard-renewals" class="vn-focus scroll-mt-24" aria-labelledby="dashboard-renewals-title">
-      <h2 id="dashboard-renewals-title">سررسیدهای گذشته و هفت روز آینده</h2>
+      <h2 id="dashboard-renewals-title"><?= $renewalDays > 0
+          ? 'سررسیدهای گذشته و ' . PersianDate::digits((string)$renewalDays) . ' روز آینده'
+          : 'سررسیدهای امروز و گذشته' ?></h2>
       <?php foreach ($upcoming as $item): ?>
         <a href="/client/services/<?= (int)$item['id'] ?>"><bdi><?= htmlspecialchars($item['server_name']) ?></bdi> · <bdi><?= PersianDate::display($item['next_due_date']) ?></bdi></a>
       <?php endforeach; ?>

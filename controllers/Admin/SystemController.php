@@ -2,6 +2,8 @@
 
 namespace VnServer\Controllers\Admin;
 
+use VnServer\Core\BillingDates;
+
 final class SystemController extends AdminController
 {
     public function config(): void
@@ -57,6 +59,16 @@ final class SystemController extends AdminController
         $this->requireAdminAuth();
         $submitted = $_POST['settings'] ?? [];
         $redirectTab = $_POST['redirect_tab'] ?? 'automation';
+
+        if (array_key_exists(BillingDates::RENEWAL_DAYS_KEY, $submitted)) {
+            $days = BillingDates::parseRenewalDays($submitted[BillingDates::RENEWAL_DAYS_KEY]);
+            if ($days === null) {
+                $_SESSION['flash_error'] = 'مهلت تمدید باید عددی بین ۰ و ۳۶۵ روز باشد.';
+                header('Location: /' . $this->adminSlug . '/config?tab=general', true, 303);
+                exit;
+            }
+            $submitted[BillingDates::RENEWAL_DAYS_KEY] = (string)$days;
+        }
 
         if (array_key_exists('ticket_reply_sms', $submitted) && !in_array($submitted['ticket_reply_sms'], ['0', '1'], true)) {
             $_SESSION['flash_error'] = 'برای پیامک پاسخ تیکت یکی از گزینه‌های روشن یا خاموش را انتخاب کنید.';

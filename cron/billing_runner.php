@@ -16,6 +16,7 @@ define('VNSERVER_EXEC', true);
 require_once dirname(__DIR__) . '/core/bootstrap.php';
 
 use VnServer\Core\Database;
+use VnServer\Core\BillingDates;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\VenuxCoreBridge;
 
@@ -138,13 +139,18 @@ foreach ($db->fetchAll("SELECT i.* FROM vn_invoices i JOIN vn_services s ON i.se
     }
 }
 
-// ۱. بررسی سرویس‌های فعال که سررسید آن‌ها امروز یا گذشته است (Due or Overdue)
+$invoiceDays = BillingDates::renewalDays($db);
+$invoiceCutoff = (new DateTimeImmutable($today))->modify("+$invoiceDays days")->format('Y-m-d');
+// Issue payable renewal invoices when the service enters the renewal window.
 $dueServices = $db->fetchAll("
     SELECT s.*, p.name as product_name
     FROM `vn_services` s
     JOIN `vn_products` p ON s.product_id = p.id
-    WHERE s.status = 'active' AND s.is_recurring = 1 AND (s.module_server_id IS NOT NULL OR p.is_onetime = 0) AND s.next_due_date <= ?
-", [$today]);
+    WHERE s.status = 'active' AND s.is_recurring = 1 AND s.pending_operation IS NULL
+      AND (s.module_server_id IS NOT NULL OR p.is_onetime = 0) AND s.next_due_date <= ?
+      AND NOT EXISTS (SELECT 1 FROM vn_invoices i WHERE i.service_id = s.id AND i.due_date = s.next_due_date
+          AND i.type = 'renewal' AND i.status IN ('unpaid', 'paid'))
+", [$invoiceCutoff]);
 
 echo "تعداد سرویس‌های فعال در آستانه سررسید: " . count($dueServices) . "\n";
 
@@ -155,7 +161,7 @@ foreach ($dueServices as $service) {
         $service = $db->fetchOne(
             "SELECT s.*, p.name AS product_name FROM vn_services s JOIN vn_products p ON p.id = s.product_id
              WHERE s.id = ? AND s.pending_operation IS NULL AND s.status = 'active' AND s.is_recurring = 1 AND (s.module_server_id IS NOT NULL OR p.is_onetime = 0) AND s.next_due_date <= ? FOR UPDATE",
-            [$serviceId, $today]
+            [$serviceId, $invoiceCutoff]
         );
         if (!$service || $db->fetchOne(
             "SELECT id FROM vn_invoices WHERE service_id = ? AND due_date = ? AND type = 'renewal' AND status IN ('unpaid', 'paid')",
@@ -174,6 +180,10 @@ foreach ($dueServices as $service) {
         echo "سرویس #{$serviceId} ({$service['server_name']}): مبلغ تمدید: " . number_format($renewalTotalIrr / 10) . " تومان\n";
 
         $free = $renewalTotalIrr === 0;
+        if ($free && $service['next_due_date'] > $today) {
+            $db->commit();
+            continue;
+        }
         if (!PricingEngine::payable($renewalTotalIrr, $free)) {
             throw new \RuntimeException("Renewal amount cannot be paid via gateway for service $serviceId");
         }

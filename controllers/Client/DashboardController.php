@@ -2,6 +2,8 @@
 
 namespace VnServer\Controllers\Client;
 
+use VnServer\Core\BillingDates;
+
 final class DashboardController extends ClientController
 {
     public function dashboard(): void
@@ -22,9 +24,11 @@ final class DashboardController extends ClientController
         $unpaidInvoicesCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_invoices` WHERE `user_id` = ? AND `status` = 'unpaid'", [$userId]);
         $totalInvoicesCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_invoices` WHERE `user_id` = ?", [$userId]);
 
+        $renewalDays = BillingDates::renewalDays($this->db);
+        $renewalCutoff = (new \DateTimeImmutable('today'))->modify("+$renewalDays days")->format('Y-m-d');
         $upcoming = $this->db->fetchAll("SELECT id, server_name, next_due_date, COUNT(*) OVER () AS renewal_count FROM vn_services
             WHERE user_id = ? AND is_recurring = 1 AND status IN ('active','suspended')
-            AND next_due_date <= CURDATE() + INTERVAL 7 DAY ORDER BY next_due_date, id LIMIT 5", [$userId]);
+            AND next_due_date <= ? ORDER BY next_due_date, id LIMIT 5", [$userId, $renewalCutoff]);
         $renewalCount = (int)($upcoming[0]['renewal_count'] ?? 0);
         $recentServices = $this->db->fetchAll("
             SELECT s.*, p.name as product_name, p.category

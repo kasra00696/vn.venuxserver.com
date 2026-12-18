@@ -2,6 +2,7 @@
 
 namespace VnServer\Controllers\Client;
 
+use VnServer\Core\BillingDates;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\PageWindow;
 use VnServer\Core\PersianDate;
@@ -97,11 +98,11 @@ final class ServiceController extends ClientController
                         $renewalUnavailable = 'در انتظار اعمال تمدید';
                     } elseif (!$invoice && !$quote['is_free'] && $service['status'] === 'active'
                         && empty($service['pending_operation']) && ($service['module_server_id'] || !$service['product_is_onetime'])) {
-                        // The billing runner first issues the invoice on the due date.
                         $dueDate = $service['next_due_date'];
                         $due = \DateTimeImmutable::createFromFormat('!Y-m-d', $dueDate ?? '');
                         if ($due && $due->format('Y-m-d') === $dueDate) {
-                            $days = (int)(new \DateTimeImmutable('today'))->diff($due)->format('%r%a');
+                            $days = (int)(new \DateTimeImmutable('today'))->diff($due)->format('%r%a')
+                                - BillingDates::renewalDays($this->db);
                             $renewalUnavailable = $days > 0
                                 ? 'فاکتور ' . PersianDate::digits((string)$days) . ' روز دیگر در دسترس است'
                                 : 'در انتظار صدور فاکتور تمدید';
