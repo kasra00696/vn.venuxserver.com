@@ -48,5 +48,6 @@
     </div>
   </div>
 </footer>
+<a class="vn-back-top" data-back-top href="#top" aria-label="بازگشت به ابتدای صفحه" hidden><?= $icon('up') ?></a>
 </body>
 </html>

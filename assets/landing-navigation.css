@@ -244,6 +244,9 @@
 .vn-footer-base small { grid-area: copyright; }
 .vn-footer-base .vn-enamad { grid-area: badge; justify-self: end; min-height: 44px; }
 .vn-footer-base .vn-footer-socials { grid-area: socials; }
+@media (min-width: 701px) {
+    .vn-footer-base { padding-inline: max(0px, calc(76px - (100vw - 100%) / 2)); }
+}
 @media (max-width: 700px) {
     .vn-footer-base { grid-template-columns: minmax(0, 1fr); grid-template-areas: "socials" "badge" "copyright"; justify-items: center; text-align: center; }
     .vn-footer-base .vn-enamad { justify-self: center; }
@@ -329,6 +332,9 @@
 .vn-contact-card { padding:16px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:14px; }
 .vn-contact-card a { display:block; font-size:.88rem; padding-block:4px; }
 .vn-contact-card p { margin:0 0 7px; color:var(--text-secondary); font-size:.85rem; }
+.vn-site .vn-back-top { position:fixed; z-index:8; inset-inline-end:18px; bottom:18px; width:46px; height:46px; display:grid; place-items:center; border-radius:14px; background:var(--button-bg); color:var(--button-ink); box-shadow:var(--shadow); }
+.vn-site .vn-back-top[hidden] { display:none; }
+.vn-site .vn-back-top .vn-icon { width:22px; height:22px; }
 .vn-landing .vn-hero { min-height:clamp(390px,48vw,560px); }
 .vn-landing .vn-hero-photo { width:100%; }
 .vn-landing .vn-hero::before { background:linear-gradient(270deg, #0b1528 4%, rgb(11 21 40 / 93%) 31%, rgb(11 21 40 / 39%) 100%),linear-gradient(0deg,#0b1528 0%,transparent 42%); }
