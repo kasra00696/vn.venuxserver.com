@@ -25,6 +25,12 @@ $serviceSummaries = [
     'sinusbot' => 'برای پخش خودکار موسیقی در کانال صوتی، شرایط میزبانی بات را بررسی کنید.',
     'database' => 'برای نگهداری داده‌های سایت یا بازی، شرایط میزبانی موتور پایگاه دادهٔ موردنیازتان را بررسی کنید.',
 ];
+$serviceImageDescriptions = [
+    'cs16' => 'صحنه‌ای از بازی کانتر استرایک ۱٫۶',
+    'cs2' => 'شخصیت‌های بازی کانتر استرایک ۲',
+    'minecraft' => 'چشم‌انداز بلوکی بازی ماینکرفت',
+    'vmp' => 'کنسول مدیریت سرور بازی VMP',
+];
 
 $orderableServices = [];
 $inquiryServices = [];
@@ -43,14 +49,17 @@ foreach ($catalog as $familyKey => $group) {
   <section class="vn-home-intro" aria-labelledby="home-vps-title">
     <img src="/assets/services/landing-ryzen-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
     <div>
-      <h2 id="home-vps-title">سرور مجازی ایران</h2>
+      <h2 id="home-vps-title">سرور مجازی ایران برای سایت و برنامه</h2>
       <p>برای میزبانی سایت، اجرای برنامه و راه‌اندازی محیط توسعه، می‌توانید سرور مجازی زئون یا رایزن را انتخاب کنید. پلن‌های زئون گزینهٔ اقتصادی‌اند و پلن‌های رایزن برای کارهایی مناسب‌اند که به سرعت هر هسته وابسته‌اند. تعداد هسته، رم و فضای دیسک را در صفحهٔ هر سری مقایسه کنید.</p>
     </div>
   </section>
   <section class="vn-home-intro" aria-labelledby="home-games-title">
-    <img src="/assets/services/landing-minecraft-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
+    <img src="/assets/services/landing-venux-gaming-480.webp"
+      srcset="/assets/services/landing-venux-gaming-480.webp 480w, /assets/services/landing-venux-gaming-960.webp 960w"
+      sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 1352px) calc(50vw - 44px), 632px"
+      width="480" height="245" loading="lazy" decoding="async" alt="قلعه‌ای روشن در یک دنیای خیالی برای بازی چندنفره">
     <div>
-      <h2 id="home-games-title">گیم‌سرور</h2>
+      <h2 id="home-games-title">میزبانی بازی‌های چندنفره</h2>
       <p>برای ساخت دنیای ماینکرفت، راه‌اندازی شهر رول‌پلی VMP یا میزبانی مسابقهٔ کانتر، سرور مخصوص همان بازی را انتخاب کنید. مشخصات هر پلن به شما کمک می‌کند منابع و امکانات مدیریت سرور را با تعداد بازیکنان و افزونه‌ها بسنجید.</p>
     </div>
   </section>
@@ -60,11 +69,11 @@ foreach ($catalog as $familyKey => $group) {
   <h2 id="home-categories-title">صفحات اصلی سرویس‌ها</h2>
   <nav class="vn-home-categories" aria-labelledby="home-categories-title">
     <?php foreach ($catalog as $path => $group): ?>
-      <a href="/<?= $escape($path) ?>">
+      <a href="/<?= $escape($path) ?>" aria-labelledby="category-<?= $escape($path) ?>" aria-describedby="category-summary-<?= $escape($path) ?>">
         <span class="vn-icon-chip"><?= $icon($familyIcons[$path]) ?></span>
-        <strong><?= $escape($group[0]) ?></strong>
+        <strong id="category-<?= $escape($path) ?>"><?= $escape($group[0]) ?></strong>
         <?= $icon('arrow') ?>
-        <p><?= $escape($categorySummaries[$path] ?? $group[1]) ?></p>
+        <p id="category-summary-<?= $escape($path) ?>"><?= $escape($categorySummaries[$path] ?? $group[1]) ?></p>
       </a>
     <?php endforeach; ?>
   </nav>
@@ -76,14 +85,15 @@ foreach ($catalog as $familyKey => $group) {
   </div>
   <div class="vn-card-grid vn-home-products">
     <?php foreach ($orderableServices + $inquiryServices as $path => [$familyKey, $entry]): ?>
-      <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>">
+      <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>"
+        aria-labelledby="product-<?= $escape($path) ?> product-action-<?= $escape($path) ?>" aria-describedby="product-summary-<?= $escape($path) ?>">
         <div class="vn-card-media">
-          <img src="/assets/services/landing-<?= $escape($media[$path]) ?>-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
+          <img src="/assets/services/landing-<?= $escape($media[$path]) ?>-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="<?= $escape($serviceImageDescriptions[$media[$path]] ?? '') ?>">
         </div>
         <div class="vn-card-body">
-          <h3><?= $escape($entry[0]) ?></h3>
-          <p><?= $escape($serviceSummaries[$path] ?? $entry[1]) ?></p>
-          <span class="vn-card-link"><?= isset($orderableServices[$path]) ? 'مشاهدهٔ پلن‌ها' : 'استعلام عرضه' ?> <?= $icon('arrow') ?></span>
+          <h3 id="product-<?= $escape($path) ?>"><?= $escape($entry[0]) ?></h3>
+          <p id="product-summary-<?= $escape($path) ?>"><?= $escape($serviceSummaries[$path] ?? $entry[1]) ?></p>
+          <span class="vn-card-link" id="product-action-<?= $escape($path) ?>"><?= isset($orderableServices[$path]) ? 'مشاهدهٔ پلن‌ها' : 'استعلام عرضه' ?> <?= $icon('arrow') ?></span>
         </div>
       </a>
     <?php endforeach; ?>

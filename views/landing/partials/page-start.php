@@ -25,7 +25,7 @@ $media = [
 ];
 $cover = $media[$slug];
 $asset = static fn(string $image, int $width): string => '/assets/services/landing-' . $image . '-' . $width . '.jpg';
-$heroBase = '/assets/services/landing-' . $cover;
+$heroBase = '/assets/services/landing-' . ($home ? 'venux-datacenter' : $cover);
 $heroSmall = $heroBase . '-480.webp';
 $heroLarge = $cover === 'voice' ? $heroSmall : $heroBase . '-960.webp';
 $heroSrcset = $heroLarge === $heroSmall ? '' : $heroSmall . ' 480w, ' . $heroLarge . ' 960w';
@@ -68,10 +68,10 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       <source type="image/webp" <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php else: ?>srcset="<?= $escape($heroSmall) ?>"<?php endif; ?>>
       <img class="vn-hero-photo" src="<?= $escape($heroBase) ?>-480.jpg"
         <?php if ($heroSrcset): ?>srcset="<?= $escape($heroBase) ?>-480.jpg 480w, <?= $escape($heroBase) ?>-960.jpg 960w" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
-        alt="" fetchpriority="high">
+        alt="<?= $home ? 'نمای تصویرسازی‌شده از رک‌های سرور با نور آبی' : '' ?>" fetchpriority="high">
     </picture>
     <div class="vn-hero-content">
-      <h1><?= $escape($home ? 'ونوکس سرور' : $title) ?></h1>
+      <h1><?= $escape($home ? 'خرید سرور مجازی و گیم‌سرور از ونوکس' : $title) ?></h1>
       <p class="vn-hero-text"><?= $escape($landingIntro ?? $product[1] ?? $category[1]) ?></p>
       <?php if ($monthlyPrices): ?>
         <p>شروع قیمت ماهانه از <strong><?= $fa(number_format(min($monthlyPrices), 0, '', '٬')) ?> تومان</strong></p>

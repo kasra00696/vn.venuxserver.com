@@ -10,6 +10,8 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Public product page; the database directory and its files stay blocked below.
+    RewriteRule ^database$ index.php [L]
     RewriteRule ^(?:catalog|config|core|controllers|cron|database|deploy|modules|routes|tests|views|\.git)(?:/|$) - [F,L,NC]
     RewriteRule ^(?:robots\.txt|sitemap\.xml)$ index.php [L]
     RewriteRule ^index\.html$ / [R=301,L]
