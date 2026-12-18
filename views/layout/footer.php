@@ -38,7 +38,15 @@
       </div>
     </div>
     <?php $enamad = \VnServer\Core\PublicSite::enamadUrl(); ?>
-    <div class="vn-footer-base"><small>© حقوق این وب‌سایت متعلق به ونوکس سرور است.</small><?php if ($enamad): ?><a class="vn-enamad" href="<?= $escape($enamad) ?>" target="_blank" rel="noopener noreferrer"><img src="/assets/images/enamad.png" alt="" width="42" height="42" loading="lazy">استعلام اینماد</a><?php endif; ?></div>
+    <div class="vn-footer-base">
+      <small>© حقوق این وب‌سایت متعلق به ونوکس سرور است.</small>
+      <nav class="vn-footer-socials" aria-label="شبکه‌های اجتماعی">
+        <a href="https://telegram.org/" aria-label="تلگرام"><?= $icon('telegram') ?></a>
+        <a href="https://www.instagram.com/" aria-label="اینستاگرام"><?= $icon('instagram') ?></a>
+        <a href="https://www.youtube.com/" aria-label="یوتیوب"><?= $icon('play') ?></a>
+      </nav>
+      <?php if ($enamad): ?><a class="vn-enamad" href="<?= $escape($enamad) ?>" target="_blank" rel="noopener noreferrer"><img src="/assets/images/enamad.png" alt="" width="42" height="42" loading="lazy">استعلام اینماد</a><?php endif; ?>
+    </div>
   </div>
 </footer>
 <a class="vn-back-top" data-back-top href="#top" aria-label="بازگشت به ابتدای صفحه" hidden><?= $icon('up') ?></a>

@@ -19,6 +19,8 @@ $icon = static function (string $name): string {
         'disk' => '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 13h18m-14 3h.01m3 0h.01"/>',
         'book' => '<path d="M12 6a7 7 0 0 0-8-2v15a7 7 0 0 1 8 2 7 7 0 0 1 8-2V4a7 7 0 0 0-8 2v15"/>',
         'play' => '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/>',
+        'telegram' => '<path d="m3 10 18-7-4 18-6-5-3 3v-6l9-7-11 6-3-2Z"/>',
+        'instagram' => '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
         'check' => '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
         'receipt' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6"/>',
         'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',

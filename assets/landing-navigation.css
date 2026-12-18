@@ -234,6 +234,10 @@
 .vn-footer-brand p { margin: 13px 0; max-width: 28ch; }
 .vn-phone { display: inline-flex; font-weight: 800; }
 .vn-footer-base { border-block-start: 1px solid #35435b; color: #bbcadc; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-block-start: 25px; padding-block-start: 14px; font-size: .84rem; }
+.vn-footer-socials { display: flex; gap: 8px; }
+.vn-footer-socials a { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border-subtle); border-radius: 12px; color: inherit; }
+.vn-footer-socials a:hover, .vn-footer-socials a:focus-visible { color: var(--accent-vivid); border-color: currentColor; }
+.vn-footer-socials .vn-icon { width: 21px; height: 21px; }
 .vn-configurator [id="config-plans"] { scroll-margin-top: 100px; }
 .vn-configurator .range-slider { width: 100%; accent-color: var(--accent-vivid); }
 .vn-configurator .vn-config-head { margin-block: 25px 42px; }
