@@ -39,14 +39,12 @@
     </div>
     <?php $enamad = \VnServer\Core\PublicSite::enamadUrl(); ?>
     <div class="vn-footer-base">
-      <div class="vn-footer-meta">
-        <nav class="vn-footer-socials" aria-label="شبکه‌های اجتماعی">
-          <a href="https://telegram.org/" aria-label="تلگرام"><?= $icon('telegram') ?></a>
-          <a href="https://www.instagram.com/" aria-label="اینستاگرام"><?= $icon('instagram') ?></a>
-          <a href="https://www.youtube.com/" aria-label="یوتیوب"><?= $icon('play') ?></a>
-        </nav>
-        <small>© حقوق این وب‌سایت متعلق به ونوکس سرور است.</small>
-      </div>
+      <small>© حقوق این وب‌سایت متعلق به ونوکس سرور است.</small>
+      <nav class="vn-footer-socials" aria-label="شبکه‌های اجتماعی">
+        <a href="https://telegram.org/" aria-label="تلگرام"><?= $icon('telegram') ?></a>
+        <a href="https://www.instagram.com/" aria-label="اینستاگرام"><?= $icon('instagram') ?></a>
+        <a href="https://www.youtube.com/" aria-label="یوتیوب"><?= $icon('play') ?></a>
+      </nav>
       <?php if ($enamad): ?><a class="vn-enamad" href="<?= $escape($enamad) ?>" target="_blank" rel="noopener noreferrer"><img src="/assets/images/enamad.png" alt="" width="42" height="42" loading="lazy">استعلام اینماد</a><?php endif; ?>
     </div>
   </div>

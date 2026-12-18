@@ -233,9 +233,14 @@
 .vn-footer a:hover { color: #a8d1ff; }
 .vn-footer-brand p { margin: 13px 0; max-width: 28ch; }
 .vn-phone { display: inline-flex; font-weight: 800; }
-.vn-footer-base { border-block-start: 1px solid #35435b; color: #bbcadc; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px 24px; margin-block-start: 25px; padding-block-start: 16px; font-size: .84rem; }
-.vn-footer-meta { display: grid; gap: 6px; justify-items: start; }
-.vn-footer-base .vn-enamad { margin-inline-start: auto; }
+.vn-footer-base { border-block-start: 1px solid #35435b; color: #bbcadc; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "copyright socials badge"; align-items: center; gap: 12px 24px; margin-block-start: 25px; padding-block-start: 16px; font-size: .84rem; }
+.vn-footer-base small { grid-area: copyright; }
+.vn-footer-base .vn-enamad { grid-area: badge; justify-self: end; min-height: 44px; }
+.vn-footer-base .vn-footer-socials { grid-area: socials; }
+@media (max-width: 700px) {
+    .vn-footer-base { grid-template-columns: minmax(0, 1fr); grid-template-areas: "socials" "badge" "copyright"; justify-items: center; text-align: center; }
+    .vn-footer-base .vn-enamad { justify-self: center; }
+}
 .vn-footer-socials { display: flex; gap: 8px; }
 .vn-footer-socials a { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border-subtle); border-radius: 12px; color: inherit; }
 .vn-footer-socials a:hover, .vn-footer-socials a:focus-visible { color: var(--accent-vivid); border-color: currentColor; }
