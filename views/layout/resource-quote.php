@@ -6,6 +6,8 @@ use VnServer\Core\PricingEngine;
 $diskType = isset($diskOptions[$baseProduct['disk_type']]) ? $baseProduct['disk_type'] : array_key_first($diskOptions);
 $fields = $diskOptions[$diskType];
 $ipOptions = CustomBuild::ipOptions($baseProduct, $rates);
+$defaultIps = (int)$baseProduct['default_ips'];
+$selectedIps = in_array($defaultIps, $ipOptions, true) ? $defaultIps : $ipOptions[0];
 $resources = [
     'cpu' => ['پردازنده', 'هسته'],
     'ram_gb' => ['حافظهٔ رم', 'گیگابایت'],
@@ -23,13 +25,22 @@ $resources = [
       <?php foreach ($fields as $name => $field): ?>
         <?php [$label, $unit] = $resources[$name]; ?>
         <div class="custom-order-resource">
-          <label for="custom-<?= $name ?>"><?= $label ?></label>
-          <div class="custom-order-stepper">
-            <button type="button" data-resource-step="1" aria-label="افزایش <?= $label ?>" hidden>+</button>
-            <input class="panel-field" id="custom-<?= $name ?>" type="number" dir="ltr" inputmode="numeric"
-                   name="<?= $name ?>" min="<?= $field['min'] ?>" max="<?= $field['max'] ?>" step="<?= $field['step'] ?>" value="<?= $field['value'] ?>"
-                   aria-describedby="custom-range-<?= $name ?>" required>
-            <button type="button" data-resource-step="-1" aria-label="کاهش <?= $label ?>" hidden>−</button>
+          <div class="custom-order-resource-head">
+            <label for="custom-<?= $name ?>"><?= $label ?> <small>(<?= $unit ?>)</small></label>
+            <div class="custom-order-stepper">
+              <button type="button" data-resource-step="1" aria-label="افزایش <?= $label ?>" hidden>+</button>
+              <input class="panel-field" id="custom-<?= $name ?>" type="number" dir="ltr" inputmode="numeric"
+                     name="<?= $name ?>" min="<?= $field['min'] ?>" max="<?= $field['max'] ?>" step="<?= $field['step'] ?>" value="<?= $field['value'] ?>"
+                     aria-describedby="custom-range-<?= $name ?>" required>
+              <button type="button" data-resource-step="-1" aria-label="کاهش <?= $label ?>" hidden>−</button>
+            </div>
+          </div>
+          <input type="range" dir="ltr" class="custom-order-slider" data-resource-slider="<?= $name ?>"
+                 min="<?= $field['min'] ?>" max="<?= $field['max'] ?>" step="<?= $field['step'] ?>" value="<?= $field['value'] ?>"
+                 aria-label="تنظیم <?= $label ?> به <?= $unit ?>" hidden>
+          <div class="custom-order-scale" data-resource-scale="<?= $name ?>" dir="ltr" aria-hidden="true" hidden>
+            <span><?= PersianDate::digits((string)$field['min']) ?></span>
+            <span><?= PersianDate::digits((string)$field['max']) ?></span>
           </div>
           <small id="custom-range-<?= $name ?>" data-resource-range="<?= $name ?>" data-unit="<?= $unit ?>">
             <?= PersianDate::digits((string)$field['min']) ?><?= $field['min'] !== $field['max'] ? ' تا ' . PersianDate::digits((string)$field['max']) : '' ?> <?= $unit ?>
@@ -51,7 +62,7 @@ $resources = [
         تعداد آی‌پی
         <select name="ips" class="panel-field">
           <?php foreach ($ipOptions as $ips): ?>
-            <option value="<?= $ips ?>" <?= $ips === (int)$baseProduct['default_ips'] ? 'selected' : '' ?>><?= PersianDate::digits((string)$ips) ?></option>
+            <option value="<?= $ips ?>" <?= $ips === $selectedIps ? 'selected' : '' ?>><?= PersianDate::digits((string)$ips) ?></option>
           <?php endforeach; ?>
         </select>
       </label>
@@ -65,6 +76,14 @@ $resources = [
       <?php if (empty($baseProduct['custom_only'])): ?>
         <div><dt>پلن پایه</dt><dd><?= htmlspecialchars($baseProduct['name']) ?></dd></div>
       <?php endif; ?>
+    </dl>
+    <dl class="custom-order-details custom-order-selection">
+      <?php foreach ($fields as $name => $field): ?>
+        <?php [$label, $unit] = $resources[$name]; ?>
+        <div><dt><?= $label ?></dt><dd data-summary-resource="<?= $name ?>" data-unit="<?= $unit ?>"><?= PersianDate::digits((string)$field['value']) ?> <?= $unit ?></dd></div>
+      <?php endforeach; ?>
+      <div><dt>نوع دیسک</dt><dd data-summary-option="disk_type"><?= $diskType === 'nvme' ? 'NVMe' : 'SSD' ?></dd></div>
+      <div><dt>تعداد آی‌پی</dt><dd data-summary-option="ips"><?= PersianDate::digits((string)$selectedIps) ?></dd></div>
     </dl>
     <label class="custom-order-cycle">
       دورهٔ پرداخت
@@ -85,5 +104,12 @@ $resources = [
     <button data-quote-retry type="button" class="custom-order-retry" hidden>استعلام دوباره</button>
     <button type="submit" class="custom-order-submit">ادامه و بازبینی سفارش</button>
   </aside>
+  <div class="custom-order-mobile" data-quote-mobile hidden>
+    <a href="#custom-summary-title" class="custom-order-mobile-total">
+      <span data-quote-period>مبلغ دوره</span>
+      <strong data-quote-price>—</strong>
+    </a>
+    <button type="submit" class="custom-order-submit" disabled>ادامهٔ سفارش</button>
+  </div>
 </form>
-<script src="/assets/resource-quote.js?v=3" defer></script>
+<script src="/assets/resource-quote.js?v=4" defer></script>
