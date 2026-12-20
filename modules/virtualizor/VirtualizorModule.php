@@ -797,13 +797,10 @@ class VirtualizorModule extends BaseServiceModule
     {
         $nodeId = (int)($service['module_server_id'] ?? 0);
         $configured = getenv('VNSERVER_VIRTUALIZOR_ENDUSER_URL_' . $nodeId);
-        if ($configured !== false && $configured !== '') {
-            $parts = parse_url($configured);
-            if (!$parts || ($parts['scheme'] ?? '') !== 'https' || !isset($parts['host'])
-                || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
-                || preg_match('/[\x00-\x20\x7f\\\\]/', $configured)) {
-                return null;
-            }
+        $parts = $configured ? parse_url($configured) : false;
+        if ($parts && ($parts['scheme'] ?? '') === 'https' && isset($parts['host'])
+            && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['query']) && !isset($parts['fragment'])
+            && !preg_match('/[\x00-\x20\x7f\\\\]/', $configured)) {
             return rtrim($configured, '/') . '/';
         }
         $host = parse_url($this->panelUrl, PHP_URL_HOST);

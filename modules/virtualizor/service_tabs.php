@@ -22,7 +22,7 @@
           sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads"
           class="min-h-[75vh] w-full rounded-xl border border-[var(--border-subtle)]"></iframe>
       <?php else: ?>
-        <p class="text-sm text-[var(--text-secondary)]">نشانی امن پنل کاربری Virtualizor برای این نود در دسترس نیست. لطفاً با پشتیبانی تماس بگیرید.</p>
+        <p class="text-sm text-[var(--text-secondary)]">نشانی HTTPS پنل کاربری Virtualizor برای این نود تنظیم نشده است.</p>
       <?php endif; ?>
     </section>
   <?php elseif ($vpsTab === 'settings'): ?>
