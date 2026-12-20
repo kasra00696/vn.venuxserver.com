@@ -332,6 +332,24 @@ if (isset($installed['pterodactyl'])) {
     $db->update('vn_module_servers', ['custom_disk_type' => null], 'id = ?', [$node]);
     $db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"backups":5}}'], 'id = ?', [$group]);
     check(rejected($customOrder), 'Custom order rejects group changes before reservation');
+
+    $gameGroup = $db->insert('vn_product_groups', [
+        'name' => 'Minecraft', 'slug' => 'minecraft-intel', 'module' => 'pterodactyl',
+        'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
+    ]);
+    SalesCatalog::syncGroupProducts($pdo, $gameGroup);
+    $gamePath = SalesCatalog::customUrl('minecraft-intel', $node);
+    $gamePage = renderPage($gamePath, $router->dispatch(...));
+    check(str_contains($gamePage, 'data-resource-quote') && !str_contains($gamePage, 'name="hostname"'),
+        'Pterodactyl group without a preset renders the custom order form');
+    $gameProduct = $catalog->customProducts($gameGroup)[0];
+    check(!$catalog->isReady($gameProduct) && !$catalog->customProduct($gameProduct, $newerNode),
+        'Standalone game product stays custom-only and pinned to the group server');
+    $gameCheckout = renderPage('/order/checkout?' . http_build_query([
+        'product' => $gameProduct['slug'], 'custom_server_id' => $node,
+    ] + $resources), $router->dispatch(...));
+    check(str_contains($gameCheckout, 'name="checkout_key"') && str_contains($gameCheckout, $gamePath),
+        'Standalone game order reaches checkout');
 }
 
 if (isset($installed['virtualizor'])) {

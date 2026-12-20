@@ -52,6 +52,17 @@ $modules = ModuleRegistry::manageable();
 equal($modules ? isset($modules[ModuleRegistry::defaultSlug()]) : ModuleRegistry::defaultSlug() === 'none', true, 'Default is a manageable module or none');
 if (isset($modules['pterodactyl'])) {
     equal(ModuleRegistry::component('pterodactyl', 'Checkout'), VnServer\Modules\Pterodactyl\Checkout::class, 'Discovered checkout component');
+    $game = $modules['pterodactyl'];
+    $defaults = $game::customBuildDefaults([]);
+    equal([$defaults['nest_id'], $defaults['egg_id'], $defaults['location_id']], [1, 2, 1], 'Game module delivery defaults');
+    $settingsGame = CustomBuild::fromForm(['module_overrides' => ['pterodactyl' => [
+        'egg_id' => '7', 'location_id' => '3', 'backups' => '0',
+    ]]], 'pterodactyl');
+    $base = $defaults + ['startup' => 'old', 'resolved_environment' => ['OLD' => 1]];
+    equal($game::customBuildConfig($base, $settingsGame['module_overrides'], 'nvme'),
+        array_replace($defaults, ['egg_id' => 7, 'location_id' => 3, 'backups' => 0]),
+        'Changing the Egg discards stale startup and environment settings');
+    equal($game::customBuildConfig($base, ['egg_id' => 2], 'nvme'), $base, 'Same Egg keeps preset settings');
 }
 equal(ModuleRegistry::component('invalid', 'Checkout'), null, 'Unknown module has no checkout component');
 equal(CustomBuild::diskType(['custom_disk_type' => 'nvme'] + $product), 'nvme', 'Server disk overrides preset disk');

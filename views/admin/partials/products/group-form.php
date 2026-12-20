@@ -190,12 +190,12 @@
           </details>
           <details id="group-custom-module-settings" class="build-section">
             <summary>تنظیمات سرور هنگام تحویل</summary>
-            <p>مقدار پلن زیر هر گزینه نمایش داده می‌شود. فقط گزینه‌هایی را وارد کنید که می‌خواهید تغییر کنند.</p>
+            <p>پیش‌فرض ماژول یا مقدار پلن زیر هر گزینه نمایش داده می‌شود. فقط گزینه‌هایی را وارد کنید که می‌خواهید تغییر کنند.</p>
             <?php foreach (\VnServer\Core\ModuleRegistry::manageable() as $moduleSlug => $driverClass): ?>
               <?php if (!$driverClass::customBuildFields()) continue; ?>
               <div data-group-custom-module="<?= htmlspecialchars($moduleSlug) ?>" class="build-options" hidden>
                 <?php foreach ($driverClass::customBuildFields() as $key => [$label, $type, $min, $max]): ?>
-                  <label><?= htmlspecialchars($label) ?><input placeholder="از پلن" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>" class="panel-field w-full" dir="ltr" type="<?= htmlspecialchars($type) ?>"
+                  <label><?= htmlspecialchars($label) ?><input placeholder="پیش‌فرض" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>" class="panel-field w-full" dir="ltr" type="<?= htmlspecialchars($type) ?>"
                     <?= $type === 'number' ? "min=\"$min\" max=\"$max\" step=\"1\"" : "maxlength=\"$max\"" ?>
                     name="module_overrides[<?= htmlspecialchars($moduleSlug) ?>][<?= htmlspecialchars($key) ?>]">
                     <small data-inherited></small>

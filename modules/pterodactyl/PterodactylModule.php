@@ -61,6 +61,11 @@ class PterodactylModule extends BaseServiceModule
 
     public function getProductConfigFields(): array
     {
+        return self::productFields();
+    }
+
+    private static function productFields(): array
+    {
         return [
             'nest_id' => [
                 'label'       => 'شناسه Nest (مجموعه بازی)',
@@ -185,9 +190,23 @@ class PterodactylModule extends BaseServiceModule
         return array_column($variables, 'attributes');
     }
 
+    public static function supportsStandaloneCustomBuild(): bool
+    {
+        return true;
+    }
+
+    public function standaloneCustomConfig(): array
+    {
+        return self::customBuildDefaults([]);
+    }
+
     public static function customBuildFields(): array
     {
         return [
+            'nest_id' => ['شناسه Nest', 'number', 1, 2147483647],
+            'egg_id' => ['شناسه Egg', 'number', 1, 2147483647],
+            'location_id' => ['شناسه موقعیت (Location)', 'number', 1, 2147483647],
+            'docker_image' => ['ایمیج Docker', 'text', 0, 255],
             'swap_mb' => ['Swap (مگابایت)', 'number', -1, 1048576],
             'io_weight' => ['وزن I/O', 'number', 10, 1000],
             'allocations' => ['تعداد تخصیص پورت', 'number', 1, 100],
@@ -199,6 +218,10 @@ class PterodactylModule extends BaseServiceModule
     public static function customBuildHints(): array
     {
         return [
+            'nest_id' => 'شناسه مجموعه بازی در پنل پتروداکتیل',
+            'egg_id' => 'شناسه قالب بازی در Nest انتخابی',
+            'location_id' => 'شناسه موقعیت نودهای مقصد در پنل',
+            'docker_image' => 'ایمیج سازگار با Egg انتخابی',
             'swap_mb' => 'حافظهٔ کمکی روی دیسک. برای یک گیگابایت، ۱۰۲۴ وارد کنید.',
             'io_weight' => 'از ۱۰ تا ۱۰۰۰. عدد بیشتر یعنی اولویت بالاتر هنگام شلوغی دیسک.',
             'allocations' => 'تعداد آدرس و پورت‌هایی که سرور می‌تواند استفاده کند.',
@@ -209,9 +232,20 @@ class PterodactylModule extends BaseServiceModule
 
     public static function customBuildDefaults(array $product): array
     {
-        return parent::customBuildDefaults($product) + [
-            'swap_mb' => 0, 'io_weight' => 500, 'allocations' => 1, 'databases' => 1, 'backups' => 2,
-        ];
+        // Resource limits come from the quote and startup comes from the selected Egg.
+        $fields = array_intersect_key(self::productFields(), self::customBuildFields());
+        return parent::customBuildDefaults($product) + array_map(static fn(array $field) => $field['default'], $fields);
+    }
+
+    public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
+    {
+        foreach (['nest_id', 'egg_id'] as $key) {
+            if (isset($overrides[$key]) && (int)$overrides[$key] !== (int)($preset[$key] ?? 0)) {
+                unset($preset['startup'], $preset['startup_cmd'], $preset['resolved_environment'], $preset['default_variables']);
+                break;
+            }
+        }
+        return parent::customBuildConfig($preset, $overrides, $diskType);
     }
 
     public static function resourceLabels(): array

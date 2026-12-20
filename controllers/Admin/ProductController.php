@@ -366,7 +366,8 @@ final class ProductController extends AdminController
             throw new \DomainException('پلن پایه باید فعال و به سرور و ماژول همین گروه متصل باشد.');
         }
         $rates = (new PricingEngine())->getActiveRates();
-        $defaults = $preset ? $driver::customBuildDefaults($preset) : [];
+        $standalone = !$preset && $driver::supportsStandaloneCustomBuild();
+        $defaults = $preset || $standalone ? $driver::customBuildDefaults($preset ?? []) : [];
         $product = $preset ?? ['module' => $module, 'disk_type' => 'nvme'];
         $target = $registry->target(['module' => $module, 'server_id' => ($preset['server_id'] ?? null) ?: $serverId]);
         $product['custom_disk_type'] = $target['custom_disk_type'] ?? null;
@@ -389,7 +390,7 @@ final class ProductController extends AdminController
         }
         return [
             'name' => $preset['name'] ?? null,
-            'standalone' => !$preset && $driver::supportsStandaloneCustomBuild(),
+            'standalone' => $standalone,
             'defaults' => $defaults,
             'examples' => [$type => ['initial' => $initial, 'limits' => $limits]],
         ];

@@ -202,7 +202,7 @@ function previewGroup() {
         const key = input.dataset.customSetting.split('.')[1];
         const value = result.defaults[key];
         const caption = input.closest('label').querySelector('[data-inherited]');
-        caption.textContent = value == null || value === '' ? 'مقدار پایه تعیین نشده' : 'مقدار پلن · ' + value;
+        caption.textContent = value == null || value === '' ? 'مقدار پایه تعیین نشده' : (result.standalone ? 'پیش‌فرض ماژول · ' : 'مقدار پلن · ') + value;
       });
     } catch (error) {
       if (signal.aborted) return;
