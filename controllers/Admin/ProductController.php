@@ -83,8 +83,7 @@ final class ProductController extends AdminController
         ");
 
         $rates = $this->db->fetchAll("SELECT * FROM `vn_resource_rates` ORDER BY `id` ASC");
-        $customPresets = $this->db->fetchAll("SELECT id, group_id, name, module, server_id FROM vn_products
-            WHERE is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0 AND custom_only = 0 ORDER BY sort_order, id");
+        $hasGroupBuilder = true;
 
         require dirname(__DIR__, 2) . '/views/admin/products.php';
     }
@@ -320,43 +319,20 @@ final class ProductController extends AdminController
         exit;
     }
 
-    private function groupPreview(array $settings, string $module, ?int $groupId, ?int $serverId, ?int $presetId, bool $validateDelivery = false): array
+    private function groupPreview(array $settings, string $module, ?int $serverId): array
     {
-        $driver = ModuleRegistry::classes()[$module] ?? null;
-        if (!$driver) {
-            throw new \DomainException('برای ساخت اختصاصی یک ماژول فعال انتخاب کنید.');
+        $driver = ModuleRegistry::manageable()[$module] ?? null;
+        if (!$driver || !$driver::supportsStandaloneCustomBuild()) {
+            throw new \DomainException('ماژول برای سفارش سفارشی در دسترس نیست.');
         }
-        $registry = new ModuleRegistry($this->db);
-        $plans = $this->db->fetchAll("SELECT * FROM vn_products WHERE group_id = ? AND module = ?
-            AND is_active = 1 AND archived_at IS NULL AND is_onetime = 0 AND is_free = 0 AND custom_only = 0
-            ORDER BY sort_order, id", [$groupId, $module]);
-        $preset = null;
-        foreach ($plans as $plan) {
-            if ($presetId && (int)$plan['id'] !== $presetId) continue;
-            $node = $registry->target(array_replace($plan, ['server_id' => $plan['server_id'] ?: $serverId]));
-            if ($node && (!$serverId || (int)$node['id'] === $serverId)) {
-                $preset = $plan;
-                break;
-            }
-        }
-        if (!$preset && $presetId) {
-            throw new \DomainException('پلن پایه باید فعال و به سرور و ماژول همین گروه متصل باشد.');
+        $target = $serverId ? (new ModuleRegistry($this->db))->target(['module' => $module, 'server_id' => $serverId]) : null;
+        if (!$target) {
+            throw new \DomainException('سرور مقصد فعال و سازگار با ماژول انتخاب کنید.');
         }
         $rates = (new PricingEngine())->getActiveRates();
-        $standalone = !$preset && $driver::supportsStandaloneCustomBuild();
-        $product = $preset ?? ['module' => $module];
-        $target = $registry->target(['module' => $module, 'server_id' => ($preset['server_id'] ?? null) ?: $serverId]);
-        $product = ModuleRegistry::hardware($target) + $product;
-        $defaults = $preset || $standalone ? $driver::customBuildDefaults($product) : [];
-        $product['custom_settings'] = json_encode($settings, JSON_THROW_ON_ERROR);
-        $product['custom_preset_id'] = $presetId;
-        $product['group_module'] = $module;
+        $product = ModuleRegistry::hardware($target) + CustomBuild::GROUP_RESOURCE_DEFAULTS
+            + ['custom_settings' => json_encode($settings, JSON_THROW_ON_ERROR)];
         $type = CustomBuild::diskType($product);
-        $admin = $registry->admin($module);
-        if ($validateDelivery && is_callable([$admin, 'validateCustomGroup'])) {
-            $admin->validateCustomGroup($product, $target, $standalone);
-        }
-        unset($defaults['default_variables']);
         foreach (CustomBuild::RESOURCES as $key => [$label, $rateKey]) {
             $interval = $settings['bounds'][$key]['interval'] ?? null;
             $base = max(1, (int)($rates[$rateKey ?? "disk_{$type}_gb"]['step_value'] ?? 1));
@@ -370,10 +346,6 @@ final class ProductController extends AdminController
             throw new \DomainException('برای ' . strtoupper($type) . ' ترکیب قابل فروش پیدا نشد. بازهٔ منابع را بیشتر کنید یا نسبت‌ها را تغییر دهید.');
         }
         return [
-            'name' => $preset['name'] ?? null,
-            'server_id' => $target['id'] ?? null,
-            'standalone' => $standalone,
-            'defaults' => $defaults,
             'examples' => [$type => ['initial' => $initial, 'limits' => $limits]],
         ];
     }
@@ -383,13 +355,30 @@ final class ProductController extends AdminController
         $this->requireAdminAuth();
         $module = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         try {
-            $preview = $this->groupPreview(CustomBuild::fromForm($_POST, $module), $module,
-                (int)($_POST['id'] ?? 0), (int)($_POST['server_id'] ?? 0) ?: null, (int)($_POST['custom_preset_id'] ?? 0) ?: null,
-                !empty($_POST['validate_delivery']));
+            $serverId = (int)($_POST['server_id'] ?? 0) ?: null;
+            $preview = $this->groupPreview(CustomBuild::fromForm($_POST), $module, $serverId);
+            if (!empty($_POST['validate_delivery'])) {
+                $this->groupDeliveryConfig($module, $serverId);
+            }
             Router::json(['success' => true] + $preview);
         } catch (\DomainException $error) {
             Router::json(['success' => false, 'message' => $error->getMessage()], 422);
         }
+    }
+
+    private function groupDeliveryConfig(string $module, ?int $serverId): array
+    {
+        $registry = new ModuleRegistry($this->db);
+        $target = $serverId ? $registry->target(['module' => $module, 'server_id' => $serverId]) : null;
+        $driver = $target ? $registry->driver($target) : null;
+        $admin = $registry->admin($module);
+        if (!$driver || !$admin || !$driver::supportsStandaloneCustomBuild()) {
+            throw new \DomainException('پنل مقصد برای تنظیم تحویل سفارش سفارشی در دسترس نیست.');
+        }
+        $fail = static function (string $message): never {
+            throw new \DomainException($message);
+        };
+        return $admin->activate($admin->config($fail, true), $driver, $fail);
     }
 
     public function saveGroup(): void
@@ -408,7 +397,6 @@ final class ProductController extends AdminController
         $customCancelPolicy = $_POST['custom_cancel_policy'] ?? '';
         $module      = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         $serverId    = (int)($_POST['server_id'] ?? 0) ?: null;
-        $presetId    = $allowCustom ? ((int)($_POST['custom_preset_id'] ?? 0) ?: null) : null;
         $templateId  = (int)($_POST['custom_pricing_template_id'] ?? 0) ?: null;
         $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
         try {
@@ -430,9 +418,11 @@ final class ProductController extends AdminController
             if ($allowCustom && !in_array($customCancelPolicy, ['', 'admin', 'cancel', 'refund'], true)) {
                 throw new \DomainException('روش لغو سرویس سفارشی نامعتبر است.');
             }
-            $settings = $allowCustom ? CustomBuild::fromForm($_POST, $module) : [];
+            $settings = $allowCustom ? CustomBuild::fromForm($_POST) : [];
+            $delivery = null;
             if ($allowCustom) {
-                $this->groupPreview($settings, $module, $id, $serverId, $presetId, true);
+                $this->groupPreview($settings, $module, $serverId);
+                $delivery = $this->groupDeliveryConfig($module, $serverId);
             }
         } catch (\DomainException $error) {
             $_SESSION['flash_error'] = $error->getMessage();
@@ -441,10 +431,10 @@ final class ProductController extends AdminController
         }
 
         if (!$allowCustom && $id) {
-            $previous = $this->db->fetchOne('SELECT module, custom_preset_id, custom_settings, custom_pricing_template_id
+            $previous = $this->db->fetchOne('SELECT module, custom_settings, custom_delivery_config, custom_config_ready, custom_pricing_template_id, server_id
                 FROM vn_product_groups WHERE id = ?', [$id]);
             if (($previous['module'] ?? null) === $module) {
-                $presetId = $previous['custom_preset_id'];
+                $delivery = json_decode($previous['custom_delivery_config'] ?? '', true);
                 $templateId = $previous['custom_pricing_template_id'];
                 $settings = CustomBuild::settings($previous);
             }
@@ -457,7 +447,8 @@ final class ProductController extends AdminController
             'description'                => $description,
             'allow_custom_specs'         => (int)$allowCustom,
             'custom_pricing_template_id' => $templateId,
-            'custom_preset_id'           => $presetId,
+            'custom_delivery_config'    => $delivery !== null ? json_encode($delivery, JSON_THROW_ON_ERROR) : null,
+            'custom_config_ready'        => (int)($delivery !== null && ($allowCustom || (!empty($previous['custom_config_ready']) && (int)$previous['server_id'] === $serverId))),
             'custom_settings'            => $settings ? json_encode($settings, JSON_THROW_ON_ERROR) : null,
             'module'                     => $module,
             'server_id'                  => $serverId,

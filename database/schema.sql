@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS `vn_product_groups` (
   `custom_pricing_template_id` INT UNSIGNED NULL COMMENT 'تمپلیت نرخ برای محاسبه سرور اختصاصی',
   `custom_preset_id` INT UNSIGNED NULL,
   `custom_settings` JSON NULL,
+  `custom_delivery_config` JSON NULL,
+  `custom_config_ready` TINYINT(1) NOT NULL DEFAULT 0,
   `cpu_model` VARCHAR(100) NULL,
   `ram_type` VARCHAR(100) NULL,
   `custom_disk_type` ENUM('ssd', 'nvme') NULL,

@@ -51,6 +51,7 @@ final class SchemaMigrations
                 19 => fn() => $this->ensureColumns('vn_module_servers', [
                     'cpu_model' => 'VARCHAR(100) NULL', 'ram_type' => 'VARCHAR(100) NULL',
                 ]),
+                20 => $this->independentCustomGroups(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -73,6 +74,76 @@ final class SchemaMigrations
     private function addCustomBuildSettings(): void
     {
         $this->ensureColumns('vn_product_groups', ['custom_preset_id' => 'INT UNSIGNED NULL', 'custom_settings' => 'JSON NULL']);
+    }
+
+    private function independentCustomGroups(): void
+    {
+        $this->ensureColumns('vn_product_groups', [
+            'custom_delivery_config' => 'JSON NULL',
+            'custom_config_ready' => 'TINYINT(1) NOT NULL DEFAULT 0',
+        ]);
+        $this->pdo->beginTransaction();
+        try {
+            $groups = $this->pdo->query('SELECT * FROM vn_product_groups
+                WHERE (allow_custom_specs = 1 OR custom_settings IS NOT NULL OR custom_preset_id IS NOT NULL)
+                  AND custom_delivery_config IS NULL FOR UPDATE')->fetchAll(PDO::FETCH_ASSOC);
+            $findPreset = $this->pdo->prepare('SELECT * FROM vn_products WHERE id = ? AND group_id = ? AND module = ?');
+            $findServer = $this->pdo->prepare('SELECT id, custom_disk_type FROM vn_module_servers WHERE id = ? AND module = ?');
+            $findImplicit = $this->pdo->prepare('SELECT * FROM vn_products
+                WHERE group_id = ? AND module = ? AND custom_only = 0 AND is_active = 1 AND archived_at IS NULL
+                    AND is_free = 0 AND is_onetime = 0 AND (server_id IS NULL OR server_id = ?)
+                ORDER BY sort_order, id LIMIT 1');
+            $save = $this->pdo->prepare('UPDATE vn_product_groups
+                SET server_id = ?, custom_settings = ?, custom_delivery_config = ?, custom_config_ready = ?, custom_preset_id = ? WHERE id = ?');
+            foreach ($groups as $group) {
+                $class = ModuleRegistry::classes()[$group['module']] ?? null;
+                if (!$class || !$class::supportsStandaloneCustomBuild()) {
+                    continue;
+                }
+                $findPreset->execute([$group['custom_preset_id'], $group['id'], $group['module']]);
+                $preset = $findPreset->fetch(PDO::FETCH_ASSOC) ?: [];
+                if (!$group['custom_preset_id'] && $group['server_id']) {
+                    $findImplicit->execute([$group['id'], $group['module'], $group['server_id']]);
+                    $preset = $findImplicit->fetch(PDO::FETCH_ASSOC) ?: [];
+                }
+                $server = $group['server_id'] ?: ($preset['server_id'] ?? null);
+                $findServer->execute([$server, $group['module']]);
+                $node = $findServer->fetch(PDO::FETCH_ASSOC);
+                $settings = CustomBuild::settings($group);
+                $base = json_decode($preset['module_config'] ?? '', true) ?: [];
+                $overrides = $settings['module_overrides'] ?? [];
+                try {
+                    $config = $class::migrateCustomConfig($base, $overrides, (int)($preset['default_ips'] ?? 1), $node['custom_disk_type'] ?? 'nvme');
+                    $complete = $class::customConfigComplete($config);
+                } catch (\DomainException) {
+                    $config = array_replace($base, $overrides);
+                    $complete = false;
+                }
+                foreach (CustomBuild::RESOURCES as $key => [, , $suffix]) {
+                    foreach (['min', 'max', 'default'] as $limit) {
+                        $legacyLimit = $preset[$limit . '_' . $suffix] ?? null;
+                        if ($legacyLimit !== null) {
+                            $saved = $settings['bounds'][$key][$limit] ?? (int)$legacyLimit;
+                            $settings['bounds'][$key][$limit] = match ($limit) {
+                                'min' => max((int)$legacyLimit, $saved),
+                                'max' => min((int)$legacyLimit, $saved),
+                                default => $saved,
+                            };
+                        }
+                    }
+                }
+                $validPreset = !$group['custom_preset_id'] || ($preset && empty($preset['archived_at'])
+                    && (empty($preset['server_id']) || (int)$preset['server_id'] === (int)$server));
+                $ready = $node && $validPreset && $complete;
+                $save->execute([$node ? $server : $group['server_id'], json_encode($settings, JSON_THROW_ON_ERROR),
+                    json_encode($config, JSON_THROW_ON_ERROR), (int)$ready, $group['custom_preset_id'] ?: ($preset['id'] ?? null), $group['id']]);
+            }
+            SalesCatalog::syncGroupProducts($this->pdo);
+            $this->pdo->commit();
+        } catch (\Throwable $error) {
+            $this->pdo->rollBack();
+            throw $error;
+        }
     }
 
     private function neutralModuleDefaults(): void

@@ -77,8 +77,8 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
     <input type="hidden" name="ram_gb" value="<?= (int)$specs['ram_gb'] ?>">
     <input type="hidden" name="disk_gb" value="<?= (int)$specs['disk_gb'] ?>">
     <input type="hidden" name="ips" value="<?= (int)$specs['ips'] ?>">
-    <?php if (isset($specs['ports'])): ?>
-      <input type="hidden" name="ports" value="<?= (int)$specs['ports'] ?>">
+    <?php if ($network && $network['field'] !== 'ips'): ?>
+      <input type="hidden" name="<?= htmlspecialchars($network['field']) ?>" value="<?= (int)$specs[$network['field']] ?>">
     <?php endif; ?>
     <input type="hidden" name="is_custom" value="<?= $isCustom ? '1' : '0' ?>">
     <input type="hidden" name="billing_cycle" id="input-billing-cycle" value="<?= htmlspecialchars($currentCycle) ?>">
@@ -114,8 +114,8 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
               <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['disk_gb'] ?> GB <?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$product['disk_type']] ?? '' ?></span>
             </div>
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-              <span class="text-[var(--text-muted)] block mb-1"><?= $portCount !== null ? 'تعداد پورت' : 'آدرس اختصاصی IPv4' ?>:</span>
-              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)($portCount ?? $specs['ips']) ?> عدد</span>
+              <span class="text-[var(--text-muted)] block mb-1"><?= htmlspecialchars($network['label'] ?? ($portCount !== null ? 'تعداد پورت' : 'آدرس اختصاصی IPv4')) ?>:</span>
+              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)($network ? $specs[$network['field']] : ($portCount ?? $specs['ips'])) ?> عدد</span>
             </div>
           </div>
         </div>

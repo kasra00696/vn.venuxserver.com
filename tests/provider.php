@@ -93,6 +93,21 @@ if ($path === '/index.php') {
         echo json_encode(['oslist' => ['kvm' => [900 => ['name' => 'Fixture Linux', 'osid' => 900]]]]);
         exit;
     }
+    if ($action === 'addvs' && ($_POST['hostname'] ?? '') === 'custom-virtualizor.example.test') {
+        if ((int)$_POST['cores'] !== 2 || (int)$_POST['ram'] !== 4096 || (int)$_POST['space'] !== 40
+            || (int)$_POST['num_ips'] !== 2 || (int)$_POST['osid'] !== 900 || (int)$_POST['swap'] !== 512
+            || ($_POST['storage'] ?? '') !== 'fixture-storage' || isset($_POST['plid'])) {
+            http_response_code(422);
+            echo '{}';
+            exit;
+        }
+        echo json_encode(['newvs' => ['vpsid' => 741, 'ip' => '192.0.2.2']]);
+        exit;
+    }
+    if ($action === 'vs' && (int)($_GET['vs_status'] ?? 0) === 741) {
+        echo json_encode(['status' => [741 => ['status' => 1]]]);
+        exit;
+    }
     if (isset($_POST['cores'])) $_SESSION['cpu'] = (int)$_POST['cores'];
     $vps = ['vpsid' => 42, 'hostname' => 'example.test', 'uid' => 1, 'virt' => 'kvm',
         'suspended' => (int)$_SESSION['suspended'], 'cores' => $_SESSION['cpu'], 'ram' => 1024, 'space' => 20, 'bandwidth' => 100];

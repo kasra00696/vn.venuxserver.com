@@ -10,7 +10,7 @@ final class Admin
     public const REQUIRES_SECRET = true;
     public function __construct(private Database $db) {}
 
-    public function config(callable $fail): array
+    public function config(callable $fail, bool $custom = false): array
     {
         $moduleConfig = [
             'virt_type'       => trim($_POST['virt_type'] ?? 'kvm'),
@@ -40,6 +40,15 @@ final class Admin
             $osMap[$parts[1]] = (int)$parts[2];
         }
         $moduleConfig['os_map'] = $osMap;
+        if ($custom) {
+            $max = filter_var($_POST['virt_max_customer_ips'] ?? null, FILTER_VALIDATE_INT);
+            $initial = filter_var($_POST['virt_ips'] ?? null, FILTER_VALIDATE_INT);
+            if ($max === false || $initial === false || $initial < 1 || $max > 8 || $initial > $max) {
+                $fail('تعداد اولیه و سقف آی‌پی باید بین ۱ و ۸ باشند و تعداد اولیه از سقف بیشتر نباشد.');
+            }
+            $moduleConfig['max_customer_ips'] = $max;
+            unset($moduleConfig['plan_id'], $moduleConfig['cores'], $moduleConfig['ram_mb'], $moduleConfig['space_gb']);
+        }
         return $moduleConfig;
     }
 

@@ -38,8 +38,7 @@ $settings = CustomBuild::fromForm([
         'disk_cpu' => ['min' => '20'],
         'disk_ram' => ['max' => '5'],
     ],
-    'module_overrides' => ['virtualizor' => ['storage_nvme' => 'fast-pool', 'speed_mbps' => '0', 'unknown' => 'ignored']],
-], 'virtualizor');
+]);
 $product = [
     'module' => 'virtualizor', 'group_module' => 'virtualizor', 'disk_type' => 'ssd',
     'custom_preset_id' => 42, 'custom_template_id' => 43, 'custom_settings' => json_encode($settings, JSON_THROW_ON_ERROR),
@@ -53,33 +52,26 @@ equal($modules ? isset($modules[ModuleRegistry::defaultSlug()]) : ModuleRegistry
 if (isset($modules['pterodactyl'])) {
     equal(ModuleRegistry::component('pterodactyl', 'Checkout'), VnServer\Modules\Pterodactyl\Checkout::class, 'Discovered checkout component');
     $game = $modules['pterodactyl'];
-    $defaults = $game::customBuildDefaults([]);
-    equal([$defaults['nest_id'], $defaults['egg_id'], $defaults['location_id']], [1, 2, 1], 'Game module delivery defaults');
-    $settingsGame = CustomBuild::fromForm(['module_overrides' => ['pterodactyl' => [
-        'egg_id' => '7', 'location_id' => '3', 'backups' => '0',
-    ]]], 'pterodactyl');
-    $base = $defaults + ['startup' => 'old', 'resolved_environment' => ['OLD' => 1]];
-    equal($game::customBuildConfig($base, $settingsGame['module_overrides'], 'nvme'),
-        array_replace($defaults, ['egg_id' => 7, 'location_id' => 3, 'backups' => 0]),
+    $base = ['nest_id' => 1, 'egg_id' => 2, 'location_id' => 1, 'startup' => 'old', 'resolved_environment' => ['OLD' => 1]];
+    equal($game::migrateCustomConfig($base, ['egg_id' => 7, 'location_id' => 3, 'backups' => 0], 1, 'nvme'),
+        ['nest_id' => 1, 'egg_id' => 7, 'location_id' => 3, 'backups' => 0],
         'Changing the Egg discards stale startup and environment settings');
-    equal($game::customBuildConfig($base, ['egg_id' => 2], 'nvme'), $base, 'Same Egg keeps preset settings');
+    equal($game::migrateCustomConfig($base, ['egg_id' => 2], 1, 'nvme'), $base, 'Same Egg keeps preset settings');
 }
 equal(ModuleRegistry::component('invalid', 'Checkout'), null, 'Unknown module has no checkout component');
 equal(CustomBuild::diskType(['group_disk_type' => 'nvme', 'group_ram_type' => 'NVMe'] + $product), 'ssd', 'Ignore legacy group hardware');
 if (isset($modules['virtualizor'])) {
-    equal(CustomBuild::ipOptions($product, $rates), [1, 3, 5, 7], 'Extra IP increments');
-    $capped = ['custom_settings' => '{"module_overrides":{"max_customer_ips":4}}'] + $product;
-    equal(CustomBuild::ipOptions($capped, $rates), [1, 3], 'IP cap intersects the pricing increments');
-    equal(json_decode(CustomBuild::moduleConfig($product, 'nvme'), true), [
-        'storage' => 'fast-pool', 'speed_mbps' => 0, 'os_map' => ['default' => 23],
-    ], 'Apply module overrides and preserve OS mapping');
-    $inherited = $modules['virtualizor']::customBuildDefaults($product);
-    equal($inherited['storage_ssd'], 'base-pool', 'Preview shows the inherited storage for the preset disk');
-    equal(isset($inherited['os_map']), false, 'Preview excludes private module configuration');
+    equal(CustomBuild::networkOptions($product, $rates)['options'], [1, 3, 5, 7], 'Extra IP increments');
+    $capped = ['custom_delivery_config' => '{"max_customer_ips":4}'] + $product;
+    equal(CustomBuild::networkOptions($capped, $rates)['options'], [1, 3], 'IP cap intersects the pricing increments');
+    equal($modules['virtualizor']::migrateCustomConfig(json_decode($product['module_config'], true),
+        ['storage_nvme' => 'fast-pool', 'speed_mbps' => 0], 1, 'nvme'), [
+        'storage' => 'fast-pool', 'speed_mbps' => 0, 'os_map' => ['default' => 23], 'virt_type' => 'kvm', 'ips' => 1,
+    ], 'Apply legacy storage overrides and preserve the OS mapping');
 }
 
 $limits = CustomBuild::limits($product, $rates, 'ssd');
-$inline = CustomBuild::fromForm(['bounds' => ['cpu' => ['min' => '2', 'max' => '6', 'interval' => '2', 'default' => '4']]], 'virtualizor');
+$inline = CustomBuild::fromForm(['bounds' => ['cpu' => ['min' => '2', 'max' => '6', 'interval' => '2', 'default' => '4']]]);
 $inlineProduct = ['custom_settings' => json_encode($inline, JSON_THROW_ON_ERROR)] + $product;
 $cpu = CustomBuild::limits($inlineProduct, $rates, 'ssd')['cpu'];
 equal([$cpu['min'], $cpu['max'], $cpu['step'], $cpu['value']], [2, 6, 2, 4], 'Inline defaults and absolute increments start at the selected minimum');
@@ -91,14 +83,15 @@ equal(CustomBuild::suggest($limits, $settings['ratios'], ['ram_gb' => 20] + $wan
 equal(CustomBuild::suggest($limits, $settings['ratios'], ['disk_gb' => 60] + $wanted, 'disk_gb'),
     ['cpu' => 3, 'ram_gb' => 12, 'disk_gb' => 60], 'Disk change adjusts CPU and RAM');
 equal(CustomBuild::suggest($limits, $settings['ratios'], ['cpu' => 10] + $wanted, 'cpu'), null, 'No compatible combination');
-equal(CustomBuild::validate($product, $rates, $wanted), $wanted + ['pricing_template_id' => 43], 'Exact quote validates the selected bundle');
+$expected = array_slice($wanted, 0, 3, true) + ['network_type' => 'ip'] + $wanted + ['pricing_template_id' => 43];
+equal(CustomBuild::validate($product, $rates, $wanted), $expected, 'Exact quote validates the selected bundle');
 refused(fn() => CustomBuild::validate($product, $rates, ['disk_type' => 'nvme'] + $wanted), 'Cannot override the preset disk');
 refused(fn() => CustomBuild::validate($product, $rates, ['cpu' => 4] + $wanted), 'CPU ratio must be enforced on direct quote');
 refused(fn() => CustomBuild::validate($product, $rates, ['disk_gb' => 45] + $wanted), 'Disk step must be enforced on direct quote');
-refused(fn() => CustomBuild::fromForm(['ratios' => ['ram_cpu' => ['min' => '8', 'max' => '4']]], 'virtualizor'), 'Inverted range');
+refused(fn() => CustomBuild::fromForm(['ratios' => ['ram_cpu' => ['min' => '8', 'max' => '4']]]), 'Inverted range');
 
 $otherModule = ['module' => 'pterodactyl', 'group_module' => 'pterodactyl'] + $product;
 equal(CustomBuild::diskType($otherModule), 'ssd', 'Preset disk is used when server has no override');
-equal(CustomBuild::ipOptions($otherModule, $rates), [1], 'Other module declares its own IP capability');
+equal(CustomBuild::networkOptions($otherModule, $rates)['field'], 'ports', 'Game module declares its own network input');
 
 echo "Custom server configuration checks passed.\n";

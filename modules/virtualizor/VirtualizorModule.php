@@ -7,7 +7,6 @@
 namespace VnServer\Modules\Virtualizor;
 
 use VnServer\Core\BaseServiceModule;
-use VnServer\Core\CustomBuild;
 
 class VirtualizorModule extends BaseServiceModule
 {
@@ -78,6 +77,8 @@ class VirtualizorModule extends BaseServiceModule
         $servers = $context['servers'] ?? [];
         $adminSlug = $context['adminSlug'] ?? 'vx-manage-x79';
         $moduleSlug = $context['moduleSlug'] ?? ($this->getManifest()['slug'] ?? '');
+        $custom = !empty($context['custom']);
+        $prefix = $custom ? 'group-' : '';
         $moduleEndpoint = Admin::LIVE_ENDPOINT;
         ob_start();
         require __DIR__ . '/config_form.php';
@@ -205,9 +206,17 @@ class VirtualizorModule extends BaseServiceModule
         return true;
     }
 
-    public function standaloneCustomConfig(): array
+    public static function migrateCustomConfig(array $preset, array $overrides, int $defaultIps, string $diskType): array
     {
-        return $this->withOperatingSystems(['virt_type' => 'kvm', 'os_map' => []]);
+        $config = self::customBuildConfig($preset, $overrides, $diskType) + ['virt_type' => 'kvm', 'os_map' => []];
+        $config['ips'] = $defaultIps;
+        unset($config['plan_id'], $config['cores'], $config['ram_mb'], $config['space_gb']);
+        return $config;
+    }
+
+    public function resolveCustomDelivery(array $config): array
+    {
+        return empty($config['os_map']) ? $this->withOperatingSystems($config) : $config;
     }
 
     public function withOperatingSystems(array $config): array
@@ -240,42 +249,6 @@ class VirtualizorModule extends BaseServiceModule
         return $config;
     }
 
-    public static function customBuildFields(): array
-    {
-        return [
-            'cpu_percent' => ['سقف CPU (درصد)', 'number', 0, 100],
-            'swap_mb' => ['Swap (مگابایت)', 'number', 0, 1048576],
-            'bandwidth_gb' => ['ترافیک (گیگابایت)', 'number', 0, 10000000],
-            'speed_mbps' => ['سرعت شبکه (مگابیت)', 'number', 0, 100000],
-            'storage_ssd' => ['مخزن ذخیره‌سازی SSD', 'text', 0, 100],
-            'storage_nvme' => ['مخزن ذخیره‌سازی NVMe', 'text', 0, 100],
-            'max_customer_ips' => ['سقف آی‌پی قابل انتخاب مشتری', 'number', 1, 8],
-        ];
-    }
-
-    public static function customBuildHints(): array
-    {
-        return [
-            'cpu_percent' => 'حد استفاده از پردازنده را تعیین می‌کند. تعداد هسته را مشتری انتخاب می‌کند.',
-            'max_customer_ips' => 'عدد ۱ تعداد را ثابت می‌کند. گزینه‌های بالاتر با تعرفهٔ فعال آی‌پی محدود می‌شوند.',
-            'swap_mb' => 'فضای کمکی هنگام پر شدن رم. برای یک گیگابایت، ۱۰۲۴ وارد کنید.',
-            'bandwidth_gb' => 'حجم مجاز انتقال داده در دورهٔ محاسبهٔ پنل.',
-            'speed_mbps' => 'حداکثر سرعت اتصال به شبکه.',
-            'storage_ssd' => 'نام مخزن SSD در پنل مقصد را برای ارائهٔ این نوع دیسک وارد کنید.',
-            'storage_nvme' => 'نام مخزن NVMe در پنل مقصد را برای ارائهٔ این نوع دیسک وارد کنید.',
-        ];
-    }
-
-    public static function customBuildDefaults(array $product): array
-    {
-        $config = json_decode($product['module_config'] ?? '', true) ?: [];
-        $defaults = parent::customBuildDefaults($product);
-        if (!empty($config['storage'])) {
-            $defaults['storage_' . ($product['disk_type'] ?? 'nvme')] = $config['storage'];
-        }
-        return $defaults + ['cpu_percent' => 100, 'swap_mb' => 0, 'bandwidth_gb' => 0, 'speed_mbps' => 0];
-    }
-
     public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
     {
         if (isset($overrides['storage_' . $diskType])) {
@@ -285,10 +258,13 @@ class VirtualizorModule extends BaseServiceModule
         return parent::customBuildConfig($preset, $overrides, $diskType);
     }
 
-    public static function customIpLimit(array $product): int
+    public static function customNetwork(array $config): ?array
     {
-        $config = json_decode(CustomBuild::moduleConfig($product, CustomBuild::diskType($product)), true);
-        return max(1, min(8, (int)($config['max_customer_ips'] ?? 8)));
+        return [
+            'type' => 'ip', 'field' => 'ips', 'label' => 'تعداد آی‌پی',
+            'min' => 1, 'max' => max(1, min(8, (int)($config['max_customer_ips'] ?? 8))),
+            'default' => (int)($config['ips'] ?? 1), 'rate' => 'extra_ip',
+        ];
     }
 
     public static function resizeConfirmation(): string

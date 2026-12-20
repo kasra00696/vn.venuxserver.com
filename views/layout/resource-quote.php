@@ -4,19 +4,18 @@ use VnServer\Core\PersianDate;
 use VnServer\Core\PricingEngine;
 
 $diskType = $baseProduct['disk_type'];
-$network = CustomBuild::network($baseProduct);
-$portCount = ($network['type'] ?? null) === 'port' ? $network['default'] : null;
-$ipLabel = ($network['type'] ?? null) === 'ip' ? 'تعداد آی‌پی اختصاصی' : 'تعداد آی‌پی';
-$ipOptions = CustomBuild::ipOptions($baseProduct, $rates);
-$defaultIps = (int)$baseProduct['default_ips'];
-$selectedIps = in_array($defaultIps, $ipOptions, true) ? $defaultIps : $ipOptions[0];
+$network = CustomBuild::networkOptions($baseProduct, $rates) ?? [
+    'field' => 'ips', 'label' => 'تعداد آی‌پی', 'options' => [1], 'default' => 1,
+];
+$networkField = htmlspecialchars($network['field']);
+$fixedNetwork = count($network['options']) === 1;
 $resources = [
     'cpu' => ['پردازنده', 'هسته'],
     'ram_gb' => ['حافظهٔ رم', 'گیگابایت'],
     'disk_gb' => ['فضای دیسک', 'گیگابایت'],
 ];
 ?>
-<form data-resource-quote method="post" action="/order/process" class="custom-order-form">
+<form data-resource-quote data-network-field="<?= $networkField ?>" method="post" action="/order/process" class="custom-order-form">
   <?= \VnServer\Core\Csrf::field() ?>
   <input type="hidden" name="product_id" value="<?= (int)$baseProduct['id'] ?>">
   <input type="hidden" name="checkout_key" value="">
@@ -54,30 +53,21 @@ $resources = [
     </div>
     <p data-quote-adjustments role="status" class="custom-order-adjustments" hidden></p>
     <div class="custom-order-options">
-      <?php if ($portCount !== null): ?>
-      <input type="hidden" name="ips" value="1">
-      <label>تعداد پورت
-        <?php if ($network['min'] < $network['max']): ?>
-        <select name="ports" class="panel-field">
-          <?php for ($count = $network['min']; $count <= $network['max']; $count++): ?>
-            <option value="<?= $count ?>" <?= $count === $portCount ? 'selected' : '' ?>><?= PersianDate::digits((string)$count) ?></option>
-          <?php endfor; ?>
-        </select>
+      <?php if ($networkField !== 'ips'): ?>
+        <input type="hidden" name="ips" value="1">
+      <?php endif; ?>
+      <label><?= htmlspecialchars($network['label']) ?>
+        <?php if ($fixedNetwork): ?>
+          <input type="hidden" name="<?= $networkField ?>" value="<?= $network['default'] ?>">
+          <input class="panel-field" readonly value="<?= PersianDate::digits((string)$network['default']) ?>">
         <?php else: ?>
-        <input type="hidden" name="ports" value="<?= $portCount ?>">
-        <input class="panel-field" data-port-count readonly value="<?= PersianDate::digits((string)$portCount) ?>">
+          <select name="<?= $networkField ?>" class="panel-field">
+            <?php foreach ($network['options'] as $quantity): ?>
+              <option value="<?= $quantity ?>" <?= $quantity === $network['default'] ? 'selected' : '' ?>><?= PersianDate::digits((string)$quantity) ?></option>
+            <?php endforeach; ?>
+          </select>
         <?php endif; ?>
       </label>
-      <?php else: ?>
-      <label>
-        <?= $ipLabel ?>
-        <select name="ips" class="panel-field">
-          <?php foreach ($ipOptions as $ips): ?>
-            <option value="<?= $ips ?>" <?= $ips === $selectedIps ? 'selected' : '' ?>><?= PersianDate::digits((string)$ips) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-      <?php endif; ?>
     </div>
     <section class="custom-order-delivery" aria-labelledby="custom-delivery-title">
       <h2 id="custom-delivery-title">تنظیمات تحویل</h2>
@@ -113,11 +103,7 @@ $resources = [
         <div><dt><?= $title ?></dt><dd dir="auto" data-hardware="<?= $key ?>"><?= htmlspecialchars($baseProduct[$key] ?? '—') ?></dd></div>
       <?php endforeach; ?>
       <div><dt>نوع دیسک</dt><dd data-summary-disk><?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$diskType] ?? '—' ?></dd></div>
-      <?php if ($portCount !== null): ?>
-      <div><dt>تعداد پورت</dt><dd <?= $network['min'] < $network['max'] ? 'data-summary-option="ports"' : 'data-summary-ports' ?>><?= PersianDate::digits((string)$portCount) ?></dd></div>
-      <?php else: ?>
-      <div><dt><?= $ipLabel ?></dt><dd data-summary-option="ips"><?= PersianDate::digits((string)$selectedIps) ?></dd></div>
-      <?php endif; ?>
+      <div><dt><?= htmlspecialchars($network['label']) ?></dt><dd data-summary-option="<?= $networkField ?>"><?= PersianDate::digits((string)$network['default']) ?></dd></div>
     </dl>
     <label class="custom-order-cycle">
       دورهٔ پرداخت
@@ -148,4 +134,4 @@ $resources = [
     <button type="submit" class="custom-order-submit" disabled>خرید</button>
   </div>
 </form>
-<script src="/assets/resource-quote.js?v=9" defer></script>
+<script src="/assets/resource-quote.js?v=10" defer></script>

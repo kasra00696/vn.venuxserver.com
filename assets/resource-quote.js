@@ -42,7 +42,8 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
             summary.textContent = valid ? number.format(value) + ' ' + summary.dataset.unit : '—';
         }
         for (const summary of optionSummaries) {
-            summary.textContent = form.elements[summary.dataset.summaryOption].selectedOptions[0].textContent.trim();
+            const input = form.elements[summary.dataset.summaryOption];
+            summary.textContent = number.format(input.value);
         }
         updateStepButtons();
     }
@@ -100,7 +101,8 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                     ['product_id', 'custom_server_id', 'cpu', 'ram_gb', 'disk_gb', 'ips', 'billing_cycle', 'coupon_code', 'os_template']
                         .map(name => [name, form.elements[name].value])
                 );
-                if (form.elements.ports) selection.ports = form.elements.ports.value;
+                const network = form.dataset.networkField;
+                if (network) selection[network] = form.elements[network].value;
                 if (resource) selection.adjust_resource = resource;
                 const response = await fetch('/order/custom-quote', {
                     method: 'POST',

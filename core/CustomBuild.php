@@ -18,12 +18,14 @@ final class CustomBuild
         'disk_ram' => ['گیگابایت دیسک به ازای هر گیگابایت رم', 'disk_gb', 'ram_gb'],
     ];
 
+    public const GROUP_RESOURCE_DEFAULTS = ['default_cpu' => 2, 'default_ram_gb' => 4, 'default_disk_gb' => 50];
+
     public static function settings(array $product): array
     {
         return json_decode($product['custom_settings'] ?? '', true) ?: [];
     }
 
-    public static function fromForm(array $input, string $module): array
+    public static function fromForm(array $input): array
     {
         $settings = [];
         foreach (['bounds' => self::RESOURCES, 'ratios' => self::RATIOS] as $section => $definitions) {
@@ -40,29 +42,6 @@ final class CustomBuild
                 }
             }
         }
-        $driver = ModuleRegistry::classes()[$module] ?? BaseServiceModule::class;
-        $fields = $driver::customBuildFields();
-        foreach ($fields as $key => [$label, $type, $min, $max]) {
-            $raw = $input['module_overrides'][$module][$key] ?? '';
-            if ($type === 'text' || $type === 'textarea') {
-                $invalid = $type === 'textarea' ? '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/' : '/[\x00-\x1f\x7f]/';
-                if (!is_string($raw) || strlen(trim($raw)) > $max || preg_match($invalid, $raw)) {
-                    throw new DomainException('متن واردشده معتبر نیست: ' . $label);
-                }
-                $value = trim($raw) !== '' ? trim($raw) : null;
-            } elseif ($type === 'select') {
-                $options = $fields[$key][4];
-                if (!is_string($raw) || ($raw !== '' && !array_key_exists($raw, $options))) {
-                    throw new DomainException('گزینهٔ نامعتبر برای ' . $label);
-                }
-                $value = $raw === '' ? null : $raw;
-            } else {
-                $value = self::optionalInt($raw, $min, $max, $label);
-            }
-            if ($value !== null) {
-                $settings['module_overrides'][$key] = $value;
-            }
-        }
         return $settings;
     }
 
@@ -76,18 +55,6 @@ final class CustomBuild
             throw new DomainException('عدد واردشده معتبر نیست: ' . $label);
         }
         return $value;
-    }
-
-    public static function moduleConfig(array $product, string $diskType): string
-    {
-        $config = json_decode($product['module_config'] ?? '', true) ?: [];
-        $driver = ModuleRegistry::classes()[$product['module']] ?? BaseServiceModule::class;
-        return json_encode($driver::customBuildConfig($config, self::overrides($product), $diskType), JSON_THROW_ON_ERROR);
-    }
-
-    private static function overrides(array $product): array
-    {
-        return $product['module'] === ($product['group_module'] ?? null) ? (self::settings($product)['module_overrides'] ?? []) : [];
     }
 
     public static function diskType(array $product): string
@@ -127,23 +94,38 @@ final class CustomBuild
     public static function network(array $product): ?array
     {
         $driver = ModuleRegistry::classes()[$product['module']] ?? BaseServiceModule::class;
-        return $driver::customNetwork(json_decode(self::moduleConfig($product, self::diskType($product)), true));
+        $config = json_decode($product['custom_delivery_config'] ?? $product['module_config'] ?? '{}', true) ?: [];
+        return $driver::customNetwork($config);
     }
 
-    public static function ipOptions(array $product, array $rates): array
+    public static function networkOptions(array $product, array $rates): ?array
     {
-        $ips = [1];
-        $driver = ModuleRegistry::classes()[$product['module']] ?? BaseServiceModule::class;
-        $max = $driver::customIpLimit($product);
-        $rate = $rates['extra_ip'] ?? [];
+        $network = self::network($product);
+        if (!$network) {
+            return null;
+        }
+        $options = isset($network['rate'])
+            ? self::ratedNetworkOptions($network, $rates)
+            : range($network['min'], $network['max']);
+        $network['options'] = $options;
+        $network['default'] = in_array($network['default'], $options, true) ? $network['default'] : $options[0];
+        return $network;
+    }
+
+    private static function ratedNetworkOptions(array $network, array $rates): array
+    {
+        $included = $network['min'];
+        $options = [$included];
+        $rate = $rates[$network['rate']] ?? [];
         $step = max(1, (int)($rate['step_value'] ?? 1));
         $origin = max(0, (int)($rate['min_value'] ?? 0));
-        for ($extra = $origin; $extra <= min($max - 1, 7, (int)($rate['max_value'] ?? 7)); $extra += $step) {
+        $max = min($network['max'] - $included, (int)($rate['max_value'] ?? PHP_INT_MAX));
+        for ($extra = $origin; $extra <= $max; $extra += $step) {
             if ($extra > 0) {
-                $ips[] = $extra + 1;
+                $options[] = $extra + $included;
             }
         }
-        return $ips;
+        return $options;
     }
 
     public static function validate(array $product, array $rates, array $input): array
@@ -162,22 +144,19 @@ final class CustomBuild
             }
             $specs[$key] = $value;
         }
-        $ips = filter_var($input['ips'] ?? '', FILTER_VALIDATE_INT);
-        if (!in_array($ips, self::ipOptions($product, $rates), true)) {
+        $network = self::networkOptions($product, $rates);
+        $field = $network['field'] ?? 'ips';
+        $value = filter_var($input[$field] ?? $network['default'] ?? 1, FILTER_VALIDATE_INT);
+        if (!in_array($value, $network['options'] ?? [1], true)) {
+            throw new DomainException(($network['label'] ?? 'تعداد آی‌پی') . ' با محدودهٔ فروش سازگار نیست.');
+        }
+        $ips = $field === 'ips' ? $value : 1;
+        if ($field !== 'ips' && isset($input['ips']) && filter_var($input['ips'], FILTER_VALIDATE_INT) !== 1) {
             throw new DomainException('تعداد آی‌پی با محدودهٔ فروش سازگار نیست.');
         }
-        $network = self::network($product);
         if ($network) {
             $specs['network_type'] = $network['type'];
-            if ($network['type'] === 'port') {
-                $ports = filter_var($input['ports'] ?? $network['default'], FILTER_VALIDATE_INT);
-                if ($ports === false || $ports < $network['min'] || $ports > $network['max']) {
-                    throw new DomainException('تعداد پورت با محدودهٔ فروش سازگار نیست.');
-                }
-                $specs['ports'] = $ports;
-            } elseif (array_key_exists('ports', $input)) {
-                throw new DomainException('این سفارش با آی‌پی اختصاصی تحویل داده می‌شود.');
-            }
+            $specs[$field] = $value;
         }
         $ratios = self::settings($product)['ratios'] ?? [];
         foreach (self::RATIOS as $key => [$label, $numerator, $denominator]) {

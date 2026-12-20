@@ -36,10 +36,11 @@ final class OrderPlacement
                 $group = $this->db->fetchOne('SELECT * FROM vn_product_groups WHERE id = ? FOR UPDATE', [$lockedProduct['group_id']]);
                 if (!$group || !$group['is_active'] || !$group['allow_custom_specs'] || $lockedProduct['is_free'] || $lockedProduct['is_onetime']
                     || (int)$group['id'] !== (int)$product['group_id']
-                    || $lockedProduct['module_config'] !== ($calc['custom_preset_source'] ?? null)
+                    || empty($lockedProduct['custom_only']) || empty($group['custom_config_ready'])
+                    || $group['custom_delivery_config'] !== ($product['custom_delivery_config'] ?? null)
+                    || (int)$group['server_id'] !== (int)$product['server_id']
                     || $group['module'] !== $product['group_module'] || $group['custom_settings'] !== $product['custom_settings']
                     || (int)$group['server_id'] !== (int)$product['custom_group_server_id']
-                    || (int)$group['custom_preset_id'] !== (int)$product['custom_preset_id']
                     || (int)$group['custom_pricing_template_id'] !== (int)$product['custom_template_id']) {
                     throw new \DomainException('تنظیمات سرویس اختصاصی تغییر کرده است. پیش‌فاکتور جدید بگیرید.');
                 }

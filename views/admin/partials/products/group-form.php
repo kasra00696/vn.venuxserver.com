@@ -48,7 +48,7 @@
         <div class="space-y-1">
           <label class="block font-bold" for="group_server_id">سرور مقصد گروه</label>
           <select name="server_id" id="group_server_id" class="panel-field w-full">
-            <option value="">سرور تعیین‌شده در پلن پایه</option>
+            <option value="">انتخاب سرور مقصد</option>
             <?php foreach ($servers as $srv): ?>
               <?php if ($srv['status'] === 'active'): ?>
                 <option value="<?= (int)$srv['id'] ?>" data-module="<?= htmlspecialchars($srv['module']) ?>"><?= htmlspecialchars($srv['name']) ?> · <?= (int)$srv['id'] ?></option>
@@ -88,16 +88,7 @@
               </option>
             <?php endforeach; ?>
           </select>
-          <label for="group_custom_preset_id" class="font-bold block">تنظیمات اولیه را از کدام پلن بگیریم؟</label>
-          <select name="custom_preset_id" id="group_custom_preset_id" class="panel-field w-full">
-            <option value="">انتخاب خودکار برای هر سرور</option>
-            <?php foreach ($customPresets as $preset): ?>
-              <option value="<?= (int)$preset['id'] ?>" data-group="<?= (int)$preset['group_id'] ?>" data-module="<?= htmlspecialchars($preset['module']) ?>" data-server="<?= (int)$preset['server_id'] ?>">
-                <?= htmlspecialchars($preset['name']) ?>
-              </option>
-            <?php endforeach; ?>
-          </select>
-          <p class="text-[var(--text-secondary)]"><span id="group-base-summary"></span> مقادیر زیر فقط برای سفارش‌های اختصاصی این گروه ذخیره می‌شوند.</p>
+          <p id="group-delivery-warning" role="status" hidden>تنظیمات تحویل کامل نیست. سرور مقصد و گزینه‌های ماژول را بررسی و گروه را ذخیره کنید.</p>
           <label for="group_custom_cancel_policy" class="font-bold block">لغو سرویس سفارشی</label>
           <select name="custom_cancel_policy" id="group_custom_cancel_policy" class="panel-field w-full">
             <option value="">طبق تنظیم محصول</option>
@@ -169,46 +160,15 @@
           </details>
           <details id="group-custom-module-settings" class="build-section">
             <summary>تنظیمات سرور هنگام تحویل</summary>
-            <p>پیش‌فرض ماژول یا مقدار پلن زیر هر گزینه نمایش داده می‌شود. فقط گزینه‌هایی را وارد کنید که می‌خواهید تغییر کنند.</p>
+            <p>پردازنده، رم و دیسک از سفارش مشتری گرفته می‌شوند.</p>
             <?php foreach (\VnServer\Core\ModuleRegistry::manageable() as $moduleSlug => $driverClass): ?>
-              <?php if (!$driverClass::customBuildFields()) continue; ?>
-              <div data-group-custom-module="<?= htmlspecialchars($moduleSlug) ?>" class="build-options" hidden>
-                <?php if ($moduleSlug === 'pterodactyl'): ?>
-                  <div style="grid-column:1/-1" data-game-panel="/<?= htmlspecialchars($adminSlug) ?>/modules/pterodactyl/<?= \VnServer\Modules\Pterodactyl\Admin::LIVE_ENDPOINT ?>">
-                    <p>منابع از سفارش مشتری گرفته می‌شوند. برای گروه بدون پلن، Nest، Egg و موقعیت را مشخص کنید.</p>
-                    <button type="button" class="panel-button" data-game-load>دریافت از پنل مقصد</button>
-                    <button type="button" class="panel-button" data-game-check>بررسی تنظیمات تحویل</button>
-                    <p role="status" data-game-status></p>
-                    <div data-game-choices></div>
-                    <div data-game-variables></div>
-                  </div>
-                <?php endif; ?>
-                <?php foreach ($driverClass::customBuildFields() as $key => [$label, $type, $min, $max]): ?>
-                  <?php if (in_array($key, ['network_type', 'max_customer_ips'], true)): ?>
-                    <h4 style="grid-column:1/-1">تنظیمات شبکه</h4>
-                  <?php endif; ?>
-                  <?php $fieldName = 'module_overrides[' . $moduleSlug . '][' . $key . ']'; ?>
-                  <label<?= $type === 'textarea' || $key === 'startup' ? ' style="grid-column:1/-1"' : '' ?>><?= htmlspecialchars($label) ?>
-                    <?php if ($type === 'select'): ?>
-                      <select class="panel-field w-full" name="<?= htmlspecialchars($fieldName) ?>" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>">
-                        <option value="">پیش‌فرض</option>
-                        <?php foreach ($driverClass::customBuildFields()[$key][4] as $value => $title): ?>
-                          <option value="<?= htmlspecialchars((string)$value) ?>"><?= htmlspecialchars($title) ?></option>
-                        <?php endforeach; ?>
-                      </select>
-                    <?php elseif ($type === 'textarea'): ?>
-                      <textarea class="panel-field w-full" dir="ltr" rows="5" spellcheck="false" maxlength="<?= $max ?>" placeholder="NAME=value" name="<?= htmlspecialchars($fieldName) ?>" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>"></textarea>
-                    <?php else: ?>
-                      <input placeholder="پیش‌فرض" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>" class="panel-field w-full" dir="ltr" type="<?= htmlspecialchars($type) ?>"
-                        <?= $type === 'number' ? "min=\"$min\" max=\"$max\" step=\"1\"" : "maxlength=\"$max\"" ?>
-                        name="<?= htmlspecialchars($fieldName) ?>">
-                    <?php endif; ?>
-                    <small data-inherited></small>
-                    <small><?= htmlspecialchars($driverClass::customBuildHints()[$key] ?? '') ?></small>
-                  </label>
-                <?php endforeach; ?>
-              </div>
+              <?php if (!$driverClass::supportsStandaloneCustomBuild()) continue; ?>
+              <fieldset data-group-module-config="<?= htmlspecialchars($moduleSlug) ?>" hidden disabled>
+                <?= (new $driverClass())->renderProductConfigForm(compact('servers', 'adminSlug', 'moduleSlug') + ['custom' => true]) ?>
+              </fieldset>
             <?php endforeach; ?>
+            <button type="button" class="panel-button" id="group-check-delivery">بررسی تنظیمات تحویل</button>
+            <p role="status" id="group-delivery-status"></p>
           </details>
         </fieldset>
       </div>

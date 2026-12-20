@@ -416,7 +416,15 @@ class PricingEngine
 
         // بررسی تخصیص به سرویس یا محصول مشخص
         if (!empty($coupon['product_id'])) {
-            if ((int)$coupon['product_id'] !== (int)$productId) {
+            $matches = (int)$coupon['product_id'] === (int)$productId;
+            if (!$matches && $custom && $productId) {
+                // Keep discounts issued for the group's previous custom checkout identity.
+                $matches = (bool)$this->db->fetchColumn('SELECT 1 FROM vn_products p
+                    JOIN vn_product_groups g ON g.id = p.group_id
+                    JOIN vn_products legacy ON legacy.id = g.custom_preset_id AND legacy.group_id = g.id AND legacy.module = p.module
+                    WHERE p.id = ? AND p.custom_only = 1 AND legacy.id = ?', [$productId, $coupon['product_id']]);
+            }
+            if (!$matches) {
                 $allowedProduct = $this->db->fetchOne("SELECT name FROM `vn_products` WHERE id = ?", [$coupon['product_id']]);
                 $allowedName = $allowedProduct['name'] ?? 'سرویس خاص';
                 return ['valid' => false, 'message' => "این کد تخفیف فقط برای سرویس «{$allowedName}» قابل استفاده می‌باشد."];

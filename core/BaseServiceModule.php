@@ -97,31 +97,9 @@ abstract class BaseServiceModule
         return $product;
     }
 
-    /** @return array<string, array{0:string, 1:string, 2:int, 3:int, 4?:array}> label, type, min, max, optional choices. */
-    public static function customBuildFields(): array
-    {
-        return [];
-    }
-
-    public static function customBuildHints(): array
-    {
-        return [];
-    }
-
     public static function supportsStandaloneCustomBuild(): bool
     {
         return false;
-    }
-
-    public function standaloneCustomConfig(): array
-    {
-        throw new \DomainException('تنظیمات تحویل این ماژول به پلن پایه نیاز دارد.');
-    }
-
-    public static function customBuildDefaults(array $product): array
-    {
-        $config = json_decode($product['module_config'] ?? '', true) ?: [];
-        return array_intersect_key($config, static::customBuildFields());
     }
 
     public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
@@ -129,9 +107,19 @@ abstract class BaseServiceModule
         return array_replace($preset, $overrides);
     }
 
-    public static function customIpLimit(array $product): int
+    public static function migrateCustomConfig(array $preset, array $overrides, int $defaultIps, string $diskType): array
     {
-        return 1;
+        return array_replace($preset, $overrides);
+    }
+
+    public static function customConfigComplete(array $config): bool
+    {
+        return true;
+    }
+
+    public function resolveCustomDelivery(array $config): array
+    {
+        return $config;
     }
 
     public static function customNetwork(array $config): ?array

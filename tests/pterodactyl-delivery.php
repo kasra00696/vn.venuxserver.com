@@ -1,17 +1,13 @@
 <?php
-use VnServer\Core\{CustomBuild, ModuleRegistry, OrderPlacement};
+use VnServer\Core\{ModuleRegistry, OrderPlacement};
 
 if (PHP_SAPI !== 'cli' || !isset($gameProduct, $db, $delivery)) exit(2);
 $registry = new ModuleRegistry($db);
 $target = $registry->target($gameProduct);
 $driver = $registry->driver($target);
 $gameAdmin = $registry->admin('pterodactyl');
-check(str_contains($products, 'data-game-load') && str_contains($products, 'module_overrides[pterodactyl][default_variables]'),
-    'Group editor renders panel discovery and Egg variables');
-check(rejected(fn() => $gameAdmin->validateCustomGroup($gameProduct, $target, true)),
-    'Standalone group requires explicit panel identifiers on save');
-check(rejected(fn() => $driver->prepareOrder($gameProduct, $resources)),
-    'Incomplete standalone group cannot proceed to payment');
+check(str_contains($products, 'group-ptero_default_variables') && str_contains($products, 'ptero_default_variables')
+    && !str_contains($products, 'group-ptero_cpu_limit'), 'Shared group module form keeps delivery options while sourcing CPU from the customer');
 $invalidLegacy = $driver->onProvision(['product' => ['module_config' => '{}'], 'specs' => $resources]);
 check(!$invalidLegacy['success'] && str_contains($invalidLegacy['message'], 'Nest'), 'Legacy delivery reports missing Egg configuration before creating a user');
 $gameFields = [
@@ -20,23 +16,28 @@ $gameFields = [
     'dedicated_ip' => '1', 'disable_oom_killer' => '1', 'port_range_mode' => 'range',
     'port_ranges' => '25565-25600, 27015',
 ];
-$gameSettings = static fn(array $fields) => json_encode(CustomBuild::fromForm([
-    'module_overrides' => ['pterodactyl' => $fields],
-], 'pterodactyl'), JSON_THROW_ON_ERROR);
-foreach (['default_variables' => '', 'port_ranges' => '27015-20000', 'port_range_mode' => 'invalid'] as $field => $bad) {
-    check(rejected(fn() => $gameAdmin->validateCustomGroup([
-        'custom_settings' => $gameSettings([$field => $bad] + $gameFields),
-    ] + $gameProduct, $target, true)), "Reject invalid delivery input $field");
+$gameSettings = static fn(array $fields) => json_encode($fields, JSON_THROW_ON_ERROR);
+$groupPost = $_POST;
+$_POST = [];
+foreach ($gameFields + ['network_type' => 'port'] as $name => $value) {
+    $_POST['ptero_' . $name] = $value;
 }
-$db->update('vn_product_groups', ['custom_settings' => $gameSettings(['port_ranges' => '25000'] + $gameFields)], 'id = ?', [$gameGroup]);
+$groupConfig = new ReflectionMethod(\VnServer\Controllers\Admin\ProductController::class, 'groupDeliveryConfig');
+$controller = new \VnServer\Controllers\Admin\ProductController();
+$configured = $groupConfig->invoke($controller, 'pterodactyl', $node);
+check($configured['egg_id'] === 7 && $configured['max_customer_ports'] === 4 && !isset($configured['cpu_limit']),
+    'Shared Pterodactyl admin form saves validated group settings without fixed CPU');
+$_POST = $groupPost;
+foreach (['default_variables' => '', 'port_ranges' => '27015-20000'] as $field => $bad) {
+    $config = $gameSettings([$field => $bad] + $gameFields);
+    check(rejected(fn() => $driver->prepareModuleConfig(['module_config' => $config])), "Reject invalid delivery input $field");
+}
+$db->update('vn_product_groups', ['custom_delivery_config' => $gameSettings(['port_ranges' => '25000'] + $gameFields)], 'id = ?', [$gameGroup]);
 $game = $catalog->customProducts($gameGroup)[0];
-$gameAdmin->validateCustomGroup($game, $target, true);
 $gamePrice = $quotes->calculate($game, ['ports' => '4'] + $resources);
 check($gamePrice['specs']['ports'] === 4 && rejected(fn() => $quotes->calculate($game, ['ports' => '100'] + $resources)),
     'Quote retains selected port count and rejects counts beyond the configured cap');
-$gamePrice['custom_preset_source'] = $game['module_config'];
-$game['module_config'] = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
-$game['module_config'] = CustomBuild::moduleConfig($game, 'ssd');
+$game['module_config'] = $game['custom_delivery_config'];
 $game['customer_email'] = 'fixture@example.test';
 $gameSpecs = ['is_custom' => true, 'server_name' => 'Minecraft', 'hostname' => null] + $gamePrice['specs'];
 $game = $driver->prepareOrder($game, $gameSpecs);
@@ -48,7 +49,7 @@ $orderRow = $db->fetchOne('SELECT * FROM vn_orders WHERE id = ?', [$gameOrder]);
 $pending = $db->fetchOne('SELECT * FROM vn_services WHERE order_id = ?', [$gameOrder]);
 check($orderRow['delivery_state'] === 'review' && str_contains($orderRow['delivery_error'], 'deploy.port_range'),
     'Panel rejection identifies the deployment field');
-$db->update('vn_product_groups', ['custom_settings' => $gameSettings($gameFields)], 'id = ?', [$gameGroup]);
+$db->update('vn_product_groups', ['custom_delivery_config' => $gameSettings($gameFields)], 'id = ?', [$gameGroup]);
 $savedPost = $_POST;
 $_POST = ['refresh_group_config' => '1'];
 $patch = ['delivery_state' => 'queued'];

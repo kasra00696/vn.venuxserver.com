@@ -5,14 +5,14 @@ namespace VnServer\Core;
 final class SalesCatalog
 {
     private const PRODUCT_QUERY = 'SELECT p.*, g.slug AS group_slug, g.name AS group_name, g.module AS group_module,
-            g.server_id AS custom_group_server_id, g.custom_preset_id, g.custom_settings,
+            g.server_id AS custom_group_server_id, g.custom_settings,
+            CASE WHEN p.custom_only = 1 THEN g.custom_delivery_config END AS custom_delivery_config,
             t.id AS custom_template_id, ' . ModuleRegistry::HARDWARE_COLUMNS . '
         FROM vn_products p ' . ModuleRegistry::PRODUCT_SERVER_JOIN . '
         LEFT JOIN vn_product_groups g ON g.id = p.group_id
         LEFT JOIN vn_pricing_templates t ON t.id = g.custom_pricing_template_id
             AND t.is_active = 1 AND g.allow_custom_specs = 1 AND p.is_onetime = 0 AND p.is_free = 0
-            AND (g.module = \'none\' OR p.module = g.module)
-            AND (g.custom_preset_id IS NULL OR (g.custom_preset_id = p.id AND p.module = g.module))
+            AND p.custom_only = 1 AND p.module = g.module AND g.custom_config_ready = 1
         WHERE p.is_active = 1 AND (p.group_id IS NULL OR g.is_active = 1)';
 
     private array $available = [];
@@ -24,7 +24,7 @@ final class SalesCatalog
     {
         $query = $pdo->prepare("INSERT INTO vn_products (group_id, name, slug, module, custom_only)
             SELECT id, name, CONCAT(':custom-group:', id), module, 1
-            FROM vn_product_groups WHERE allow_custom_specs = 1 AND custom_preset_id IS NULL
+            FROM vn_product_groups WHERE allow_custom_specs = 1
                 AND (? IS NULL OR id = ?)
             ON DUPLICATE KEY UPDATE name = IF(vn_products.custom_only = 1, VALUES(name), vn_products.name),
                 module = IF(vn_products.custom_only = 1, VALUES(module), vn_products.module)");
@@ -67,7 +67,7 @@ final class SalesCatalog
             return false;
         }
         if ($standalone) {
-            // Delivery settings are read from the target module at checkout.
+            // Group identity and delivery settings were already checked by customProduct().
             return true;
         }
         try {
@@ -81,49 +81,41 @@ final class SalesCatalog
 
     public function customProduct(array $product, mixed $server = null): ?array
     {
-        if (empty($product['custom_template_id']) || ($server !== null && !is_string($server) && !is_int($server))) {
+        if (empty($product['custom_only'])) {
+            // Older custom checkout links may still carry a regular product ID.
+            $legacyModule = $product['module'];
+            $product = empty($product['group_id']) ? null : $this->db->fetchOne(
+                self::PRODUCT_QUERY . ' AND p.custom_only = 1 AND g.id = ? AND p.module = ?', [$product['group_id'], $legacyModule]
+            );
+        }
+        if (!$product || empty($product['custom_template_id']) || empty($product['custom_delivery_config'])
+            || !(int)$product['custom_group_server_id'] || ($server !== null &&
+                ((!is_string($server) && !is_int($server)) || (string)$server !== (string)$product['custom_group_server_id']))) {
             return null;
         }
-        $presetServer = (int)($product['server_id'] ?? 0);
-        $groupServer = (int)($product['custom_group_server_id'] ?? 0);
-        if ($presetServer && $groupServer && $presetServer !== $groupServer) {
-            return null;
-        }
-        $pinnedServer = $groupServer ?: $presetServer;
-        if ($server !== null && (!ctype_digit((string)$server) || (int)$server < 1 || ($pinnedServer && (int)$server !== $pinnedServer))) {
-            return null;
-        }
-        $product['server_id'] = $pinnedServer ?: (int)$server;
+        $product['server_id'] = (int)$product['custom_group_server_id'];
         $target = (new ModuleRegistry($this->db))->target($product);
         if (!$target) {
             return null;
         }
-        $product['server_id'] = (int)$target['id'];
-        $product = ModuleRegistry::hardware($target) + $product;
+        $product = ModuleRegistry::hardware($target) + CustomBuild::GROUP_RESOURCE_DEFAULTS + $product;
+        $config = json_decode($product['custom_delivery_config'], true, 512, JSON_THROW_ON_ERROR);
+        $product['default_ips'] = (int)($config['ips'] ?? 1);
         return $this->isReady($product, true) ? $product : null;
     }
 
     public function customProducts(mixed $group = ''): array
     {
         $products = [];
-        $serversByModule = [];
         $byId = is_int($group);
-        $query = self::PRODUCT_QUERY . ' AND t.id IS NOT NULL' . ($byId ? ' AND g.id = ?' : '') . ' ORDER BY p.custom_only, p.sort_order, p.id';
+        $query = self::PRODUCT_QUERY . ' AND t.id IS NOT NULL' . ($byId ? ' AND g.id = ?' : '') . ' ORDER BY g.sort_order, p.id';
         foreach ($this->db->fetchAll($query, $byId ? [$group] : []) as $product) {
             if (!$byId && $group !== '' && !in_array($group, [$product['group_slug'], (string)$product['group_id']], true)) {
                 continue;
             }
-            $server = $product['custom_group_server_id'] ?: $product['server_id'];
-            $module = $product['module'];
-            $servers = $server ? [$server] : ($serversByModule[$module] ??= array_column(
-                $this->db->fetchAll("SELECT id FROM vn_module_servers WHERE module = ? AND status = 'active' ORDER BY id DESC", [$module]),
-                'id'
-            ));
-            foreach ($servers as $server) {
-                $ready = $this->customProduct($product, $server);
-                if ($ready !== null) {
-                    $products[] = $ready;
-                }
+            $ready = $this->customProduct($product);
+            if ($ready) {
+                $products[] = $ready;
             }
         }
         return $products;

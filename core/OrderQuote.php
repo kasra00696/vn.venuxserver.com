@@ -45,7 +45,9 @@ final class OrderQuote
         if ($custom && array_intersect_key($specs, $price['specs']) !== $price['specs']) {
             throw new \DomainException('منابع درخواستی از حدود محصول خارج است.');
         }
-        $price['specs'] += array_intersect_key($specs, array_flip(['network_type', 'ports']));
+        if ($custom) {
+            $price['specs'] += array_diff_key($specs, ['is_custom' => true, 'pricing_template_id' => true]);
+        }
         if (!PricingEngine::payable($price['total_irr'], $price['is_free'])) {
             throw new \DomainException('قیمت این دوره یا مبلغ پس از تخفیف قابل پرداخت نیست. دوره یا کد تخفیف را تغییر دهید.');
         }

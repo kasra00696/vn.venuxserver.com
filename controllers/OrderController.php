@@ -84,7 +84,7 @@ class OrderController
                 if (!$checkout->ready()) {
                     throw new \DomainException('آماده‌سازی تحویل روی این سرور موقتاً در دسترس نیست.');
                 }
-                $standaloneConfig = $this->customDeliveryConfig($product);
+                $standaloneConfig = $this->resolveCustomDelivery($product);
                 $product['module_config'] = $standaloneConfig;
             }
             $requestedOs = is_string($_GET['os_template'] ?? null) ? $_GET['os_template'] : '';
@@ -101,7 +101,8 @@ class OrderController
             $this->result(false, $error->getMessage(), $backUrl, 422);
         }
         $checkoutParams = ['product' => $product['slug'], 'billing_cycle' => $priceData['billing_cycle']];
-        $portCount = $isCustom ? ($priceData['specs']['ports'] ?? null) : $checkout->portCount($product, false);
+        $network = $isCustom ? CustomBuild::network($product) : null;
+        $portCount = $isCustom ? null : $checkout->portCount($product);
         if ($isCustom) {
             $checkoutParams += ['is_custom' => '1', 'custom_server_id' => $product['server_id']] + $priceData['specs'];
         }
@@ -145,7 +146,7 @@ class OrderController
             }
             $standaloneConfig = null;
             if (!empty($product['custom_only'])) {
-                $standaloneConfig = $this->customDeliveryConfig($product);
+                $standaloneConfig = $this->resolveCustomDelivery($product);
                 $product['module_config'] = $standaloneConfig;
             }
             $options = $checkout->quote($product, $price, $input['os_template'] ?? '');
@@ -170,22 +171,24 @@ class OrderController
         }
     }
 
-    private function customDeliveryConfig(array $product): string
+    private function resolveCustomDelivery(array $product): string
     {
-        $serverId = (int)$product['server_id'];
-        $cached = $_SESSION['custom_delivery_config'] ?? [];
-        if (($cached['server'] ?? null) === $serverId && $cached['expires'] > time()) {
-            return $cached['config'];
-        }
         $registry = new ModuleRegistry($this->db);
         $target = $registry->target($product);
         $driver = $target ? $registry->driver($target) : null;
         if (!$driver) {
             throw new \DomainException('آماده‌سازی تحویل روی این سرور موقتاً در دسترس نیست.');
         }
-        $config = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
-        $_SESSION['custom_delivery_config'] = ['server' => $serverId, 'expires' => time() + 120, 'config' => $config];
-        return $config;
+        $config = json_decode($product['custom_delivery_config'], true, 512, JSON_THROW_ON_ERROR);
+        return json_encode($driver->resolveCustomDelivery($config), JSON_THROW_ON_ERROR);
+    }
+
+    private static function customConfigSignature(array $product): string
+    {
+        return hash('sha256', json_encode([
+            $product['custom_delivery_config'], $product['custom_settings'],
+            (int)$product['custom_template_id'], (int)$product['server_id'],
+        ], JSON_THROW_ON_ERROR));
     }
 
     private function rememberCheckout(
@@ -199,7 +202,7 @@ class OrderController
             'amount' => $price['total_irr'], 'custom' => $custom, 'specs' => $price['specs'], 'hardware' => $price['hardware'],
             'cycle' => $price['billing_cycle'], 'coupon' => $price['coupon_code'],
             'os' => $os, 'custom_server_id' => $custom ? (string)$product['server_id'] : null,
-            'custom_module_config' => $custom ? hash('sha256', CustomBuild::moduleConfig($product, $price['specs']['disk_type'])) : null,
+            'custom_module_config' => $custom ? self::customConfigSignature($product) : null,
             'standalone_config' => $standaloneConfig,
         ];
         $_SESSION['order_checkouts'] = array_slice($checkouts, -20, null, true);
@@ -256,9 +259,9 @@ class OrderController
             }
         }
 
-        $presetSource = $product['module_config'] ?? null;
         if (!empty($product['custom_only'])) {
-            if (!$custom || !is_string($quote['standalone_config'] ?? null)) {
+            if (!$custom || (int)$product['id'] !== $productId || !is_string($quote['standalone_config'] ?? null)
+                || !hash_equals($quote['custom_module_config'], self::customConfigSignature($product))) {
                 $this->result(false, 'پیش‌فاکتور سفارش سفارشی را دوباره بگیرید.', $returnUrl, 409);
             }
             $product['module_config'] = $quote['standalone_config'];
@@ -304,14 +307,6 @@ class OrderController
         if ($calc['hardware'] !== ($quote['hardware'] ?? null) || $calc['specs'] !== $quote['specs'] || $cycle !== $quote['cycle']
             || $calc['coupon_code'] !== $quote['coupon'] || ($os['slug'] ?? '') !== $quote['os']) {
             $this->result(false, 'جزئیات سفارش تغییر کرده است. پیش‌فاکتور جدید بگیرید.', $returnUrl, 409);
-        }
-        if ($custom) {
-            $moduleConfig = CustomBuild::moduleConfig($product, $calc['specs']['disk_type']);
-            if (!hash_equals($quote['custom_module_config'], hash('sha256', $moduleConfig))) {
-                $this->result(false, 'پیش‌تنظیم ماژول تغییر کرده است. پیش‌فاکتور جدید بگیرید.', $returnUrl, 409);
-            }
-            $calc['custom_preset_source'] = $presetSource;
-            $product['module_config'] = $moduleConfig;
         }
         $specs = array_replace(['is_custom' => $custom, 'pricing_template_id' => $custom ? $product['custom_template_id'] : null], $calc['specs'], [
             'server_name' => $name, 'hostname' => $hostname ?: null, 'os_template' => $osId ? (string)$osId : null, 'os_family' => $os['family'] ?? null,

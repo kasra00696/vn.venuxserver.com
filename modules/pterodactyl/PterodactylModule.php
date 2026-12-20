@@ -8,7 +8,6 @@
 namespace VnServer\Modules\Pterodactyl;
 
 use VnServer\Core\BaseServiceModule;
-use VnServer\Core\CustomBuild;
 
 class PterodactylModule extends BaseServiceModule
 {
@@ -54,6 +53,8 @@ class PterodactylModule extends BaseServiceModule
         $servers = $context['servers'] ?? [];
         $adminSlug = $context['adminSlug'] ?? 'vx-manage-x79';
         $moduleSlug = $context['moduleSlug'] ?? ($this->getManifest()['slug'] ?? '');
+        $custom = !empty($context['custom']);
+        $prefix = $custom ? 'group-' : '';
         $moduleEndpoint = Admin::LIVE_ENDPOINT;
         ob_start();
         require __DIR__ . '/config_form.php';
@@ -204,65 +205,6 @@ class PterodactylModule extends BaseServiceModule
         return true;
     }
 
-    public function standaloneCustomConfig(): array
-    {
-        return self::customBuildDefaults([]);
-    }
-
-    public static function customBuildFields(): array
-    {
-        return [
-            'nest_id' => ['شناسه Nest', 'number', 1, 2147483647],
-            'egg_id' => ['شناسه Egg', 'number', 1, 2147483647],
-            'location_id' => ['شناسه موقعیت (Location)', 'number', 1, 2147483647],
-            'docker_image' => ['ایمیج Docker', 'text', 0, 255],
-            'startup' => ['دستور اجرا (Startup)', 'text', 0, 4096],
-            'default_variables' => ['متغیرهای Egg', 'textarea', 0, 8192],
-            'server_name_tpl' => ['الگوی نام سرور', 'text', 0, 150],
-            'disable_oom_killer' => ['توقف هنگام کمبود رم (OOM Killer)', 'select', 0, 1, ['0' => 'فعال', '1' => 'غیرفعال']],
-            'swap_mb' => ['Swap (مگابایت)', 'number', -1, 1048576],
-            'io_weight' => ['وزن I/O', 'number', 10, 1000],
-            'databases' => ['سقف دیتابیس', 'number', 0, 100],
-            'backups' => ['سقف پشتیبان', 'number', 0, 100],
-            'network_type' => ['نوع تخصیص شبکه در سفارش', 'select', 0, 0, ['port' => 'پورت', 'ip' => 'آی‌پی اختصاصی']],
-            'allocations' => ['تعداد پیش‌فرض پورت', 'number', 1, 100],
-            'max_customer_ports' => ['سقف پورت قابل انتخاب مشتری', 'number', 0, 100],
-            'dedicated_ip' => ['نوع آی‌پی', 'select', 0, 1, ['0' => 'اشتراکی', '1' => 'اختصاصی']],
-            'port_range_mode' => ['انتخاب پورت', 'select', 0, 0, ['random' => 'خودکار', 'range' => 'بازهٔ مشخص']],
-            'port_ranges' => ['پورت‌ها و بازه‌ها', 'text', 0, 512],
-        ];
-    }
-
-    public static function customBuildHints(): array
-    {
-        return [
-            'nest_id' => 'شناسه مجموعه بازی در پنل پتروداکتیل',
-            'egg_id' => 'شناسه قالب بازی در Nest انتخابی',
-            'location_id' => 'شناسه موقعیت نودهای مقصد در پنل',
-            'docker_image' => 'در صورت خالی بودن، از پلن یا ایمیج Egg استفاده می‌شود.',
-            'startup' => 'برای استفاده از دستور پلن یا Egg خالی بگذارید.',
-            'default_variables' => 'هر خط به‌صورت NAME=value یا یک شیء JSON. مقادیر واردنشده از پلن یا Egg خوانده می‌شوند.',
-            'port_ranges' => 'مثال 25565-25600,27015 در حالت بازهٔ مشخص',
-            'server_name_tpl' => 'از {name} برای نام انتخابی مشتری و {id} برای شناسهٔ سرویس استفاده کنید.',
-            'swap_mb' => 'حافظهٔ کمکی روی دیسک. برای یک گیگابایت، ۱۰۲۴ وارد کنید.',
-            'io_weight' => 'از ۱۰ تا ۱۰۰۰. عدد بیشتر یعنی اولویت بالاتر هنگام شلوغی دیسک.',
-            'network_type' => 'حالت آی‌پی اختصاصی با یک آدرس و پورت اصلی تحویل داده می‌شود.',
-            'allocations' => 'در حالت پورت، تعداد اولیه شامل پورت اصلی است.',
-            'max_customer_ports' => 'صفر یعنی تعداد پورت ثابت است. سقف فعال باید برابر یا بیشتر از تعداد پیش‌فرض باشد.',
-            'databases' => 'تعداد پایگاه‌های داده‌ای که مشتری می‌تواند بسازد.',
-            'backups' => 'تعداد نسخه‌های پشتیبان قابل نگهداری برای هر سرویس.',
-        ];
-    }
-
-    public static function customBuildDefaults(array $product): array
-    {
-        // Resource limits come from the quote and startup comes from the selected Egg.
-        $fields = array_intersect_key(self::productFields(), self::customBuildFields());
-        $defaults = array_map(static fn(array $field) => $field['default'], $fields);
-        unset($defaults['docker_image']);
-        return parent::customBuildDefaults($product) + $defaults + ['port_range_mode' => 'random'];
-    }
-
     public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
     {
         foreach (['nest_id', 'egg_id'] as $key) {
@@ -284,14 +226,29 @@ class PterodactylModule extends BaseServiceModule
         return max(1, (int)($config['allocations'] ?? self::productFields()['allocations']['default']));
     }
 
+    public static function migrateCustomConfig(array $preset, array $overrides, int $defaultIps, string $diskType): array
+    {
+        $config = self::customBuildConfig($preset, $overrides, $diskType);
+        unset($config['cpu_limit'], $config['memory_mb'], $config['disk_mb']);
+        return $config;
+    }
+
+    public static function customConfigComplete(array $config): bool
+    {
+        return min((int)($config['nest_id'] ?? 0), (int)($config['egg_id'] ?? 0), (int)($config['location_id'] ?? 0)) > 0;
+    }
+
     public static function customNetwork(array $config): ?array
     {
         if (($config['network_type'] ?? 'port') === 'ip') {
-            return ['type' => 'ip', 'min' => 1, 'max' => 1, 'default' => 1];
+            return ['type' => 'ip', 'field' => 'ips', 'label' => 'تعداد آی‌پی اختصاصی', 'min' => 1, 'max' => 1, 'default' => 1];
         }
         $default = self::allocationCount($config);
         $max = (int)($config['max_customer_ports'] ?? 0);
-        return ['type' => 'port', 'min' => $max ? 1 : $default, 'max' => $max ?: $default, 'default' => $max ? min($max, $default) : $default];
+        return [
+            'type' => 'port', 'field' => 'ports', 'label' => 'تعداد پورت',
+            'min' => $max ? 1 : $default, 'max' => $max ?: $default, 'default' => $max ? min($max, $default) : $default,
+        ];
     }
 
     public static function resourceLabels(): array
@@ -304,15 +261,9 @@ class PterodactylModule extends BaseServiceModule
         return 'تأیید می‌کنم که کاهش سهم منابع، به‌ویژه سقف فضای دیسک، ممکن است اجرای سرور بازی را متوقف کند.';
     }
 
-    public static function hasDeliveryIds(array $product): bool
-    {
-        $fields = CustomBuild::settings($product)['module_overrides'] ?? [];
-        return min((int)($fields['nest_id'] ?? 0), (int)($fields['egg_id'] ?? 0), (int)($fields['location_id'] ?? 0)) > 0;
-    }
-
     public function prepareOrder(array $product, array $specs): array
     {
-        if (!empty($product['custom_only']) && !self::hasDeliveryIds($product)) {
+        if (!empty($product['custom_only']) && !self::customConfigComplete(json_decode($product['module_config'] ?? '{}', true) ?: [])) {
             throw new \DomainException('تنظیمات تحویل این گروه کامل نیست. لطفاً به پشتیبانی اطلاع دهید.');
         }
         $product['module_config'] = json_encode($this->prepareModuleConfig($product), JSON_THROW_ON_ERROR);

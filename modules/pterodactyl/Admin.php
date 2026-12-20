@@ -3,9 +3,7 @@ namespace VnServer\Modules\Pterodactyl;
 
 use VnServer\Core\Database;
 use VnServer\Core\Router;
-use VnServer\Core\CustomBuild;
 use VnServer\Core\ModuleRegistry;
-use VnServer\Core\SalesCatalog;
 
 final class Admin
 {
@@ -13,13 +11,13 @@ final class Admin
     public const REQUIRES_SECRET = false;
     public function __construct(private Database $db) {}
 
-    public function config(callable $fail): array
+    public function config(callable $fail, bool $custom = false): array
     {
         $startup = $_POST['ptero_startup'] ?? '';
         $startup = is_string($startup) ? trim($startup) : '';
         $moduleConfig = [
-            'nest_id'            => (int)($_POST['ptero_nest_id'] ?? 1),
-            'egg_id'             => (int)($_POST['ptero_egg_id'] ?? 1),
+            'nest_id'            => (int)($_POST['ptero_nest_id'] ?? ($custom ? 0 : 1)),
+            'egg_id'             => (int)($_POST['ptero_egg_id'] ?? ($custom ? 0 : 1)),
             'cpu_limit'          => (int)($_POST['ptero_cpu_limit'] ?? 100),
             'memory_mb'          => (int)($_POST['ptero_memory_mb'] ?? 2048),
             'swap_mb'            => (int)($_POST['ptero_swap_mb'] ?? 0),
@@ -27,7 +25,7 @@ final class Admin
             'io_weight'          => (int)($_POST['ptero_io_weight'] ?? 500),
             'docker_image'       => trim($_POST['ptero_docker_image'] ?? 'ghcr.io/pterodactyl/yolks:java_21'),
             'startup'            => $startup === '[object Object]' ? '' : $startup,
-            'location_id'        => (int)($_POST['ptero_location_id'] ?? 1),
+            'location_id'        => (int)($_POST['ptero_location_id'] ?? ($custom ? 0 : 1)),
             'dedicated_ip'       => !empty($_POST['ptero_dedicated_ip']) ? 1 : 0,
             'port_range_mode'    => trim($_POST['ptero_port_range_mode'] ?? 'random'),
             'port_ranges'        => trim($_POST['ptero_port_ranges'] ?? ''),
@@ -38,6 +36,18 @@ final class Admin
             'default_variables'  => trim($_POST['ptero_default_variables'] ?? ''),
             'server_name_tpl'    => trim($_POST['ptero_server_name_tpl'] ?? 'Venux Game #{id}')
         ];
+        if ($custom) {
+            $type = $_POST['ptero_network_type'] ?? '';
+            $max = filter_var($_POST['ptero_max_customer_ports'] ?? null, FILTER_VALIDATE_INT);
+            $count = filter_var($_POST['ptero_allocations'] ?? null, FILTER_VALIDATE_INT);
+            if (!in_array($type, ['port', 'ip'], true) || $max === false || $max < 0 || $max > 100
+                || $count === false || $count < 1 || $count > 100 || ($type === 'port' && $max && $max < $count)) {
+                $fail('نوع شبکه، تعداد پیش‌فرض و سقف پورت را بررسی کنید.');
+            }
+            $moduleConfig['network_type'] = $type;
+            $moduleConfig['max_customer_ports'] = $max;
+            unset($moduleConfig['cpu_limit'], $moduleConfig['memory_mb'], $moduleConfig['disk_mb']);
+        }
         return $moduleConfig;
     }
 
@@ -50,49 +60,16 @@ final class Admin
         return $moduleConfig;
     }
 
-    public function validateCustomGroup(array $product, ?array $target, bool $standalone): void
-    {
-        $driver = $target ? (new ModuleRegistry($this->db))->driver($target) : null;
-        if (!$driver instanceof PterodactylModule) {
-            throw new \DomainException('برای بررسی تنظیمات تحویل، سرور پتروداکتیل فعال انتخاب کنید.');
-        }
-        if ($standalone) {
-            if (!$driver::hasDeliveryIds($product)) {
-                throw new \DomainException('در تنظیمات تحویل گروه، Nest، Egg و موقعیت را از پنل مقصد انتخاب کنید.');
-            }
-            $product['module_config'] = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
-        }
-        $product['module_config'] = CustomBuild::moduleConfig($product, CustomBuild::diskType($product));
-        $config = json_decode($product['module_config'], true);
-        $network = $driver::customNetwork($config);
-        if ($network['type'] === 'port' && $network['default'] < $driver::allocationCount($config)) {
-            throw new \DomainException('سقف پورت نباید کمتر از تعداد پیش‌فرض پورت باشد.');
-        }
-        $driver->prepareModuleConfig($product);
-    }
-
-    private function refreshedConfig(array $product, array $order, PterodactylModule $driver): string
+    private function refreshedConfig(array $product, array $order): string
     {
         $specs = json_decode($order['specs'], true, 512, JSON_THROW_ON_ERROR);
-        $current = (new SalesCatalog($this->db))->find($order['product_id']);
-        if (empty($specs['is_custom']) || !$current || empty($current['custom_template_id'])
-            || $current['module'] !== 'pterodactyl' || $current['group_module'] !== $current['module']
-            || (int)$current['group_id'] !== (int)$product['group_id']
-            || (int)$current['id'] !== (int)$product['id']) {
-            throw new \DomainException('تنظیمات جدید فقط برای سفارش سفارشی همان گروه و محصول فعال قابل استفاده است.');
+        $current = $this->db->fetchOne("SELECT module, server_id, custom_delivery_config FROM vn_product_groups
+            WHERE id = ? AND is_active = 1 AND allow_custom_specs = 1 AND custom_config_ready = 1", [$product['group_id'] ?? 0]);
+        if (empty($specs['is_custom']) || !$current || !$current['custom_delivery_config'] || $current['module'] !== 'pterodactyl'
+            || (int)$current['server_id'] !== (int)$product['server_id']) {
+            throw new \DomainException('تنظیمات جدید فقط برای همان گروه روی پنل مقصد سفارش قابل استفاده‌اند.');
         }
-        foreach (['server_id', 'custom_group_server_id'] as $field) {
-            if ($current[$field] && (int)$current[$field] !== (int)$product['server_id']) {
-                throw new \DomainException('سرور مقصد تغییر کرده است. ساخت مجدد روی سرور دیگر مجاز نیست.');
-            }
-        }
-        if (!empty($current['custom_only'])) {
-            if (!$driver::hasDeliveryIds($current)) {
-                throw new \DomainException('ابتدا Nest، Egg و موقعیت پنل را در گروه ثبت کنید.');
-            }
-            $current['module_config'] = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
-        }
-        return CustomBuild::moduleConfig($current, $specs['disk_type'] ?? 'nvme');
+        return $current['custom_delivery_config'];
     }
 
     public function retry(array $product, ?array $service, array $order, int $id, array &$patch): void
@@ -114,7 +91,7 @@ final class Admin
             $patch = ['delivery_state' => 'verifying'];
         } elseif ($http === 404) {
             if (($_POST['refresh_group_config'] ?? '') === '1') {
-                $product['module_config'] = $this->refreshedConfig($product, $order, $driver);
+                $product['module_config'] = $this->refreshedConfig($product, $order);
             }
             $corrections = $_POST['egg_corrections'] ?? '';
             if (!is_string($corrections) || strlen($corrections) > 8192) {
