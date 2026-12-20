@@ -1,196 +1,203 @@
-<!-- ========================================================================= -->
-<!-- MODAL 1: ایجاد و ویرایش گروه محصولات (Group Modal)                         -->
-<!-- ========================================================================= -->
-<div id="modal-group" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
-  <div class="p-6 sm:p-7 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-2xl w-full max-w-3xl space-y-5 my-auto">
-    <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-        </div>
-        <h3 id="group-modal-title" class="text-xs font-bold text-[var(--text-primary)]">ایجاد گروه محصول جدید</h3>
-      </div>
-      <button type="button" onclick="closeGroupModal()" class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] hover:text-white">&times;</button>
+<?php
+use VnServer\Core\{Csrf, CustomBuild, ModuleRegistry};
+
+$groupModules = ModuleRegistry::manageable();
+$activeRates = array_column(array_filter($rates, static fn($rate) => !empty($rate['is_active'])), 'step_value', 'resource_key');
+?>
+<div id="modal-group" class="hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="group-modal-title">
+  <form class="group-editor" action="/<?= $adminSlug ?>/products/groups/save" method="POST" data-preview="/<?= $adminSlug ?>/products/groups/preview">
+    <?= Csrf::field() ?>
+    <input type="hidden" name="id" id="group_id">
+
+    <header class="group-editor-header">
+      <h3 id="group-modal-title">ایجاد گروه محصول جدید</h3>
+      <button type="button" class="group-close" onclick="closeGroupModal()" aria-label="بستن فرم">&times;</button>
+    </header>
+    <div class="group-tabs" role="tablist" aria-label="بخش‌های تنظیمات گروه">
+      <button type="button" role="tab" id="group-tab-general" aria-controls="group-panel-general" aria-selected="true">اطلاعات گروه</button>
+      <button type="button" role="tab" id="group-tab-sales" aria-controls="group-panel-sales" aria-selected="false" tabindex="-1">فروش و منابع</button>
+      <button type="button" role="tab" id="group-tab-delivery" aria-controls="group-panel-delivery" aria-selected="false" tabindex="-1">تحویل و شبکه</button>
     </div>
 
-    <form action="/<?= $adminSlug ?>/products/groups/save" method="POST" class="space-y-4 text-xs" data-preview="/<?= $adminSlug ?>/products/groups/preview">
-      <?= \VnServer\Core\Csrf::field() ?>
-      <input type="hidden" name="id" id="group_id" value="">
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div class="space-y-1">
-          <label class="font-bold text-[var(--text-primary)] block">نام گروه محصول:</label>
-          <input type="text" name="name" id="group_name" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs focus:border-[var(--accent-vivid)] focus:outline-none" placeholder="مثال: سرور مجازی ابری" required oninput="autoSlugifyGroup(this.value)">
-        </div>
-
-        <div class="space-y-1">
-          <label class="font-bold text-[var(--text-primary)] block">شناسه یکتا (Slug):</label>
-          <input type="text" name="slug" id="group_slug" dir="ltr" pattern="[A-Za-z0-9_\-]{1,100}" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono focus:border-[var(--accent-vivid)] focus:outline-none" placeholder="cloud-vps" required>
-        </div>
-      </div>
-
-      <div class="space-y-1">
-        <label class="font-bold text-[var(--text-primary)] block">تیتر معرفی کوتاه (Headline):</label>
-        <input type="text" name="headline" id="group_headline" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs focus:border-[var(--accent-vivid)] focus:outline-none" placeholder="مثال: زیرساخت ابری پرسرعت با منابع اختصاصی NVMe Gen4">
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div class="space-y-1">
-          <label class="font-bold text-[var(--text-primary)] block">ماژول پیش‌فرض این گروه:</label>
-          <select name="module" id="group_module" required class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
-            <?php foreach (array_keys(\VnServer\Core\ModuleRegistry::manageable()) as $moduleSlug): ?>
-              <option value="<?= htmlspecialchars($moduleSlug) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
-            <?php endforeach; ?>
-            <option value="none">سرویس دستی بدون اتوماسیون</option>
-          </select>
-        </div>
-
-        <div class="space-y-1">
-          <label class="block font-bold" for="group_server_id">سرور مقصد گروه</label>
-          <select name="server_id" id="group_server_id" class="panel-field w-full">
-            <option value="">انتخاب سرور مقصد</option>
-            <?php foreach ($servers as $srv): ?>
-              <?php if ($srv['status'] === 'active'): ?>
-                <option value="<?= (int)$srv['id'] ?>" data-module="<?= htmlspecialchars($srv['module']) ?>"><?= htmlspecialchars($srv['name']) ?> · <?= (int)$srv['id'] ?></option>
-              <?php endif; ?>
-            <?php endforeach; ?>
-          </select>
-
-        </div>
-      </div>
-
-      <!-- سوئیچ امکان ساخت سرور اختصاصی و سفارشی‌سازی منابع توسط کاربر -->
-      <div class="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 space-y-3">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-            </div>
-            <div>
-              <span class="font-bold text-xs text-amber-400 block">امکان ساخت سرویس اختصاصی توسط کاربر</span>
-              <span class="text-[10px] text-[var(--text-secondary)]">کاربر در بخش خرید می‌تواند منابع دلخواه (هسته، رم، دیسک) را خودش انتخاب کند.</span>
-            </div>
+    <div class="group-editor-content">
+      <section id="group-panel-general" role="tabpanel" aria-labelledby="group-tab-general" class="group-pane">
+        <div class="group-card">
+          <h4>معرفی گروه</h4>
+          <div class="group-grid">
+            <label for="group_name">نام گروه
+              <input type="text" name="name" id="group_name" class="panel-field" required placeholder="سرور مجازی ابری">
+            </label>
+            <label for="group_slug">شناسهٔ آدرس
+              <input type="text" name="slug" id="group_slug" dir="ltr" class="panel-field" pattern="[A-Za-z0-9_\-]{1,100}" required placeholder="cloud-vps">
+            </label>
+            <label class="group-wide" for="group_headline">تیتر معرفی
+              <input type="text" name="headline" id="group_headline" class="panel-field">
+            </label>
           </div>
+        </div>
 
-          <label class="relative inline-flex items-center cursor-pointer select-none">
-            <input type="checkbox" name="allow_custom_specs" id="group_allow_custom_specs" value="1" onchange="toggleGroupCustomSpecs(this.checked)" class="sr-only peer">
-            <div class="w-10 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+        <div class="group-card">
+          <h4>نمایش در فروشگاه</h4>
+          <div class="group-grid">
+            <label for="group_sort_order">ترتیب نمایش
+              <input type="number" name="sort_order" id="group_sort_order" class="panel-field" value="0">
+            </label>
+            <label class="group-toggle">
+              <input type="checkbox" name="is_active" id="group_is_active" value="1" checked>
+              گروه در فروشگاه نمایش داده شود
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section id="group-panel-sales" role="tabpanel" aria-labelledby="group-tab-sales" class="group-pane" hidden>
+        <div class="group-card">
+          <label class="group-toggle group-sale-toggle">
+            <input type="checkbox" name="allow_custom_specs" id="group_allow_custom_specs" value="1">
+            <span><strong>فروش سرور سفارشی</strong><small>مشتری پردازنده، رم و فضای دیسک را انتخاب می‌کند.</small></span>
           </label>
         </div>
-
-        <fieldset id="group-custom-template-box" class="space-y-3 pt-2 border-t border-amber-500/20" style="display: none;" disabled>
-          <label class="font-bold text-xs text-[var(--text-primary)] block">تعرفهٔ محاسبهٔ قیمت</label>
-          <select name="custom_pricing_template_id" id="group_custom_pricing_template_id" required class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
-            <option value="">-- انتخاب تمپلیت نرخ منابع --</option>
-            <?php foreach ($pricingTemplates as $t): ?>
-              <option value="<?= $t['id'] ?>">
-                <?= htmlspecialchars($t['name']) ?> (<?= !empty($t['is_free']) ? 'کاملاً رایگان' : 'هسته‌ای ' . number_format((int)(($t['rate_cpu_core_irr'] ?? 0) / 10)) . ' ت | رم ' . number_format((int)(($t['rate_ram_gb_irr'] ?? 0) / 10)) . ' ت' ?>)
-              </option>
-            <?php endforeach; ?>
-          </select>
-          <p id="group-delivery-warning" role="status" hidden>تنظیمات تحویل کامل نیست. سرور مقصد و گزینه‌های ماژول را بررسی و گروه را ذخیره کنید.</p>
-          <label for="group_custom_cancel_policy" class="font-bold block">لغو سرویس سفارشی</label>
-          <select name="custom_cancel_policy" id="group_custom_cancel_policy" class="panel-field w-full">
-            <option value="">طبق تنظیم محصول</option>
-            <option value="admin">فقط مدیر</option>
-            <option value="cancel">لغو توسط مشتری پس از فعال‌سازی، بدون بازپرداخت</option>
-            <option value="refund">لغو توسط مشتری پس از فعال‌سازی، با بازپرداخت روزشمار</option>
-          </select>
-          <label for="group-custom-url" class="font-bold block">آدرس ساخت سرویس اختصاصی</label>
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="group-custom-url" type="text" dir="ltr" readonly class="panel-field grow min-w-0">
-            <a id="group-custom-open" class="text-[var(--accent-vivid)] font-bold" href="/client/store/custom" target="_blank" rel="noopener">باز کردن</a>
+        <fieldset id="group-custom-template-box" class="group-pane" hidden disabled>
+          <div class="group-card">
+            <h4>تعرفه و شرایط فروش</h4>
+            <div class="group-grid">
+              <label for="group_custom_pricing_template_id">تعرفهٔ محاسبه قیمت
+                <select name="custom_pricing_template_id" id="group_custom_pricing_template_id" class="panel-field" required>
+                  <option value="">انتخاب تعرفه</option>
+                  <?php foreach ($pricingTemplates as $template): ?>
+                    <option value="<?= (int)$template['id'] ?>">
+                      <?= htmlspecialchars($template['name']) ?>
+                      <?php if (!empty($template['is_free'])): ?>
+                        · رایگان
+                      <?php else: ?>
+                        · هسته <?= number_format(intdiv((int)($template['rate_cpu_core_irr'] ?? 0), 10)) ?> ت
+                        · رم <?= number_format(intdiv((int)($template['rate_ram_gb_irr'] ?? 0), 10)) ?> ت
+                      <?php endif; ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <label for="group_custom_cancel_policy">سیاست لغو سرویس
+                <select name="custom_cancel_policy" id="group_custom_cancel_policy" class="panel-field">
+                  <option value="">طبق تنظیم محصول</option>
+                  <option value="admin">فقط مدیر</option>
+                  <option value="cancel">لغو توسط مشتری بدون بازپرداخت</option>
+                  <option value="refund">لغو توسط مشتری با بازپرداخت روزشمار</option>
+                </select>
+              </label>
+              <div class="group-wide">
+                <label for="group-custom-url">آدرس سفارش سفارشی</label>
+                <div class="group-order-link">
+                  <input id="group-custom-url" type="text" dir="ltr" readonly class="panel-field">
+                  <a id="group-custom-open" class="panel-button" href="/client/store/custom" target="_blank" rel="noopener" hidden>باز کردن</a>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <section class="build-section">
-            <h4>مشتری با چه منابعی شروع کند؟</h4>
-            <p>مقدار شروع را وارد کنید. برای استفاده از مقدار پلن پایه، خانه را خالی بگذارید.</p>
-            <div class="build-defaults">
-              <?php foreach (\VnServer\Core\CustomBuild::RESOURCES as $key => [$label]): ?>
-                <label><?= $label ?>
-                  <input type="number" min="1" max="65535" dir="ltr" class="panel-field" placeholder="از پلن"
-                    data-custom-setting="bounds.<?= $key ?>.default" name="bounds[<?= $key ?>][default]">
-                </label>
-              <?php endforeach; ?>
+          <section class="group-card build-section" aria-labelledby="group-resource-title">
+            <div class="group-card-heading">
+              <h4 id="group-resource-title">منابع قابل انتخاب مشتری</h4>
+              <p>گام انتخاب فاصلهٔ بین دو گزینه است. مثلاً با حداقل ۲ و گام ۲، گزینه‌ها ۲، ۴، ۶ و به همین ترتیب هستند.</p>
             </div>
+            <?php foreach (CustomBuild::RESOURCES as $key => [$label, $rateKey]): ?>
+              <fieldset class="group-resource-row">
+                <legend><?= htmlspecialchars($label) ?></legend>
+                <div class="group-resource-values">
+                  <?php foreach (['default' => 'مقدار آغازین', 'min' => 'حداقل', 'max' => 'حداکثر'] as $edge => $caption): ?>
+                    <label><?= $caption ?>
+                      <input class="panel-field" dir="ltr" type="number" min="1" max="65535" placeholder="خودکار"
+                        data-custom-setting="bounds.<?= $key ?>.<?= $edge ?>" name="bounds[<?= $key ?>][<?= $edge ?>]">
+                    </label>
+                  <?php endforeach; ?>
+                  <label>گام انتخاب
+                    <input type="hidden" data-custom-setting="bounds.<?= $key ?>.step" name="bounds[<?= $key ?>][step]">
+                    <input class="panel-field" type="number" dir="ltr" data-build-interval="<?= $key ?>" data-custom-setting="bounds.<?= $key ?>.interval" name="bounds[<?= $key ?>][interval]"
+                      data-unit="<?= max(1, (int)($activeRates[$rateKey ?? 'disk_nvme_gb'] ?? 1)) ?>"
+                      data-ssd="<?= max(1, (int)($activeRates['disk_ssd_gb'] ?? 1)) ?>">
+                    <small></small>
+                  </label>
+                </div>
+              </fieldset>
+            <?php endforeach; ?>
             <div class="build-preview" role="status" id="group-build-preview"></div>
           </section>
-          <details class="build-section">
-            <summary>مشتری چقدر می‌تواند منابع را تغییر دهد؟</summary>
-            <p>مثلاً برای انتخاب ۲، ۴ و ۶ هسته، کمترین مقدار را ۲، بیشترین را ۶ و فاصله را ۲ بگذارید.</p>
-            <?php
-              $activeRates = array_column(array_filter($rates, static fn($rate) => !empty($rate['is_active'])), 'step_value', 'resource_key');
-            ?>
-            <?php foreach (\VnServer\Core\CustomBuild::RESOURCES as $key => [$label, $rateKey]): ?>
-              <fieldset class="build-range">
-                <legend><?= $label ?></legend>
-                <?php foreach (['min' => 'کمترین', 'max' => 'بیشترین'] as $edge => $caption): ?>
-                  <label><?= $caption ?><input class="panel-field" dir="ltr" type="number" min="1" max="65535" placeholder="خودکار"
-                    data-custom-setting="bounds.<?= $key ?>.<?= $edge ?>" name="bounds[<?= $key ?>][<?= $edge ?>]"></label>
-                <?php endforeach; ?>
-                <label>فاصلهٔ انتخاب‌ها
-                  <input type="hidden" data-custom-setting="bounds.<?= $key ?>.step" name="bounds[<?= $key ?>][step]">
-                  <input class="panel-field" type="number" dir="ltr" data-build-interval="<?= $key ?>" data-custom-setting="bounds.<?= $key ?>.interval" name="bounds[<?= $key ?>][interval]"
-                    data-unit="<?= max(1, (int)($activeRates[$rateKey ?? 'disk_nvme_gb'] ?? 1)) ?>"
-                    data-ssd="<?= max(1, (int)($activeRates['disk_ssd_gb'] ?? 1)) ?>">
-                  <small></small>
-                </label>
-              </fieldset>
-            <?php endforeach; ?>
-          </details>
-          <details class="build-section">
-            <summary>با تغییر یک منبع، بقیه چطور تغییر کنند؟</summary>
-            <p>با انتخاب «ثابت» و ۴ گیگابایت رم برای هر هسته، ۲ هسته با ۸ گیگابایت رم همراه می‌شود. اگر مشتری رم را به ۱۶ برساند، پردازنده هم به ۴ هسته می‌رسد.</p>
+
+          <details class="group-card build-section">
+            <summary>قواعد ترکیب منابع</summary>
+            <p>مثلاً با نسبت ثابت ۴ گیگابایت رم به ازای هر هسته، انتخاب ۲ هسته به ۸ گیگابایت رم نیاز دارد.</p>
             <?php foreach (['ram_cpu' => 'رم برای هر هسته', 'disk_cpu' => 'دیسک برای هر هسته', 'disk_ram' => 'دیسک برای هر گیگابایت رم'] as $key => $label): ?>
-              <fieldset class="build-range" data-build-ratio="<?= $key ?>">
+              <fieldset class="group-resource-row" data-build-ratio="<?= $key ?>">
                 <legend><?= $label ?> (گیگابایت)</legend>
-                <label>نوع رابطه
-                  <select class="panel-field" data-ratio-mode>
-                    <option value="off">مستقل</option>
-                    <option value="fixed">ثابت</option>
-                    <option value="range">بازهٔ دلخواه</option>
-                  </select>
-                </label>
-                <?php foreach (['min' => 'حداقل', 'max' => 'حداکثر'] as $edge => $caption): ?>
-                  <label><span><?= $caption ?></span><input class="panel-field" type="number" dir="ltr" min="1" max="65535" placeholder="آزاد"
-                    data-custom-setting="ratios.<?= $key ?>.<?= $edge ?>" name="ratios[<?= $key ?>][<?= $edge ?>]"></label>
-                <?php endforeach; ?>
+                <div class="group-ratio-values">
+                  <label>نوع رابطه
+                    <select class="panel-field" data-ratio-mode>
+                      <option value="off">مستقل</option>
+                      <option value="fixed">ثابت</option>
+                      <option value="range">بازهٔ دلخواه</option>
+                    </select>
+                  </label>
+                  <?php foreach (['min' => 'حداقل', 'max' => 'حداکثر'] as $edge => $caption): ?>
+                    <label><span><?= $caption ?></span>
+                      <input class="panel-field" type="number" dir="ltr" min="1" max="65535" placeholder="آزاد"
+                        data-custom-setting="ratios.<?= $key ?>.<?= $edge ?>" name="ratios[<?= $key ?>][<?= $edge ?>]">
+                    </label>
+                  <?php endforeach; ?>
+                </div>
               </fieldset>
             <?php endforeach; ?>
-          </details>
-          <details id="group-custom-module-settings" class="build-section">
-            <summary>تنظیمات سرور هنگام تحویل</summary>
-            <p>پردازنده، رم و دیسک از سفارش مشتری گرفته می‌شوند.</p>
-            <?php foreach (\VnServer\Core\ModuleRegistry::manageable() as $moduleSlug => $driverClass): ?>
-              <?php if (!$driverClass::supportsStandaloneCustomBuild()) continue; ?>
-              <fieldset data-group-module-config="<?= htmlspecialchars($moduleSlug) ?>" hidden disabled>
-                <?= (new $driverClass())->renderProductConfigForm(compact('servers', 'adminSlug', 'moduleSlug') + ['custom' => true]) ?>
-              </fieldset>
-            <?php endforeach; ?>
-            <button type="button" class="panel-button" id="group-check-delivery">بررسی تنظیمات تحویل</button>
-            <p role="status" id="group-delivery-status"></p>
           </details>
         </fieldset>
-      </div>
+      </section>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div class="space-y-1">
-          <label class="font-bold text-[var(--text-primary)] block">ترتیب نمایش:</label>
-          <input type="number" name="sort_order" id="group_sort_order" value="0" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono">
+      <section id="group-panel-delivery" role="tabpanel" aria-labelledby="group-tab-delivery" class="group-pane" hidden>
+        <div class="group-card">
+          <h4>زیرساخت تحویل</h4>
+          <div class="group-grid">
+            <label for="group_module">ماژول
+              <select name="module" id="group_module" class="panel-field" required>
+                <?php foreach (array_keys($groupModules) as $moduleSlug): ?>
+                  <option value="<?= htmlspecialchars($moduleSlug) ?>"><?= htmlspecialchars(ModuleRegistry::label($moduleSlug)) ?></option>
+                <?php endforeach; ?>
+                <option value="none">سرویس دستی</option>
+              </select>
+            </label>
+            <label for="group_server_id">سرور مقصد
+              <select name="server_id" id="group_server_id" class="panel-field">
+                <option value="">انتخاب سرور</option>
+                <?php foreach ($servers as $server): ?>
+                  <?php if ($server['status'] !== 'active') continue; ?>
+                  <option value="<?= (int)$server['id'] ?>" data-module="<?= htmlspecialchars($server['module']) ?>"><?= htmlspecialchars($server['name']) ?> · <?= (int)$server['id'] ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+          </div>
         </div>
-      </div>
 
-      <div class="flex items-center pt-2">
-        <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-[var(--text-primary)]">
-          <input type="checkbox" name="is_active" id="group_is_active" value="1" checked class="rounded accent-[var(--accent-vivid)]">
-          <span>این گروه در سایت و پرتال فروشگاه فعال و قابل رویت باشد</span>
-        </label>
-      </div>
+        <p id="group-delivery-warning" class="group-notice" role="status" hidden>تنظیمات تحویل کامل نیست. سرور مقصد و گزینه‌های ماژول را بررسی و گروه را ذخیره کنید.</p>
+        <div class="group-card group-delivery-empty" id="group-delivery-empty">
+          <p>برای نمایش تنظیمات ماژول، فروش سرور سفارشی را فعال کنید.</p>
+          <button type="button" class="panel-button" data-open-group-tab="sales">رفتن به فروش و منابع</button>
+        </div>
+        <p id="group-delivery-no-module" class="group-notice" hidden>یک ماژول سازگار با سفارش سفارشی انتخاب کنید.</p>
+        <fieldset id="group-custom-module-settings" class="group-pane" hidden disabled>
+          <?php foreach ($groupModules as $moduleSlug => $driverClass): ?>
+            <?php if (!$driverClass::supportsStandaloneCustomBuild()) continue; ?>
+            <fieldset data-group-module-config="<?= htmlspecialchars($moduleSlug) ?>" hidden disabled>
+              <?= (new $driverClass())->renderProductConfigForm(compact('servers', 'adminSlug', 'moduleSlug') + ['custom' => true]) ?>
+            </fieldset>
+          <?php endforeach; ?>
+          <div class="group-delivery-actions">
+            <button type="button" class="panel-button" id="group-check-delivery">بررسی تنظیمات تحویل</button>
+            <p role="status" id="group-delivery-status"></p>
+          </div>
+        </fieldset>
+      </section>
+    </div>
 
-      <div class="flex justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
-        <button type="button" onclick="closeGroupModal()" class="px-4 py-2 rounded-2xl border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] hover:text-white cursor-pointer">انصراف</button>
-        <button type="submit" class="px-5 py-2 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 cursor-pointer">ذخیره گروه</button>
-      </div>
-    </form>
-  </div>
+    <footer class="group-editor-footer">
+      <button type="button" class="panel-button" onclick="closeGroupModal()">انصراف</button>
+      <button type="submit" class="group-save">ذخیره گروه</button>
+    </footer>
+  </form>
 </div>

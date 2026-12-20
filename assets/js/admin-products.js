@@ -34,12 +34,13 @@ document.getElementById('product-group-filter')?.addEventListener('change', even
 })();
 
 function openNewGroupModal() {
-  groupModal.scrollTop = 0;
   buildForm.reset();
   document.getElementById('group-delivery-warning').hidden = true;
   document.getElementById('group_id').value = '';
   document.getElementById('group_name').value = '';
-  document.getElementById('group_slug').value = '';
+  const slugInput = document.getElementById('group_slug');
+  slugInput.value = '';
+  delete slugInput.dataset.manualEdited;
   document.getElementById('group_headline').value = '';
   document.getElementById('group_allow_custom_specs').checked = false;
   toggleGroupCustomSpecs(false);
@@ -52,20 +53,24 @@ function openNewGroupModal() {
   document.getElementById('group_sort_order').value = '0';
   document.getElementById('group_is_active').checked = true;
   document.getElementById('group-modal-title').innerText = 'ایجاد گروه محصول جدید';
-  document.getElementById('modal-group').classList.remove('hidden');
+  showGroupModal();
 }
 
 function closeGroupModal() {
-  document.getElementById('modal-group').classList.add('hidden');
+  groupModal.classList.add('hidden');
+  clearTimeout(buildTimer);
+  buildRequest?.abort();
+  groupEditorTrigger?.focus();
 }
 
 function editGroup(g) {
-  groupModal.scrollTop = 0;
   buildForm.reset();
   document.getElementById('group-delivery-warning').hidden = !parseInt(g.allow_custom_specs) || Boolean(g.custom_config_ready && Number(g.custom_config_ready) && g.server_id);
   document.getElementById('group_id').value = g.id || '';
   document.getElementById('group_name').value = g.name || '';
-  document.getElementById('group_slug').value = g.slug || '';
+  const slugInput = document.getElementById('group_slug');
+  slugInput.value = g.slug || '';
+  slugInput.dataset.manualEdited = 'true';
   document.getElementById('group_headline').value = g.headline || '';
 
   const allowCustom = !!parseInt(g.allow_custom_specs);
@@ -81,24 +86,18 @@ function editGroup(g) {
   refreshGroupCustomFields();
   const config = typeof g.custom_delivery_config === 'string' ? JSON.parse(g.custom_delivery_config) : (g.custom_delivery_config || {});
   document.getElementById('group-module-config-' + g.module)?.dispatchEvent(new CustomEvent('module-config', {detail: config}));
-  if (allowCustom) document.getElementById('group-custom-module-settings').open = true;
   document.getElementById('group_sort_order').value = g.sort_order || 0;
   document.getElementById('group_is_active').checked = !!parseInt(g.is_active);
 
   document.getElementById('group-modal-title').innerText = 'ویرایش گروه: ' + g.name;
-  document.getElementById('modal-group').classList.remove('hidden');
+  showGroupModal();
 }
 
 function toggleGroupCustomSpecs(allowed) {
-  const box = document.getElementById('group-custom-template-box');
-  if (box) {
-    box.style.display = allowed ? 'block' : 'none';
-    box.disabled = !allowed;
-  }
+  const sales = document.getElementById('group-custom-template-box');
+  sales.hidden = sales.disabled = !allowed;
+  document.getElementById('group-delivery-empty').hidden = allowed;
   refreshGroupCustomFields();
-  if (allowed) {
-    document.getElementById('group-custom-module-settings').open = true;
-  }
 }
 
 const groupModal = document.getElementById('modal-group');
@@ -150,6 +149,74 @@ function updateIntervals(disks) {
 
 const buildForm = groupModal.querySelector('form');
 const buildPreview = document.getElementById('group-build-preview');
+const editorContent = groupModal.querySelector('.group-editor-content');
+const groupTabs = [...groupModal.querySelectorAll('[role="tab"]')];
+let groupEditorTrigger;
+let revealingInvalidField = false;
+
+function selectGroupTab(tab, focus = false) {
+  for (const button of groupTabs) {
+    const selected = button === tab;
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+  }
+  editorContent.scrollTop = 0;
+  if (focus) tab.focus();
+}
+
+function showGroupModal() {
+  groupEditorTrigger = document.activeElement;
+  deliveryStatus.textContent = '';
+  groupModal.classList.remove('hidden');
+  selectGroupTab(groupTabs[0]);
+  document.getElementById('group_name').focus();
+}
+
+groupModal.addEventListener('click', event => {
+  const tab = event.target.closest('[role="tab"]');
+  const jump = event.target.closest('[data-open-group-tab]');
+  if (tab) selectGroupTab(tab);
+  if (jump) selectGroupTab(document.getElementById('group-tab-' + jump.dataset.openGroupTab), true);
+});
+
+groupModal.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeGroupModal();
+    return;
+  }
+  const index = groupTabs.indexOf(event.target);
+  if (index >= 0 && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault();
+    const last = groupTabs.length - 1;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? last
+      : (index + (event.key === 'ArrowLeft' ? 1 : last)) % groupTabs.length;
+    selectGroupTab(groupTabs[next], true);
+  }
+  if (event.key === 'Tab') {
+    const controls = [...buildForm.querySelectorAll('button, input, select, textarea, a[href]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if ((event.shiftKey && event.target === first) || (!event.shiftKey && event.target === last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+});
+
+buildForm.addEventListener('invalid', event => {
+  if (revealingInvalidField) return;
+  revealingInvalidField = true;
+  const field = event.target;
+  const pane = field.closest('[role="tabpanel"]');
+  const tab = pane && document.getElementById(pane.getAttribute('aria-labelledby'));
+  const details = field.closest('details');
+  if (details) details.open = true;
+  if (tab) selectGroupTab(tab);
+  setTimeout(() => { revealingInvalidField = false; }, 0);
+}, true);
 let buildTimer;
 let buildRequest;
 
@@ -157,6 +224,11 @@ function previewGroup() {
   clearTimeout(buildTimer);
   buildRequest?.abort();
   if (document.getElementById('group-custom-template-box').disabled) return;
+  if (!document.getElementById('group_server_id').value) {
+    buildPreview.dataset.error = 'false';
+    buildPreview.textContent = 'برای پیش‌نمایش، سرور مقصد را در بخش «تحویل و شبکه» انتخاب کنید.';
+    return;
+  }
   buildPreview.dataset.error = 'false';
   buildPreview.textContent = 'در حال بررسی منابع…';
   const invalid = buildForm.querySelector('.build-section input:invalid');
@@ -213,8 +285,11 @@ function refreshGroupCustomFields() {
     panel.hidden = panel.disabled = !enabled;
     hasModuleForm ||= enabled;
   });
-  document.getElementById('group-custom-module-settings').hidden = !hasModuleForm;
-  server.required = document.getElementById('group_allow_custom_specs').checked;
+  const customEnabled = document.getElementById('group_allow_custom_specs').checked;
+  const deliveryFields = document.getElementById('group-custom-module-settings');
+  deliveryFields.hidden = deliveryFields.disabled = !customEnabled || !hasModuleForm;
+  document.getElementById('group-delivery-no-module').hidden = !customEnabled || hasModuleForm;
+  server.required = customEnabled;
   const slug = document.getElementById('group_slug').value.trim();
   const url = document.getElementById('group-custom-url');
   const link = document.getElementById('group-custom-open');
@@ -229,22 +304,19 @@ function refreshGroupCustomFields() {
 
 groupModal.addEventListener('input', event => {
   const input = event.target;
+  if (input.id === 'group_allow_custom_specs') toggleGroupCustomSpecs(input.checked);
+  if (input.id === 'group_name') autoSlugifyGroup(input.value);
+  if (input.id === 'group_slug') input.dataset.manualEdited = 'true';
   const ratio = input.closest('[data-build-ratio]');
   if (ratio) syncRatio(ratio);
   if (input.hasAttribute('data-build-interval')) {
     input.previousElementSibling.value = '';
     input.nextElementSibling.textContent = '';
   }
-  if (['group_module', 'group_server_id'].includes(input.id)) {
-    deliveryStatus.textContent = '';
-    groupModal.querySelectorAll('[data-inherited]').forEach(label => { label.textContent = ''; });
-  }
+  if (input.closest('#group-panel-delivery')) deliveryStatus.textContent = '';
   if (input.closest('.build-section')) previewGroup();
   if (['group_name', 'group_slug', 'group_module', 'group_server_id'].includes(event.target.id)) {
     refreshGroupCustomFields();
-    if (document.getElementById('group_allow_custom_specs').checked) {
-      document.getElementById('group-custom-module-settings').open = true;
-    }
   }
 });
 
