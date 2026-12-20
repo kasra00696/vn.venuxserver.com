@@ -68,6 +68,8 @@ equal(ModuleRegistry::component('invalid', 'Checkout'), null, 'Unknown module ha
 equal(CustomBuild::diskType(['group_disk_type' => 'nvme', 'group_ram_type' => 'NVMe'] + $product), 'ssd', 'Ignore legacy group hardware');
 if (isset($modules['virtualizor'])) {
     equal(CustomBuild::ipOptions($product, $rates), [1, 3, 5, 7], 'Extra IP increments');
+    $capped = ['custom_settings' => '{"module_overrides":{"max_customer_ips":4}}'] + $product;
+    equal(CustomBuild::ipOptions($capped, $rates), [1, 3], 'IP cap intersects the pricing increments');
     equal(json_decode(CustomBuild::moduleConfig($product, 'nvme'), true), [
         'storage' => 'fast-pool', 'speed_mbps' => 0, 'os_map' => ['default' => 23],
     ], 'Apply module overrides and preserve OS mapping');

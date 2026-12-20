@@ -7,6 +7,7 @@
 namespace VnServer\Modules\Virtualizor;
 
 use VnServer\Core\BaseServiceModule;
+use VnServer\Core\CustomBuild;
 
 class VirtualizorModule extends BaseServiceModule
 {
@@ -248,6 +249,7 @@ class VirtualizorModule extends BaseServiceModule
             'speed_mbps' => ['سرعت شبکه (مگابیت)', 'number', 0, 100000],
             'storage_ssd' => ['مخزن ذخیره‌سازی SSD', 'text', 0, 100],
             'storage_nvme' => ['مخزن ذخیره‌سازی NVMe', 'text', 0, 100],
+            'max_customer_ips' => ['سقف آی‌پی قابل انتخاب مشتری', 'number', 1, 8],
         ];
     }
 
@@ -255,6 +257,7 @@ class VirtualizorModule extends BaseServiceModule
     {
         return [
             'cpu_percent' => 'حد استفاده از پردازنده را تعیین می‌کند. تعداد هسته را مشتری انتخاب می‌کند.',
+            'max_customer_ips' => 'عدد ۱ تعداد را ثابت می‌کند. گزینه‌های بالاتر با تعرفهٔ فعال آی‌پی محدود می‌شوند.',
             'swap_mb' => 'فضای کمکی هنگام پر شدن رم. برای یک گیگابایت، ۱۰۲۴ وارد کنید.',
             'bandwidth_gb' => 'حجم مجاز انتقال داده در دورهٔ محاسبهٔ پنل.',
             'speed_mbps' => 'حداکثر سرعت اتصال به شبکه.',
@@ -284,7 +287,8 @@ class VirtualizorModule extends BaseServiceModule
 
     public static function customIpLimit(array $product): int
     {
-        return 8;
+        $config = json_decode(CustomBuild::moduleConfig($product, CustomBuild::diskType($product)), true);
+        return max(1, min(8, (int)($config['max_customer_ips'] ?? 8)));
     }
 
     public static function resizeConfirmation(): string

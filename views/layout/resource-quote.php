@@ -4,6 +4,9 @@ use VnServer\Core\PersianDate;
 use VnServer\Core\PricingEngine;
 
 $diskType = $baseProduct['disk_type'];
+$network = CustomBuild::network($baseProduct);
+$portCount = ($network['type'] ?? null) === 'port' ? $network['default'] : null;
+$ipLabel = ($network['type'] ?? null) === 'ip' ? 'تعداد آی‌پی اختصاصی' : 'تعداد آی‌پی';
 $ipOptions = CustomBuild::ipOptions($baseProduct, $rates);
 $defaultIps = (int)$baseProduct['default_ips'];
 $selectedIps = in_array($defaultIps, $ipOptions, true) ? $defaultIps : $ipOptions[0];
@@ -54,11 +57,20 @@ $resources = [
       <?php if ($portCount !== null): ?>
       <input type="hidden" name="ips" value="1">
       <label>تعداد پورت
+        <?php if ($network['min'] < $network['max']): ?>
+        <select name="ports" class="panel-field">
+          <?php for ($count = $network['min']; $count <= $network['max']; $count++): ?>
+            <option value="<?= $count ?>" <?= $count === $portCount ? 'selected' : '' ?>><?= PersianDate::digits((string)$count) ?></option>
+          <?php endfor; ?>
+        </select>
+        <?php else: ?>
+        <input type="hidden" name="ports" value="<?= $portCount ?>">
         <input class="panel-field" data-port-count readonly value="<?= PersianDate::digits((string)$portCount) ?>">
+        <?php endif; ?>
       </label>
       <?php else: ?>
       <label>
-        تعداد آی‌پی
+        <?= $ipLabel ?>
         <select name="ips" class="panel-field">
           <?php foreach ($ipOptions as $ips): ?>
             <option value="<?= $ips ?>" <?= $ips === $selectedIps ? 'selected' : '' ?>><?= PersianDate::digits((string)$ips) ?></option>
@@ -102,9 +114,9 @@ $resources = [
       <?php endforeach; ?>
       <div><dt>نوع دیسک</dt><dd data-summary-disk><?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$diskType] ?? '—' ?></dd></div>
       <?php if ($portCount !== null): ?>
-      <div><dt>تعداد پورت</dt><dd data-summary-ports><?= PersianDate::digits((string)$portCount) ?></dd></div>
+      <div><dt>تعداد پورت</dt><dd <?= $network['min'] < $network['max'] ? 'data-summary-option="ports"' : 'data-summary-ports' ?>><?= PersianDate::digits((string)$portCount) ?></dd></div>
       <?php else: ?>
-      <div><dt>تعداد آی‌پی</dt><dd data-summary-option="ips"><?= PersianDate::digits((string)$selectedIps) ?></dd></div>
+      <div><dt><?= $ipLabel ?></dt><dd data-summary-option="ips"><?= PersianDate::digits((string)$selectedIps) ?></dd></div>
       <?php endif; ?>
     </dl>
     <label class="custom-order-cycle">
@@ -136,4 +148,4 @@ $resources = [
     <button type="submit" class="custom-order-submit" disabled>خرید</button>
   </div>
 </form>
-<script src="/assets/resource-quote.js?v=8" defer></script>
+<script src="/assets/resource-quote.js?v=9" defer></script>

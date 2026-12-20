@@ -15,7 +15,7 @@ check(rejected(fn() => $driver->prepareOrder($gameProduct, $resources)),
 $invalidLegacy = $driver->onProvision(['product' => ['module_config' => '{}'], 'specs' => $resources]);
 check(!$invalidLegacy['success'] && str_contains($invalidLegacy['message'], 'Nest'), 'Legacy delivery reports missing Egg configuration before creating a user');
 $gameFields = [
-    'nest_id' => '3', 'egg_id' => '7', 'location_id' => '6', 'allocations' => '4',
+    'nest_id' => '3', 'egg_id' => '7', 'location_id' => '6', 'allocations' => '2', 'max_customer_ports' => '4',
     'default_variables' => "JAR=paper.jar\nVERSION=latest", 'server_name_tpl' => 'Game {name}',
     'dedicated_ip' => '1', 'disable_oom_killer' => '1', 'port_range_mode' => 'range',
     'port_ranges' => '25565-25600, 27015',
@@ -31,7 +31,9 @@ foreach (['default_variables' => '', 'port_ranges' => '27015-20000', 'port_range
 $db->update('vn_product_groups', ['custom_settings' => $gameSettings(['port_ranges' => '25000'] + $gameFields)], 'id = ?', [$gameGroup]);
 $game = $catalog->customProducts($gameGroup)[0];
 $gameAdmin->validateCustomGroup($game, $target, true);
-$gamePrice = $quotes->calculate($game, $resources);
+$gamePrice = $quotes->calculate($game, ['ports' => '4'] + $resources);
+check($gamePrice['specs']['ports'] === 4 && rejected(fn() => $quotes->calculate($game, ['ports' => '100'] + $resources)),
+    'Quote retains selected port count and rejects counts beyond the configured cap');
 $gamePrice['custom_preset_source'] = $game['module_config'];
 $game['module_config'] = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
 $game['module_config'] = CustomBuild::moduleConfig($game, 'ssd');

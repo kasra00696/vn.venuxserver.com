@@ -124,6 +124,12 @@ final class CustomBuild
         return $fields;
     }
 
+    public static function network(array $product): ?array
+    {
+        $driver = ModuleRegistry::classes()[$product['module']] ?? BaseServiceModule::class;
+        return $driver::customNetwork(json_decode(self::moduleConfig($product, self::diskType($product)), true));
+    }
+
     public static function ipOptions(array $product, array $rates): array
     {
         $ips = [1];
@@ -159,6 +165,19 @@ final class CustomBuild
         $ips = filter_var($input['ips'] ?? '', FILTER_VALIDATE_INT);
         if (!in_array($ips, self::ipOptions($product, $rates), true)) {
             throw new DomainException('تعداد آی‌پی با محدودهٔ فروش سازگار نیست.');
+        }
+        $network = self::network($product);
+        if ($network) {
+            $specs['network_type'] = $network['type'];
+            if ($network['type'] === 'port') {
+                $ports = filter_var($input['ports'] ?? $network['default'], FILTER_VALIDATE_INT);
+                if ($ports === false || $ports < $network['min'] || $ports > $network['max']) {
+                    throw new DomainException('تعداد پورت با محدودهٔ فروش سازگار نیست.');
+                }
+                $specs['ports'] = $ports;
+            } elseif (array_key_exists('ports', $input)) {
+                throw new DomainException('این سفارش با آی‌پی اختصاصی تحویل داده می‌شود.');
+            }
         }
         $ratios = self::settings($product)['ratios'] ?? [];
         foreach (self::RATIOS as $key => [$label, $numerator, $denominator]) {

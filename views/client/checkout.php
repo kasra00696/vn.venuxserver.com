@@ -77,6 +77,9 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
     <input type="hidden" name="ram_gb" value="<?= (int)$specs['ram_gb'] ?>">
     <input type="hidden" name="disk_gb" value="<?= (int)$specs['disk_gb'] ?>">
     <input type="hidden" name="ips" value="<?= (int)$specs['ips'] ?>">
+    <?php if (isset($specs['ports'])): ?>
+      <input type="hidden" name="ports" value="<?= (int)$specs['ports'] ?>">
+    <?php endif; ?>
     <input type="hidden" name="is_custom" value="<?= $isCustom ? '1' : '0' ?>">
     <input type="hidden" name="billing_cycle" id="input-billing-cycle" value="<?= htmlspecialchars($currentCycle) ?>">
     <input type="hidden" name="coupon_code" id="input-coupon-code" value="<?= htmlspecialchars($appliedCoupon) ?>">

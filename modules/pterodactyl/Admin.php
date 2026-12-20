@@ -63,6 +63,11 @@ final class Admin
             $product['module_config'] = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
         }
         $product['module_config'] = CustomBuild::moduleConfig($product, CustomBuild::diskType($product));
+        $config = json_decode($product['module_config'], true);
+        $network = $driver::customNetwork($config);
+        if ($network['type'] === 'port' && $network['default'] < $driver::allocationCount($config)) {
+            throw new \DomainException('سقف پورت نباید کمتر از تعداد پیش‌فرض پورت باشد.');
+        }
         $driver->prepareModuleConfig($product);
     }
 

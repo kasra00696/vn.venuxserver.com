@@ -178,8 +178,8 @@ require_once __DIR__ . '/layout/header.php';
           </div>
 
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-            <span class="text-[10px] text-[var(--text-muted)] block">آدرس IPv4</span>
-            <span class="text-base font-black font-mono text-[var(--text-primary)] block mt-1"><?= $specs['ips'] ?? 1 ?> عدد</span>
+            <span class="text-[10px] text-[var(--text-muted)] block"><?= isset($specs['ports']) ? 'تعداد پورت' : 'آدرس IPv4' ?></span>
+            <span class="text-base font-black font-mono text-[var(--text-primary)] block mt-1"><?= (int)($specs['ports'] ?? $specs['ips'] ?? 1) ?> عدد</span>
             <span class="text-[10px] text-emerald-600 font-mono mt-0.5 block">Anti-DDoS</span>
           </div>
         </div>

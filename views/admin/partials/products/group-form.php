@@ -184,6 +184,9 @@
                   </div>
                 <?php endif; ?>
                 <?php foreach ($driverClass::customBuildFields() as $key => [$label, $type, $min, $max]): ?>
+                  <?php if (in_array($key, ['network_type', 'max_customer_ips'], true)): ?>
+                    <h4 style="grid-column:1/-1">تنظیمات شبکه</h4>
+                  <?php endif; ?>
                   <?php $fieldName = 'module_overrides[' . $moduleSlug . '][' . $key . ']'; ?>
                   <label<?= $type === 'textarea' || $key === 'startup' ? ' style="grid-column:1/-1"' : '' ?>><?= htmlspecialchars($label) ?>
                     <?php if ($type === 'select'): ?>

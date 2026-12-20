@@ -100,6 +100,7 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                     ['product_id', 'custom_server_id', 'cpu', 'ram_gb', 'disk_gb', 'ips', 'billing_cycle', 'coupon_code', 'os_template']
                         .map(name => [name, form.elements[name].value])
                 );
+                if (form.elements.ports) selection.ports = form.elements.ports.value;
                 if (resource) selection.adjust_resource = resource;
                 const response = await fetch('/order/custom-quote', {
                     method: 'POST',
@@ -116,11 +117,6 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                 if (disk) disk.textContent = ({ssd: 'SSD', nvme: 'NVMe'})[data.hardware.disk_type] ?? '—';
                 for (const field of form.querySelectorAll('[data-hardware]')) {
                     field.textContent = data.hardware[field.dataset.hardware] ?? '—';
-                }
-                const ports = form.querySelector('[data-port-count]');
-                if (ports && data.port_count != null) {
-                    ports.value = number.format(data.port_count);
-                    form.querySelector('[data-summary-ports]').textContent = ports.value;
                 }
                 os.replaceChildren(...data.operating_systems.map(option => new Option(option.name, option.slug)));
                 os.value = data.selected_os;

@@ -219,15 +219,17 @@ class PterodactylModule extends BaseServiceModule
             'startup' => ['دستور اجرا (Startup)', 'text', 0, 4096],
             'default_variables' => ['متغیرهای Egg', 'textarea', 0, 8192],
             'server_name_tpl' => ['الگوی نام سرور', 'text', 0, 150],
-            'dedicated_ip' => ['نوع آی‌پی', 'select', 0, 1, ['0' => 'اشتراکی', '1' => 'اختصاصی']],
-            'port_range_mode' => ['انتخاب پورت', 'select', 0, 0, ['random' => 'خودکار', 'range' => 'بازهٔ مشخص']],
-            'port_ranges' => ['پورت‌ها و بازه‌ها', 'text', 0, 512],
             'disable_oom_killer' => ['توقف هنگام کمبود رم (OOM Killer)', 'select', 0, 1, ['0' => 'فعال', '1' => 'غیرفعال']],
             'swap_mb' => ['Swap (مگابایت)', 'number', -1, 1048576],
             'io_weight' => ['وزن I/O', 'number', 10, 1000],
-            'allocations' => ['تعداد تخصیص پورت', 'number', 1, 100],
             'databases' => ['سقف دیتابیس', 'number', 0, 100],
             'backups' => ['سقف پشتیبان', 'number', 0, 100],
+            'network_type' => ['نوع تخصیص شبکه در سفارش', 'select', 0, 0, ['port' => 'پورت', 'ip' => 'آی‌پی اختصاصی']],
+            'allocations' => ['تعداد پیش‌فرض پورت', 'number', 1, 100],
+            'max_customer_ports' => ['سقف پورت قابل انتخاب مشتری', 'number', 0, 100],
+            'dedicated_ip' => ['نوع آی‌پی', 'select', 0, 1, ['0' => 'اشتراکی', '1' => 'اختصاصی']],
+            'port_range_mode' => ['انتخاب پورت', 'select', 0, 0, ['random' => 'خودکار', 'range' => 'بازهٔ مشخص']],
+            'port_ranges' => ['پورت‌ها و بازه‌ها', 'text', 0, 512],
         ];
     }
 
@@ -244,7 +246,9 @@ class PterodactylModule extends BaseServiceModule
             'server_name_tpl' => 'از {name} برای نام انتخابی مشتری و {id} برای شناسهٔ سرویس استفاده کنید.',
             'swap_mb' => 'حافظهٔ کمکی روی دیسک. برای یک گیگابایت، ۱۰۲۴ وارد کنید.',
             'io_weight' => 'از ۱۰ تا ۱۰۰۰. عدد بیشتر یعنی اولویت بالاتر هنگام شلوغی دیسک.',
-            'allocations' => 'تعداد آدرس و پورت‌هایی که سرور می‌تواند استفاده کند.',
+            'network_type' => 'حالت آی‌پی اختصاصی با یک آدرس و پورت اصلی تحویل داده می‌شود.',
+            'allocations' => 'در حالت پورت، تعداد اولیه شامل پورت اصلی است.',
+            'max_customer_ports' => 'صفر یعنی تعداد پورت ثابت است. سقف فعال باید برابر یا بیشتر از تعداد پیش‌فرض باشد.',
             'databases' => 'تعداد پایگاه‌های داده‌ای که مشتری می‌تواند بسازد.',
             'backups' => 'تعداد نسخه‌های پشتیبان قابل نگهداری برای هر سرویس.',
         ];
@@ -278,6 +282,16 @@ class PterodactylModule extends BaseServiceModule
     public static function allocationCount(array $config): int
     {
         return max(1, (int)($config['allocations'] ?? self::productFields()['allocations']['default']));
+    }
+
+    public static function customNetwork(array $config): ?array
+    {
+        if (($config['network_type'] ?? 'port') === 'ip') {
+            return ['type' => 'ip', 'min' => 1, 'max' => 1, 'default' => 1];
+        }
+        $default = self::allocationCount($config);
+        $max = (int)($config['max_customer_ports'] ?? 0);
+        return ['type' => 'port', 'min' => $max ? 1 : $default, 'max' => $max ?: $default, 'default' => $max ? min($max, $default) : $default];
     }
 
     public static function resourceLabels(): array
@@ -444,8 +458,9 @@ class PterodactylModule extends BaseServiceModule
         $envVariables = $productConfig['resolved_environment'];
 
         // پورت‌ها، شبکه و قابلیت‌ها
-        $allocationsCount = self::allocationCount($productConfig);
-        $dedicatedIp      = !empty($productConfig['dedicated_ip']);
+        $ipOrder = ($specs['network_type'] ?? $productConfig['network_type'] ?? '') === 'ip';
+        $allocationsCount = $ipOrder ? 1 : ($specs['ports'] ?? self::allocationCount($productConfig));
+        $dedicatedIp = $ipOrder || !empty($productConfig['dedicated_ip']);
 
         $databasesLimit   = (int)($productConfig['databases'] ?? 1);
         $backupsLimit     = (int)($productConfig['backups'] ?? 2);

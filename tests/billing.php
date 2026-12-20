@@ -380,6 +380,17 @@ if (isset($installed['pterodactyl'])) {
     check(str_contains($gameCheckout, 'name="checkout_key"') && str_contains($gameCheckout, $gamePath)
         && str_contains($gameCheckout, 'تعداد پورت') && str_contains($gameCheckout, '4 عدد') && str_contains($gameCheckout, '40 GB SSD'),
         'Standalone game order reaches checkout');
+    $db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"allocations":2,"max_customer_ports":4}}'], 'id = ?', [$gameGroup]);
+    $portPage = renderPage($gamePath, $router->dispatch(...));
+    check(str_contains($portPage, '<select name="ports"') && !str_contains($portPage, '<option value="5"'),
+        'Configurable game group offers only allowed port counts');
+    $db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"network_type":"ip"}}'], 'id = ?', [$gameGroup]);
+    $ipPage = renderPage($gamePath, $router->dispatch(...));
+    $ipProduct = $catalog->customProducts($gameGroup)[0];
+    check(str_contains($ipPage, 'تعداد آی‌پی') && !str_contains($ipPage, 'name="ports"')
+        && $quotes->calculate($ipProduct, $resources)['specs']['network_type'] === 'ip'
+        && rejected(fn() => $quotes->calculate($ipProduct, ['ips' => 2] + $resources)),
+        'Dedicated game network offers one IP and rejects additional addresses');
     require __DIR__ . '/pterodactyl-delivery.php';
 }
 

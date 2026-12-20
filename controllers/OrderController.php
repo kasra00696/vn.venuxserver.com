@@ -101,7 +101,7 @@ class OrderController
             $this->result(false, $error->getMessage(), $backUrl, 422);
         }
         $checkoutParams = ['product' => $product['slug'], 'billing_cycle' => $priceData['billing_cycle']];
-        $portCount = $checkout->portCount($product, $isCustom);
+        $portCount = $isCustom ? ($priceData['specs']['ports'] ?? null) : $checkout->portCount($product, false);
         if ($isCustom) {
             $checkoutParams += ['is_custom' => '1', 'custom_server_id' => $product['server_id']] + $priceData['specs'];
         }
@@ -156,7 +156,6 @@ class OrderController
             $key = $this->rememberCheckout($userId, $product, $price, true, $os, $standaloneConfig, time() + 1800);
             Router::json($price + [
                 'checkout_key' => $key,
-                'port_count' => $checkout->portCount($product, true),
                 'selected_os' => $os,
                 'operating_systems' => array_map(static fn(array $os) => [
                     'slug' => $os['slug'],

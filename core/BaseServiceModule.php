@@ -134,6 +134,11 @@ abstract class BaseServiceModule
         return 1;
     }
 
+    public static function customNetwork(array $config): ?array
+    {
+        return null;
+    }
+
     public static function resourceLabels(): array
     {
         return [];
