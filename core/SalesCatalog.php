@@ -39,6 +39,22 @@ final class SalesCatalog
         ));
     }
 
+    public function groupProducts(int $groupId): array
+    {
+        return $this->db->fetchAll(self::PRODUCT_QUERY
+            . ' AND p.group_id = ? AND p.custom_only = 0 AND p.archived_at IS NULL ORDER BY p.sort_order, p.id', [$groupId]);
+    }
+
+    public function availableCustomUrl(int $groupId, array $rates): ?string
+    {
+        foreach ($this->customProducts($groupId) as $product) {
+            if (CustomBuild::initialFields($product, $rates)) {
+                return self::customUrl($product['group_slug']);
+            }
+        }
+        return null;
+    }
+
     public function find(mixed $id, mixed $slug = null): ?array
     {
         if (is_string($slug) && $slug !== '') {

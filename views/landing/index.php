@@ -31,7 +31,7 @@ $orderableServices = [];
 $inquiryServices = [];
 foreach ($catalog as $familyKey => $group) {
     foreach ($group[3] as $path => $entry) {
-        if (empty($allPlans[$path])) {
+        if (empty($allPlans[$path]) && !isset($landingAssignments['/' . $path])) {
             $inquiryServices[$path] = [$familyKey, $entry];
         } else {
             $orderableServices[$path] = [$familyKey, $entry];
@@ -60,7 +60,8 @@ foreach ($catalog as $familyKey => $group) {
   </section>
 </div>
 
-<section class="vn-section" id="choices" aria-labelledby="home-categories-title">
+<?php if ($landingOffers !== null) require __DIR__ . '/partials/choices.php'; ?>
+<section class="vn-section" id="<?= $landingOffers !== null ? 'categories' : 'choices' ?>" aria-labelledby="home-categories-title">
   <h2 id="home-categories-title">صفحات اصلی سرویس‌ها</h2>
   <nav class="vn-home-categories" aria-labelledby="home-categories-title">
     <?php foreach ($catalog as $path => $group): ?>

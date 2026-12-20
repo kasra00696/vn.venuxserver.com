@@ -12,7 +12,11 @@ foreach ($catalog as $key => $group) {
 }
 
 $allPlans = json_decode(file_get_contents(dirname(__DIR__, 3) . '/catalog/plans.json'), true);
-$plans = $allPlans[$slug] ?? [];
+$landingOffers ??= null;
+$landingOffersUnavailable ??= false;
+$landingAssignments ??= [];
+$plans = $landingOffers['plans'] ?? ($landingOffersUnavailable ? [] : ($allPlans[$slug] ?? []));
+$customOrderUrl = $landingOffers['custom_url'] ?? null;
 $family = $parent ?? $slug;
 $publicPath = '/' . $slug;
 $displayName = $product[0] ?? $category[0] ?? 'ونوکس سرور';
@@ -35,15 +39,18 @@ $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
     '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
 ]);
-$primary = $home || $category ? 'مشاهده سرویس‌ها' : ($plans ? 'مقایسه پلن‌ها' : 'استعلام عرضه');
-$monthlyPrices = ($showStartingPrice ?? false) ? array_column($plans, 'monthly_toman') : [];
+$primary = $plans ? 'مشاهدهٔ پلن‌ها' : ($customOrderUrl ? 'ساخت سرور سفارشی' : ($home || $category ? 'مشاهده سرویس‌ها' : 'استعلام عرضه'));
+$monthlyPrices = ($showStartingPrice ?? false)
+    ? array_column(array_filter($plans, static fn(array $plan): bool => empty($plan['onetime'])), 'monthly_toman') : [];
 $faq ??= [
     ['تفاوت سرور مجازی با گیم‌سرور چیست؟', 'با سرور مجازی برای اجرای برنامه‌ها و سرویس‌های مختلف به محیط سرور دسترسی دارید. گیم‌سرور برای یک بازی مشخص ارائه می‌شود و امکانات مدیریتی هر محصول در صفحه آن آمده است.'],
     ['هزینه نهایی سفارش را کجا ببینم؟', 'از صفحه محصول، یک پلن را انتخاب کنید. صفحه سفارش مبلغ دوره و شرایط همان پلن را نمایش می‌دهد.'],
     ['چطور برای انتخاب سرویس راهنمایی بگیرم؟', 'در بخش پشتیبانی، کاربرد سرویس، تعداد کاربران و منابع مورد نیازتان را بنویسید تا تیم ونوکس راهنمایی‌تان کند.'],
 ];
 if ($product) {
-    $availabilityFaq = $plans ? $faq[1] : ['چطور از زمان عرضه مطلع شوم؟', 'برای اطلاع از ظرفیت، تعرفه و زمان ارائه سرویس از طریق پشتیبانی استعلام بگیرید.'];
+    $availabilityFaq = $plans ? $faq[1] : ($customOrderUrl
+        ? ['چطور هزینهٔ سرویس سفارشی را ببینم؟', 'منابع را در فرم سفارش سفارشی انتخاب کنید تا مبلغ همان ترکیب را ببینید.']
+        : ['چطور از زمان عرضه مطلع شوم؟', 'برای اطلاع از ظرفیت، تعرفه و زمان ارائه سرویس از طریق پشتیبانی استعلام بگیرید.']);
     $faq = array_merge(
         [[$product[2], $product[3]]],
         $buyerFaq ?? [],

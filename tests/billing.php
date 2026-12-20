@@ -277,6 +277,44 @@ if (isset($installed['pterodactyl'])) {
         'name' => 'Another group preset', 'slug' => 'another-group-preset', 'group_id' => $otherGroup, 'server_id' => null,
     ] + $presetFields);
     check(!$catalog->customProducts($otherGroup), 'Unconfigured group is unavailable for custom sales');
+    $landing = new \VnServer\Core\LandingOffers($db);
+    check(rejected(fn() => $landing->validateAssignments(['/admin' => (string)$group]))
+        && rejected(fn() => $landing->validateAssignments(['/minecraft' => '99999999'])),
+        'Landing assignments reject unknown paths and groups');
+    $db->insert('vn_settings', [
+        'setting_key' => \VnServer\Core\LandingOffers::SETTING_KEY,
+        'setting_value' => json_encode($landing->validateAssignments(['/minecraft' => (string)$group, '/vps' => (string)$group, '/' => (string)$group]), JSON_THROW_ON_ERROR),
+    ]);
+    $db->update('vn_products', [
+        'price_monthly_irr' => 13500000, 'price_quarterly_irr' => 36000000,
+        'features' => '["Landing feature <safe>"]',
+    ], 'id = ?', [$preset]);
+    $db->update('vn_products', ['is_free' => 1], 'id = ?', [$other]);
+    $landingPage = renderPage('/minecraft', $router->dispatch(...));
+    check(str_contains($landingPage, '۱٬۳۵۰٬۰۰۰') && str_contains($landingPage, '۳٬۶۰۰٬۰۰۰')
+        && str_contains($landingPage, 'Landing feature &lt;safe&gt;')
+        && str_contains($landingPage, '/order/checkout?product=custom-fixture-preset')
+        && str_contains($landingPage, 'ثبت سفارش رایگان') && str_contains($landingPage, 'Other plan')
+        && str_contains($landingPage, 'ساخت سرور سفارشی <bdi>Custom fixtures')
+        && str_contains($landingPage, '/client/store/custom/custom-fixtures')
+        && !str_contains($landingPage, 'id="related-product-title"'),
+        'Mapped landing renders live group prices, free product and custom order CTA');
+    foreach (['/vps', '/'] as $path) {
+        $page = renderPage($path, $router->dispatch(...));
+        check(str_contains($page, '/order/checkout?product=custom-fixture-preset') && substr_count($page, 'id="choices"') === 1,
+            "Landing cards and navigation coexist at $path");
+    }
+    $db->update('vn_products', ['price_monthly_irr' => 17400000], 'id = ?', [$preset]);
+    $db->update('vn_products', ['is_active' => 0], 'id = ?', [$other]);
+    $landingPage = renderPage('/minecraft', $router->dispatch(...));
+    check(str_contains($landingPage, '۱٬۷۴۰٬۰۰۰') && !str_contains($landingPage, 'Other plan'),
+        'Landing immediately tracks price edits and product deactivation');
+    $db->update('vn_settings', ['setting_value' => json_encode(['/minecraft' => $otherGroup])], 'setting_key = ?', [\VnServer\Core\LandingOffers::SETTING_KEY]);
+    $landingPage = renderPage('/minecraft', $router->dispatch(...));
+    check(str_contains($landingPage, 'Another group preset') && !str_contains($landingPage, 'custom-fixture-preset')
+        && !str_contains($landingPage, 'id="landing-custom-title"'), 'Changing the group swaps the cards and removes the custom CTA');
+    $db->query('DELETE FROM vn_settings WHERE setting_key = ?', [\VnServer\Core\LandingOffers::SETTING_KEY]);
+    $db->update('vn_products', ['is_active' => 1, 'is_free' => 0], 'id = ?', [$other]);
     $db->insert('vn_discounts', ['code' => 'OLDGROUP', 'value' => 10, 'product_id' => $preset, 'custom_order_only' => 1]);
     check($engine->validateCoupon('OLDGROUP', 100000, 7, (int)$selected['id'], true)['valid'],
         'Existing coupon follows the group to its independent checkout identity');

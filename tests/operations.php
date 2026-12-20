@@ -251,7 +251,11 @@ $_SERVER['SCRIPT_NAME'] = '/index.php';
 \VnServer\Core\ClientSessions::refreshCurrent();
 $_SERVER['REQUEST_METHOD'] = 'GET';
 foreach (['accounts', 'config', 'servers', 'rates', 'customers', 'departments', 'os-templates', 'news'] as $section) {
-    $adminPage = renderPage("/admin/$section", $router->dispatch(...));
+    $adminPage = renderPage("/admin/$section" . ($section === 'config' ? '?tab=general' : ''), $router->dispatch(...));
+    if ($section === 'config') {
+        check(str_contains($adminPage, 'name="landing_groups[/minecraft]"') && str_contains($adminPage, 'name="landing_groups[/]"'),
+            'General settings expose a group selector for each public landing address');
+    }
     if ($section === 'servers') {
         check(str_contains($adminPage, 'name="custom_disk_type"') && str_contains($adminPage, 'name="cpu_model"')
             && str_contains($adminPage, 'name="ram_type"'), 'Server form owns all three hardware fields');

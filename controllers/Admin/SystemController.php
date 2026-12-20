@@ -3,6 +3,7 @@
 namespace VnServer\Controllers\Admin;
 
 use VnServer\Core\BillingDates;
+use VnServer\Core\LandingOffers;
 
 final class SystemController extends AdminController
 {
@@ -57,8 +58,20 @@ final class SystemController extends AdminController
     public function saveConfig(): void
     {
         $this->requireAdminAuth();
-        $submitted = $_POST['settings'] ?? [];
+        $submitted = is_array($_POST['settings'] ?? null) ? $_POST['settings'] : [];
         $redirectTab = $_POST['redirect_tab'] ?? 'automation';
+        unset($submitted[LandingOffers::SETTING_KEY]);
+
+        if (array_key_exists('landing_groups', $_POST)) {
+            try {
+                $assignments = (new LandingOffers($this->db))->validateAssignments($_POST['landing_groups']);
+                $submitted[LandingOffers::SETTING_KEY] = json_encode($assignments, JSON_THROW_ON_ERROR);
+            } catch (\DomainException $error) {
+                $_SESSION['flash_error'] = $error->getMessage();
+                header('Location: /' . $this->adminSlug . '/config?tab=general#landing-groups', true, 303);
+                exit;
+            }
+        }
 
         if (array_key_exists(BillingDates::RENEWAL_DAYS_KEY, $submitted)) {
             $days = BillingDates::parseRenewalDays($submitted[BillingDates::RENEWAL_DAYS_KEY]);
@@ -95,7 +108,9 @@ final class SystemController extends AdminController
         }
 
         $_SESSION['flash_success'] = 'تنظیمات پیکربندی پلتفرم با موفقیت ذخیره شدند.';
-        header('Location: /' . $this->adminSlug . '/config?tab=' . urlencode($redirectTab));
+        $location = isset($submitted[LandingOffers::SETTING_KEY])
+            ? 'general#landing-groups' : urlencode($redirectTab);
+        header('Location: /' . $this->adminSlug . '/config?tab=' . $location, true, 303);
         exit;
     }
 

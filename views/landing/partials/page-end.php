@@ -76,12 +76,17 @@ if ($home) {
 }
 if ($plans) {
     $items = [];
-    foreach ($plans as $position => $plan) {
-        $items[] = ['@type'=>'ListItem', 'position'=>$position + 1, 'name'=>$plan['name'],
+    foreach ($plans as $plan) {
+        if (empty($plan['url'])) {
+            continue;
+        }
+        $items[] = ['@type'=>'ListItem', 'position'=>count($items) + 1, 'name'=>$plan['name'],
             'url'=>str_starts_with($plan['url'], '/') ? $siteUrl . $plan['url'] : $plan['url']];
     }
-    $schema = [$schema, ['@context'=>'https://schema.org', '@type'=>'ItemList',
-        'name'=>$displayName, 'itemListElement'=>$items]];
+    if ($items) {
+        $schema = [$schema, ['@context'=>'https://schema.org', '@type'=>'ItemList',
+            'name'=>$landingOffers['group']['name'] ?? $displayName, 'itemListElement'=>$items]];
+    }
 }
 ?>
 <script type="application/ld+json"><?= json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>

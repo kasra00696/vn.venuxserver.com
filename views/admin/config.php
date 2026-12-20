@@ -342,14 +342,45 @@ $settings          = $settings ?? [];
     </form>
   </div>
 
-  <section class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-    <h2 class="text-lg font-black">آدرس‌های نقشه سایت</h2>
-    <a class="text-sm text-[var(--accent-vivid)]" href="/sitemap.xml">باز کردن نقشه XML</a>
-    <ul class="mt-4 space-y-2 text-sm" dir="ltr">
-      <?php foreach (\VnServer\Core\PublicSite::urls() as $sitemapUrl): ?>
-        <li><a class="underline break-all" href="<?= htmlspecialchars($sitemapUrl, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($sitemapUrl, ENT_QUOTES, 'UTF-8') ?></a></li>
-      <?php endforeach; ?>
-    </ul>
+  <section id="landing-groups" class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-black">محصولات صفحات فرود</h2>
+        <p class="text-xs text-[var(--text-secondary)] mt-1">برای هر آدرس، گروهی را انتخاب کنید تا کارت‌های محصولات آن به‌روز بمانند.</p>
+      </div>
+      <a class="text-sm text-[var(--accent-vivid)]" href="/sitemap.xml">نقشهٔ سایت XML</a>
+    </div>
+    <?php
+    $landingGroups = \VnServer\Core\LandingOffers::decode($settings[\VnServer\Core\LandingOffers::SETTING_KEY] ?? null);
+    $savedGroupIds = array_map('intval', array_column($groups, 'id'));
+    ?>
+    <form method="post" action="/<?= $adminSlug ?>/config/save" class="space-y-4">
+      <?= \VnServer\Core\Csrf::field() ?>
+      <input type="hidden" name="redirect_tab" value="general">
+      <div class="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)]">
+        <?php foreach (\VnServer\Core\PublicSite::paths() as $index => $path):
+            $groupId = $landingGroups[$path] ?? null;
+            $url = VNSERVER_BASE_URL . $path;
+        ?>
+          <div class="grid grid-cols-1 sm:grid-cols-2 sm:items-center gap-2 px-4 py-3">
+            <a class="min-w-0 text-sm text-[var(--accent-vivid)] hover:underline break-all" href="<?= htmlspecialchars($url) ?>"><bdi dir="ltr"><?= htmlspecialchars($url) ?></bdi></a>
+            <select id="landing-group-<?= $index ?>" name="landing_groups[<?= htmlspecialchars($path) ?>]" aria-label="گروه محصولات <?= htmlspecialchars($path) ?>"
+                    class="w-full min-w-0 py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-sm">
+              <option value="">نمایش محتوای فعلی صفحه</option>
+              <?php if ($groupId && !in_array($groupId, $savedGroupIds, true)): ?>
+                <option value="" selected>گروه حذف شده است · گروه دیگری انتخاب کنید</option>
+              <?php endif; ?>
+              <?php foreach ($groups as $group): ?>
+                <option value="<?= (int)$group['id'] ?>" <?= $groupId === (int)$group['id'] ? 'selected' : '' ?>>
+                  <?= htmlspecialchars($group['name']) ?><?= empty($group['is_active']) ? ' · غیرفعال' : '' ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <button type="submit" class="px-5 py-2 rounded-xl bg-[var(--accent-vivid)] text-white text-sm font-bold">ذخیرهٔ گروه‌های صفحات فرود</button>
+    </form>
   </section>
 
 <?php elseif ($activeTab === 'automation'): ?>

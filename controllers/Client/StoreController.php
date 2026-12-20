@@ -70,16 +70,8 @@ final class StoreController extends ClientController
             $products[$index]['store_price'] = $price;
         }
 
-        $customOrderUrl = null;
-        if (!empty($activeGroup['allow_custom_specs'])) {
-            foreach ($catalog->customProducts((int)$activeGroup['id']) as $preset) {
-                $ratios = CustomBuild::settings($preset)['ratios'] ?? [];
-                if (self::resourceFields($preset, $prices->getActiveRates(), $ratios)) {
-                    $customOrderUrl = SalesCatalog::customUrl($activeGroup['slug']);
-                    break;
-                }
-            }
-        }
+        $customOrderUrl = !empty($activeGroup['allow_custom_specs'])
+            ? $catalog->availableCustomUrl((int)$activeGroup['id'], $prices->getActiveRates()) : null;
 
         $pageTitle = 'خرید سرویس جدید' . ($activeGroup ? ' | ' . $activeGroup['name'] : '') . ' | پرتال ونوکس';
         require_once dirname(__DIR__, 2) . '/views/client/store.php';
@@ -118,8 +110,7 @@ final class StoreController extends ClientController
             if (isset($serverLinks[$serverId])) {
                 continue;
             }
-            $productRatios = CustomBuild::settings($product)['ratios'] ?? [];
-            $options = self::resourceFields($product, $rates, $productRatios);
+            $options = CustomBuild::initialFields($product, $rates);
             if (!$options) {
                 continue;
             }
@@ -139,16 +130,4 @@ final class StoreController extends ClientController
         require dirname(__DIR__, 2) . '/views/client/store_custom.php';
     }
 
-    private static function resourceFields(array $product, array $rates, array $ratios): array
-    {
-        $fields = CustomBuild::limits($product, $rates, CustomBuild::diskType($product));
-        $initial = CustomBuild::suggest($fields, $ratios, []);
-        if ($initial === null) {
-            return [];
-        }
-        foreach ($initial as $key => $value) {
-            $fields[$key]['value'] = $value;
-        }
-        return $fields;
-    }
 }

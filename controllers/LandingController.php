@@ -12,6 +12,7 @@ use VnServer\Core\Router;
 use VnServer\Core\OrderQuote;
 use VnServer\Core\ModuleCheckout;
 use VnServer\Core\SalesCatalog;
+use VnServer\Core\LandingOffers;
 
 class LandingController
 {
@@ -26,12 +27,26 @@ class LandingController
 
     public static function show(string $slug): void
     {
+        $landingAssignments = [];
+        $landingOffers = null;
+        $landingOffersUnavailable = false;
+        try {
+            $offers = new LandingOffers(Database::getInstance(false));
+            $landingAssignments = $offers->assignments();
+            if (isset($landingAssignments['/' . $slug])) {
+                $landingOffers = $offers->forGroup((int)$landingAssignments['/' . $slug]);
+            }
+        } catch (\Exception $error) {
+            $landingOffersUnavailable = true;
+            error_log('Landing offers unavailable: ' . get_class($error));
+        }
         $page = $slug === '' ? 'index' : $slug;
         require dirname(__DIR__) . '/views/landing/' . $page . '.php';
 
         header('Vary: Cookie', false);
         header('Vary: Accept-Encoding', false);
-        if (session_status() === PHP_SESSION_NONE && !isset($_COOKIE[session_name()]) && empty($_SESSION)) {
+        if (!$landingOffers && !$landingOffersUnavailable
+            && session_status() === PHP_SESSION_NONE && !isset($_COOKIE[session_name()]) && empty($_SESSION)) {
             header('Cache-Control: private, max-age=60');
         } else {
             header('Cache-Control: private, no-store');

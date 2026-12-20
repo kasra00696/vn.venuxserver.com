@@ -15,16 +15,16 @@ class Database
     private static ?Database $instance = null;
     private PDO $pdo;
 
-    private function __construct()
+    private function __construct(?bool $redirectOnFailure = null)
     {
         require_once dirname(__DIR__) . '/config/database.php';
-        $this->pdo = getVnDatabaseConnection(PHP_SAPI !== 'cli');
+        $this->pdo = getVnDatabaseConnection($redirectOnFailure ?? (PHP_SAPI !== 'cli'));
     }
 
-    public static function getInstance(): self
+    public static function getInstance(?bool $redirectOnFailure = null): self
     {
         if (self::$instance === null) {
-            self::$instance = new self();
+            self::$instance = new self($redirectOnFailure);
         }
         return self::$instance;
     }

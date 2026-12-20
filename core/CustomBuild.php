@@ -91,6 +91,19 @@ final class CustomBuild
         return $fields;
     }
 
+    public static function initialFields(array $product, array $rates): array
+    {
+        $fields = self::limits($product, $rates, self::diskType($product));
+        $initial = self::suggest($fields, self::settings($product)['ratios'] ?? [], []);
+        if ($initial === null) {
+            return [];
+        }
+        foreach ($initial as $key => $value) {
+            $fields[$key]['value'] = $value;
+        }
+        return $fields;
+    }
+
     public static function network(array $product): ?array
     {
         $driver = ModuleRegistry::classes()[$product['module']] ?? BaseServiceModule::class;

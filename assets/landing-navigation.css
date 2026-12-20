@@ -456,6 +456,8 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 .vn-plan-details > summary { min-height:44px; padding:8px 11px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:9px; }
 .vn-plan-details[open] > summary { border-color:var(--border-hover); }
 .vn-plan-detail-body { margin-block-start:12px; }
+.vn-plan-detail-body ul { margin-block:8px 0; padding-inline-start:1.2rem; color:var(--text-secondary); font-size:.88rem; }
+.vn-plan-unavailable { margin:0; padding:10px 12px; text-align:center; border:1px solid var(--border-subtle); border-radius:9px; color:var(--text-secondary); background:var(--bg-surface); }
 .vn-plan-upgrade { padding:12px; border:1px solid var(--border-subtle); border-radius:10px; background:var(--accent-vivid-soft); }
 .vn-plan-upgrade a { color:var(--accent-vivid); font-weight:850; text-underline-offset:.2em; }
 .vn-plan-upgrade a:hover { text-decoration:underline; }
