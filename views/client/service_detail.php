@@ -155,19 +155,26 @@ require_once __DIR__ . '/layout/header.php';
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
             <span class="text-[10px] text-[var(--text-muted)] block">پردازنده اختصاصی</span>
             <span class="text-base font-black font-mono text-[var(--text-primary)] block mt-1"><?= $specs['cpu'] ?? 2 ?> هسته</span>
-            <span class="text-[10px] text-emerald-600 font-mono mt-0.5 block">فرکانس بالا</span>
+            <?php if (($specs['cpu_model'] ?? '') !== ''): ?>
+              <bdi class="text-[10px] text-emerald-600 font-mono mt-0.5 block break-words"><?= htmlspecialchars($specs['cpu_model']) ?></bdi>
+            <?php endif; ?>
           </div>
 
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
             <span class="text-[10px] text-[var(--text-muted)] block">حافظه رم</span>
             <span class="text-base font-black font-mono text-[var(--text-primary)] block mt-1"><?= $specs['ram_gb'] ?? 4 ?> GB</span>
-            <span class="text-[10px] text-blue-600 font-mono mt-0.5 block">DDR5 ECC</span>
+            <?php if (($specs['ram_type'] ?? '') !== ''): ?>
+              <bdi class="text-[10px] text-blue-600 font-mono mt-0.5 block break-words"><?= htmlspecialchars($specs['ram_type']) ?></bdi>
+            <?php endif; ?>
           </div>
 
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
             <span class="text-[10px] text-[var(--text-muted)] block">فضای دیسک</span>
             <span class="text-base font-black font-mono text-[var(--text-primary)] block mt-1"><?= $specs['disk_gb'] ?? 40 ?> GB</span>
-            <span class="text-[10px] text-purple-600 font-mono mt-0.5 block"><?= strtoupper($specs['disk_type'] ?? 'nvme') ?> Gen4</span>
+            <?php $diskLabel = ['ssd' => 'SSD', 'nvme' => 'NVMe'][$specs['disk_type'] ?? ''] ?? ''; ?>
+            <?php if ($diskLabel !== ''): ?>
+              <bdi class="text-[10px] text-purple-600 font-mono mt-0.5 block"><?= $diskLabel ?></bdi>
+            <?php endif; ?>
           </div>
 
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">

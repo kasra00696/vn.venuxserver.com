@@ -39,6 +39,9 @@ function openNewGroupModal() {
   document.getElementById('group_name').value = '';
   document.getElementById('group_slug').value = '';
   document.getElementById('group_headline').value = '';
+  document.getElementById('group_cpu_model').value = '';
+  document.getElementById('group_ram_type').value = '';
+  document.getElementById('group_custom_disk_type').value = '';
   document.getElementById('group_allow_custom_specs').checked = false;
   toggleGroupCustomSpecs(false);
   document.getElementById('group_custom_pricing_template_id').value = '';
@@ -64,6 +67,9 @@ function editGroup(g) {
   document.getElementById('group_name').value = g.name || '';
   document.getElementById('group_slug').value = g.slug || '';
   document.getElementById('group_headline').value = g.headline || '';
+  document.getElementById('group_cpu_model').value = g.cpu_model ?? '';
+  document.getElementById('group_ram_type').value = g.ram_type ?? '';
+  document.getElementById('group_custom_disk_type').value = g.custom_disk_type ?? '';
 
   const allowCustom = !!parseInt(g.allow_custom_specs);
   document.getElementById('group_allow_custom_specs').checked = allowCustom;
@@ -316,6 +322,8 @@ function editProduct(p) {
   document.getElementById('prod_ram').value = p.default_ram_gb || 4;
   document.getElementById('prod_disk').value = p.default_disk_gb || 40;
   document.getElementById('prod_disk_type').value = p.disk_type || 'nvme';
+  document.getElementById('prod_cpu_model').value = p.cpu_model ?? '';
+  document.getElementById('prod_ram_type').value = p.ram_type ?? '';
   document.getElementById('prod_ips').value = p.default_ips || 1;
   document.getElementById('prod_sort_order').value = p.sort_order || 0;
   document.getElementById('prod_is_active').checked = !!parseInt(p.is_active);

@@ -110,7 +110,7 @@ unset($_SESSION['flash_error']);
           <input type="number" name="max_accounts" id="srv-max-accounts" value="100" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono">
         </div>
         <div class="space-y-1.5">
-          <label for="srv-custom-disk-type" class="font-bold text-[var(--text-primary)] block">نوع دیسک سفارش سفارشی</label>
+          <label for="srv-custom-disk-type" class="font-bold text-[var(--text-primary)] block">نوع دیسک پیش‌فرض سفارش سفارشی</label>
           <select name="custom_disk_type" id="srv-custom-disk-type" class="panel-field w-full" required>
             <option value="" disabled selected>نوع دیسک را انتخاب کنید</option>
             <option value="ssd">SSD</option>

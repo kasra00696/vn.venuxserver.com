@@ -62,7 +62,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 17) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 18) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -97,7 +97,8 @@ check((new RenewalPayment($db, $http))->status(['invoice_number'=>'INV-REN-LOCAL
     'amount_irr'=>100000, 'core_invoice_num'=>'expired'], true) === 'expired_unpaid', 'Core expiry verification HTTP contract');
 $bridge = new TestBridge();
 $engine = new PricingEngine();
-$product = ['module' => 'retired_fixture', 'name' => 'demo', 'slug' => 'demo', 'price_monthly_irr' => 100010];
+$product = ['module' => 'retired_fixture', 'name' => 'demo', 'slug' => 'demo', 'price_monthly_irr' => 100010,
+    'cpu_model' => 'Plan CPU', 'ram_type' => 'DDR5'];
 $product['id'] = $db->insert('vn_products', $product);
 $product['server_id'] = $db->insert('vn_module_servers', ['name' => 'test', 'module' => $product['module'],
     'hostname' => '127.0.0.1', 'api_key' => 'fixture', 'max_accounts' => 1]);
@@ -122,6 +123,8 @@ $place = fn() => (new OrderPlacement($db, $engine))->place(bin2hex(random_bytes(
     ['hostname' => 'example.test'], $r, $r['total_irr'], false);
 $delivery = new OrderDelivery($db, $bridge);
 $id = $place();
+$fixedSpecs = json_decode($db->fetchColumn('SELECT specs FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
+check($fixedSpecs['cpu_model'] === 'Plan CPU' && $fixedSpecs['ram_type'] === 'DDR5', 'Fixed order records hardware from its product');
 check($delivery->beginIssuance($id) && $delivery->beginIssuance($id) && rejected($place), 'retry shares reservation');
 $db->query("UPDATE vn_orders SET reservation_until = NOW() WHERE id = ?", [$id]);
 $delivery->expireReservations();
@@ -239,11 +242,13 @@ if (isset($installed['pterodactyl'])) {
     ]);
     $group = $db->insert('vn_product_groups', [
         'name' => 'Custom fixtures', 'slug' => 'custom-fixtures', 'module' => 'pterodactyl',
+        'cpu_model' => 'Group CPU', 'ram_type' => 'DDR4 ECC',
         'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
         'custom_settings' => '{"ratios":{"ram_cpu":{"min":2}},"module_overrides":{"backups":4}}',
     ]);
     $presetFields = [
         'group_id' => $group, 'module' => 'pterodactyl', 'server_id' => $node, 'is_active' => 1,
+        'cpu_model' => 'Preset CPU', 'ram_type' => 'DDR5',
         'module_config' => '{"location_id":1,"egg_id":2,"nest_id":1,"backups":2}',
     ];
     $preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset', 'server_id' => null] + $presetFields);
@@ -312,11 +317,18 @@ if (isset($installed['pterodactyl'])) {
     $snapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
     check($snapshot['server_id'] === $node && json_decode($snapshot['module_config'], true)['backups'] === 4,
         'Custom order retains selected server and applied module configuration');
+    $orderedSpecs = json_decode($db->fetchColumn('SELECT specs FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
+    check($orderedSpecs['cpu_model'] === 'Group CPU' && $orderedSpecs['ram_type'] === 'DDR4 ECC',
+        'Custom order records hardware from the group instead of the preset');
     $db->update('vn_module_servers', ['custom_disk_type' => 'ssd'], 'id = ?', [$node]);
     $ssdProduct = (new SalesCatalog($db))->customProduct($catalog->find($selected['id']), $node);
     check($quotes->calculate($ssdProduct, $resources)['specs']['disk_type'] === 'ssd'
         && rejected(fn() => $quotes->calculate($ssdProduct, ['disk_type' => 'nvme'] + $resources))
         && rejected($customOrder), 'Server disk setting controls new quotes and invalidates a conflicting checkout');
+    $db->update('vn_product_groups', ['custom_disk_type' => 'nvme'], 'id = ?', [$group]);
+    $groupDiskProduct = $catalog->customProduct($catalog->find($selected['id']), $node);
+    check($quotes->calculate($groupDiskProduct, $resources)['specs']['disk_type'] === 'nvme'
+        && !rejected($customOrder), 'Group disk takes precedence during quoting and reservation');
     $db->update('vn_module_servers', ['custom_disk_type' => null], 'id = ?', [$node]);
     $db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"backups":5}}'], 'id = ?', [$group]);
     check(rejected($customOrder), 'Custom order rejects group changes before reservation');

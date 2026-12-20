@@ -5,7 +5,8 @@ namespace VnServer\Core;
 final class SalesCatalog
 {
     private const PRODUCT_QUERY = 'SELECT p.*, g.slug AS group_slug, g.name AS group_name, g.module AS group_module,
-            g.server_id AS custom_group_server_id, g.custom_preset_id, g.custom_settings, t.id AS custom_template_id
+            g.server_id AS custom_group_server_id, g.custom_preset_id, g.custom_settings, g.custom_disk_type AS group_disk_type,
+            t.id AS custom_template_id
         FROM vn_products p
         LEFT JOIN vn_product_groups g ON g.id = p.group_id
         LEFT JOIN vn_pricing_templates t ON t.id = g.custom_pricing_template_id

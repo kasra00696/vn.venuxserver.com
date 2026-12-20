@@ -58,6 +58,28 @@
 
         </div>
       </div>
+      <fieldset class="build-section">
+        <legend class="font-bold">مشخصات سخت‌افزاری سفارش سفارشی</legend>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label for="group_cpu_model" class="space-y-1">
+            <span class="block">مدل پردازنده</span>
+            <input type="text" name="cpu_model" id="group_cpu_model" dir="auto" maxlength="100" class="panel-field w-full" placeholder="AMD Ryzen 9 7950X">
+          </label>
+          <label for="group_ram_type" class="space-y-1">
+            <span class="block">نوع حافظهٔ رم</span>
+            <input type="text" name="ram_type" id="group_ram_type" dir="auto" maxlength="100" class="panel-field w-full" placeholder="DDR5 ECC">
+          </label>
+          <label for="group_custom_disk_type" class="space-y-1">
+            <span class="block">نوع دیسک</span>
+            <select name="custom_disk_type" id="group_custom_disk_type" class="panel-field w-full">
+              <option value="">طبق تنظیم سرور یا پلن پایه</option>
+              <option value="ssd">SSD</option>
+              <option value="nvme">NVMe</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
       <!-- سوئیچ امکان ساخت سرور اختصاصی و سفارشی‌سازی منابع توسط کاربر -->
       <div class="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 space-y-3">
         <div class="flex items-center justify-between">

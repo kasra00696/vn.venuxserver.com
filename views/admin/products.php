@@ -316,7 +316,7 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
                 <td role="cell" data-label="" class="py-3.5 pl-2 text-left">
                   <div class="flex items-center justify-end gap-1.5">
-                    <button type="button" onclick='editProduct(<?= json_encode($p, JSON_UNESCAPED_UNICODE) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-bold hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
+                    <button type="button" onclick='editProduct(<?= htmlspecialchars(json_encode($p, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), ENT_QUOTES) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-bold hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
                       ویرایش
                     </button>
                     <form action="<?= $escape($productsPath . '/delete' . $filterQuery) ?>" method="POST" onsubmit="return confirm('این پلن از فروشگاه و فهرست محصولات حذف می‌شود. سوابق سفارش‌ها و سرویس‌ها حفظ می‌شوند. ادامه می‌دهید؟');" class="inline">
@@ -348,6 +348,6 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=7"></script>
+<script src="/assets/js/admin-products.js?v=8"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

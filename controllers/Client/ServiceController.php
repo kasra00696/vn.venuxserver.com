@@ -40,6 +40,8 @@ final class ServiceController extends ClientController
 
         $service = $this->db->fetchOne("
             SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config,
+                p.cpu_model, p.ram_type, cancellation_group.cpu_model AS group_cpu_model,
+                cancellation_group.ram_type AS group_ram_type, cancellation_group.custom_disk_type AS group_disk_type,
                 p.is_onetime AS product_is_onetime, " . ServiceCancellation::POLICY_COLUMN . "
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
@@ -54,6 +56,12 @@ final class ServiceController extends ClientController
         }
 
         $specs = json_decode($service['specs'] ?? '{}', true) ?: [];
+        $custom = !empty($specs['is_custom']);
+        $specs += [
+            'cpu_model' => $custom ? $service['group_cpu_model'] : $service['cpu_model'],
+            'ram_type' => $custom ? $service['group_ram_type'] : $service['ram_type'],
+            'disk_type' => ($custom ? $service['group_disk_type'] : null) ?? $service['disk_type'],
+        ];
         if ($service['module'] !== 'manual' && !\VnServer\Core\ModuleRegistry::supportsResourceResize($service['module'])) {
             $displaySpecs = json_decode($service['display_specs'] ?? '', true);
             if (is_array($displaySpecs)) {

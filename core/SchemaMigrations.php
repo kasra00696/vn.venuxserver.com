@@ -43,6 +43,11 @@ final class SchemaMigrations
                 15 => fn() => $this->ensureColumns('vn_product_groups', ['custom_cancel_policy' => 'VARCHAR(16) NULL']),
                 16 => fn() => $this->ensureColumns('vn_services', ['auto_renew_limit_irr' => 'BIGINT UNSIGNED NULL']),
                 17 => $this->neutralModuleDefaults(...),
+                18 => function (): void {
+                    $hardware = ['cpu_model' => 'VARCHAR(100) NULL', 'ram_type' => 'VARCHAR(100) NULL'];
+                    $this->ensureColumns('vn_products', $hardware);
+                    $this->ensureColumns('vn_product_groups', $hardware + ['custom_disk_type' => "ENUM('ssd','nvme') NULL"]);
+                },
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

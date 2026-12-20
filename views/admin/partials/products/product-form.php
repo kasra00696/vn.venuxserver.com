@@ -215,8 +215,8 @@
           <div class="space-y-1">
             <label class="font-bold text-[var(--text-primary)] block">نوع دیسک:</label>
             <select name="disk_type" id="prod_disk_type" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="updateLivePricePreview()">
-              <option value="nvme">NVMe Gen4</option>
-              <option value="ssd">SSD SATA</option>
+              <option value="nvme">NVMe</option>
+              <option value="ssd">SSD</option>
             </select>
           </div>
 
@@ -224,6 +224,17 @@
             <label class="font-bold text-[var(--text-primary)] block">تعداد آی‌پی:</label>
             <input type="number" name="default_ips" id="prod_ips" value="1" min="1" max="8" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" oninput="updateLivePricePreview()">
           </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label for="prod_cpu_model" class="space-y-1 font-bold">
+            <span class="block">مدل پردازنده</span>
+            <input type="text" name="cpu_model" id="prod_cpu_model" dir="auto" maxlength="100" class="panel-field w-full" placeholder="AMD Ryzen 9 7950X">
+          </label>
+          <label for="prod_ram_type" class="space-y-1 font-bold">
+            <span class="block">نوع حافظهٔ رم</span>
+            <input type="text" name="ram_type" id="prod_ram_type" dir="auto" maxlength="100" class="panel-field w-full" placeholder="DDR5 ECC">
+          </label>
         </div>
 
         <div class="space-y-1 pt-1">

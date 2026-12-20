@@ -84,7 +84,7 @@ final class CustomBuild
 
     public static function diskType(array $product): string
     {
-        return $product['custom_disk_type'] ?? $product['disk_type'] ?? 'nvme';
+        return $product['group_disk_type'] ?? $product['custom_disk_type'] ?? $product['disk_type'] ?? 'nvme';
     }
 
     public static function limits(array $product, array $rates, string $diskType): array

@@ -206,6 +206,11 @@ final class ProductController extends AdminController
         if (!in_array($diskType, ['nvme', 'ssd'], true) || min($cpu, $ram, $disk, $ips) < 1) {
             $fail('نوع دیسک و مقادیر پردازنده، حافظه، دیسک و تعداد IP را بررسی کنید.');
         }
+        try {
+            $hardware = $this->hardwareFields();
+        } catch (\DomainException $error) {
+            $fail($error->getMessage());
+        }
         if ($groupId && !$this->db->fetchOne('SELECT id FROM vn_product_groups WHERE id = ?', [$groupId])) {
             $fail('گروه انتخاب‌شده دیگر وجود ندارد.');
         }
@@ -264,7 +269,7 @@ final class ProductController extends AdminController
             'description'          => $description,
             'sort_order'           => (int)($_POST['sort_order'] ?? 0),
             'is_active'            => isset($_POST['is_active']) ? 1 : 0
-        ];
+        ] + $hardware;
 
         try {
             if ($id) {
@@ -315,7 +320,30 @@ final class ProductController extends AdminController
         exit;
     }
 
-    private function groupPreview(array $settings, string $module, ?int $groupId, ?int $serverId, ?int $presetId): array
+    private function hardwareFields(): array
+    {
+        $hardware = [];
+        foreach (['cpu_model' => 'مدل پردازنده', 'ram_type' => 'نوع حافظهٔ رم'] as $field => $label) {
+            $raw = $_POST[$field] ?? '';
+            if (!is_string($raw) || preg_match('/^[^\x00-\x1f\x7f]{0,100}$/uD', $raw) !== 1) {
+                throw new \DomainException($label . ' باید حداکثر ۱۰۰ نویسه و در یک خط باشد.');
+            }
+            $value = trim($raw);
+            $hardware[$field] = $value === '' ? null : $value;
+        }
+        return $hardware;
+    }
+
+    private function groupDiskType(): ?string
+    {
+        $type = $_POST['custom_disk_type'] ?? '';
+        if (!in_array($type, ['', 'ssd', 'nvme'], true)) {
+            throw new \DomainException('نوع دیسک سفارش سفارشی نامعتبر است.');
+        }
+        return $type === '' ? null : $type;
+    }
+
+    private function groupPreview(array $settings, string $module, ?int $groupId, ?int $serverId, ?int $presetId, ?string $diskType): array
     {
         $driver = ModuleRegistry::classes()[$module] ?? null;
         if (!$driver) {
@@ -342,6 +370,7 @@ final class ProductController extends AdminController
         $product = $preset ?? ['module' => $module, 'disk_type' => 'nvme'];
         $target = $registry->target(['module' => $module, 'server_id' => ($preset['server_id'] ?? null) ?: $serverId]);
         $product['custom_disk_type'] = $target['custom_disk_type'] ?? null;
+        $product['group_disk_type'] = $diskType;
         $product['custom_settings'] = json_encode($settings, JSON_THROW_ON_ERROR);
         $product['custom_preset_id'] = $presetId;
         $product['group_module'] = $module;
@@ -372,7 +401,8 @@ final class ProductController extends AdminController
         $module = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         try {
             $preview = $this->groupPreview(CustomBuild::fromForm($_POST, $module), $module,
-                (int)($_POST['id'] ?? 0), (int)($_POST['server_id'] ?? 0) ?: null, (int)($_POST['custom_preset_id'] ?? 0) ?: null);
+                (int)($_POST['id'] ?? 0), (int)($_POST['server_id'] ?? 0) ?: null, (int)($_POST['custom_preset_id'] ?? 0) ?: null,
+                $this->groupDiskType());
             Router::json(['success' => true] + $preview);
         } catch (\DomainException $error) {
             Router::json(['success' => false, 'message' => $error->getMessage()], 422);
@@ -399,6 +429,8 @@ final class ProductController extends AdminController
         $templateId  = (int)($_POST['custom_pricing_template_id'] ?? 0) ?: null;
         $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
         try {
+            $hardware = $this->hardwareFields();
+            $diskType = $this->groupDiskType();
             if ($name === '' || !preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/', $slug)) {
                 throw new \DomainException('نام گروه و شناسهٔ انگلیسی معتبر وارد کنید.');
             }
@@ -419,7 +451,7 @@ final class ProductController extends AdminController
             }
             $settings = $allowCustom ? CustomBuild::fromForm($_POST, $module) : [];
             if ($allowCustom) {
-                $this->groupPreview($settings, $module, $id, $serverId, $presetId);
+                $this->groupPreview($settings, $module, $id, $serverId, $presetId, $diskType);
             }
         } catch (\DomainException $error) {
             $_SESSION['flash_error'] = $error->getMessage();
@@ -446,12 +478,13 @@ final class ProductController extends AdminController
             'custom_pricing_template_id' => $templateId,
             'custom_preset_id'           => $presetId,
             'custom_settings'            => $settings ? json_encode($settings, JSON_THROW_ON_ERROR) : null,
+            'custom_disk_type'           => $diskType,
             'module'                     => $module,
             'server_id'                  => $serverId,
             'icon'                       => $icon,
             'sort_order'                 => $sortOrder,
             'is_active'                  => $isActive
-        ];
+        ] + $hardware;
 
         $editing = (bool)$id;
         if ($allowCustom) {
