@@ -22,23 +22,66 @@
           sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads"
           class="min-h-[75vh] w-full rounded-xl border border-[var(--border-subtle)]"></iframe>
       <?php else: ?>
-        <p id="panel-state" role="status" class="text-sm text-[var(--text-secondary)]">در حال اتصال به Virtualizor…</p>
-        <iframe id="virtualizor-panel" title="پنل کاربری Virtualizor" sandbox="allow-scripts"
-                referrerpolicy="no-referrer" class="w-full rounded-xl" style="height: max(80vh, 760px)"></iframe>
+        <style>
+          .vn-panel-stage { position:relative; background:var(--bg-surface); overflow:hidden; border-radius:12px; }
+          .vn-panel-stage iframe { display:block; width:100%; height:max(80vh,760px); border:0; }
+          .vn-panel-wait:not([hidden]) + iframe { visibility:hidden; position:absolute; inset:0; }
+          .vn-panel-wait { display:grid; justify-items:center; align-content:center; gap:16px; min-height:clamp(220px,36vh,340px);
+            background:radial-gradient(ellipse at center,var(--accent-vivid-soft),transparent 70%); }
+          .vn-panel-wait[hidden], .vn-panel-wait:has(button:not([hidden])) .vn-panel-pulse { display:none; }
+          .vn-panel-pulse { display:flex; gap:5px; height:36px; align-items:center; color:var(--accent-vivid); }
+          .vn-panel-pulse i { width:5px; height:30px; border-radius:6px; background:currentColor; animation:vn-panel-wave 1.1s ease-in-out infinite alternate; }
+          .vn-panel-pulse i:nth-child(2n) { animation-delay:-.4s; height:22px; }
+          .vn-panel-pulse i:nth-child(3) { animation-delay:-.8s; height:36px; }
+          @keyframes vn-panel-wave { from { transform:scaleY(.28); opacity:.4; } to { transform:scaleY(1); opacity:1; } }
+          @media (prefers-reduced-motion:reduce) { .vn-panel-pulse i { animation:none; } }
+        </style>
+        <div class="vn-panel-stage" aria-busy="true">
+          <div class="vn-panel-wait" id="panel-wait">
+            <div class="vn-panel-pulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <p id="panel-state" role="status" class="text-sm text-[var(--text-secondary)]">در حال آماده‌سازی پنل Virtualizor…</p>
+            <button type="button" hidden id="panel-retry" class="rounded-xl border border-[var(--border-hover)] px-4 py-2 text-sm font-bold">تلاش دوباره</button>
+          </div>
+          <iframe id="virtualizor-panel" title="پنل کاربری Virtualizor" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+        </div>
+        <p id="panel-error" hidden role="alert" class="text-sm text-[var(--text-secondary)]"></p>
         <script>
         (() => {
           const frame = document.getElementById('virtualizor-panel');
           const state = document.getElementById('panel-state');
-          const timeout = setTimeout(() => {
-            state.textContent = 'بارگذاری پنل طول کشید. صفحه را دوباره بارگذاری کنید.';
-          }, 30000);
+          const wait = document.getElementById('panel-wait');
+          const retry = document.getElementById('panel-retry');
+          const notice = document.getElementById('panel-error');
+          retry.onclick = () => location.reload();
+          function failed() {
+            clearTimeout(timeout);
+            state.textContent = 'پنل بارگذاری نشد. دوباره تلاش کنید.';
+            retry.hidden = false;
+            frame.parentElement.setAttribute('aria-busy', 'false');
+          }
+          const timeout = setTimeout(failed, 60000);
+          async function request(query) {
+            const response = await fetch('<?= $servicePath ?>/action/panel', {
+              method: 'POST',
+              headers: { 'X-CSRF-Token': <?= json_encode(\VnServer\Core\Csrf::token()) ?>, Accept: 'application/json' },
+              body: new URLSearchParams([...query].filter(([key]) =>
+                ['stats', 'page', 'show', 'customDates', 'do'].includes(key)).concat([['act', query.get('act')]])),
+              signal: AbortSignal.timeout(25000)
+            });
+            if (!response.ok) throw new Error(String(response.status));
+            return response.json();
+          }
+          // Fetch the first overview while the browser downloads the panel bundle.
+          let initial = request(new URLSearchParams({ act: 'vpsmanage' })).catch(() => null);
           function connect(event) {
             if (event.source !== frame.contentWindow || event.origin !== 'null'
                 || event.data !== 'virtualizor-ready' || !event.ports[0]) return;
             window.removeEventListener('message', connect);
             event.ports[0].onmessage = async ({ data, ports }) => {
-              if (data?.settings === true) {
-                location.assign('<?= $servicePath ?>?tab=settings');
+              if (data === 'rendered') {
+                clearTimeout(timeout);
+                wait.hidden = true;
+                frame.parentElement.setAttribute('aria-busy', 'false');
                 return;
               }
               const reply = ports[0];
@@ -51,26 +94,20 @@
                   reply.postMessage({ status: 200, body: { error: ['Cancelled'] } });
                   return;
                 }
-                const response = await fetch('<?= $servicePath ?>/action/panel', {
-                  method: 'POST',
-                  headers: { 'X-CSRF-Token': <?= json_encode(\VnServer\Core\Csrf::token()) ?>, Accept: 'application/json' },
-                  body: new URLSearchParams([...query].filter(([key]) =>
-                    ['stats', 'page', 'show', 'customDates', 'do'].includes(key)).concat([['act', action]])),
-                  signal: AbortSignal.timeout(25000)
-                });
-                if (!response.ok) throw new Error(String(response.status));
-                const body = await response.json();
-                if (action === 'vpsmanage' && !query.has('stats')) {
-                  clearTimeout(timeout);
-                  state.hidden = true;
-                }
+                const first = action === 'vpsmanage' && !query.has('stats') && initial;
+                if (first) initial = null;
+                const body = await (first || request(query));
+                if (!body) throw new Error('Unavailable');
+                if (!query.has('stats')) notice.hidden = true;
                 reply.postMessage({ status: 200, body });
               } catch (error) {
-                clearTimeout(timeout);
-                state.hidden = false;
-                state.textContent = error.message === '422'
-                  ? 'این عملیات در پنل داخلی فعال نیست. برای تغییرات سرور از تب تنظیمات سرور استفاده کنید.'
-                  : 'اتصال به پنل کاربری Virtualizor برقرار نشد. صفحه را دوباره بارگذاری کنید.';
+                if (!wait.hidden) failed();
+                else {
+                  notice.hidden = false;
+                  notice.textContent = error.message === '422'
+                    ? 'این عملیات در پنل داخلی فعال نیست.'
+                    : 'درخواست Virtualizor ناموفق بود.';
+                }
                 reply.postMessage({ status: 503 });
               } finally {
                 reply.close();
@@ -79,7 +116,7 @@
           }
           window.addEventListener('message', connect);
           const theme = document.documentElement.dataset.theme === 'navy' ? 'dark' : 'light';
-          frame.src = '/assets/virtualizor-51cd0930/index.html?theme=' + theme + '#act=vpsmanage';
+          frame.src = '/assets/virtualizor-51cd0930-v2/index.html?theme=' + theme + '#act=vpsmanage';
         })();
         </script>
       <?php endif; ?>

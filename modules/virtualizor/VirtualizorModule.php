@@ -803,7 +803,7 @@ class VirtualizorModule extends BaseServiceModule
             'vpsmanage' => ['stats'],
             'monitor', 'bandwidth' => ['show', 'customDates'],
             'ctasks', 'logs', 'statuslogs' => ['page'],
-            'hvmsettings', 'ips', 'firewallplan', 'addfirewallplan' => [],
+            'hvmsettings', 'ips', 'firewallplan', 'addfirewallplan', 'ostemplate' => [],
             'start', 'stop', 'restart', 'poweroff' => ['do'],
             default => throw new \InvalidArgumentException(),
         };
@@ -846,8 +846,6 @@ class VirtualizorModule extends BaseServiceModule
                 return null;
             }
             $result['preferences'] ??= [];
-            $result['info']['flags']['disable_change_password'] = 1;
-            $result['info']['flags']['disable_change_hostname'] = 1;
             $result['info']['vps']['vnc'] = 0;
         }
         unset($result['info']['novnc'], $result['info']['flags']['novnc'], $result['info']['flags']['vm_pass'],

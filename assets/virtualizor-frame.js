@@ -12,12 +12,13 @@
     const channel = new MessageChannel();
     window.parent.postMessage('virtualizor-ready', location.origin, [channel.port2]);
     document.addEventListener('DOMContentLoaded', () => {
-        // Use the site's existing forms for changes that also update stored
-        // credentials, hostname or installation records.
-        for (const id of ['settings', 'oscell']) {
-            const button = document.getElementById(id);
-            button.onclick = () => channel.port1.postMessage({ settings: true });
-        }
+        const overview = document.getElementById('vpsmanage');
+        const observer = new MutationObserver(() => {
+            if (!overview.getClientRects().length || !document.getElementById('vps-desc-hostname').textContent) return;
+            observer.disconnect();
+            channel.port1.postMessage('rendered');
+        });
+        observer.observe(overview, { attributes: true, childList: true, subtree: true });
         window.jQuery.ajaxTransport('+*', options => {
             const url = new URL(options.url, location.href);
             if (url.pathname !== new URL('panel-api', location.href).pathname) return;

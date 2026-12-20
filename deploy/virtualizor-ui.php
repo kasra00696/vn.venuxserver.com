@@ -7,7 +7,7 @@ const VM_SHORT = 'VPS';
 const VM_LONG = 'Virtual Server';
 
 [, $cache, $assets] = $argv;
-$target = $assets . '/virtualizor-51cd0930';
+$target = $assets . '/virtualizor-51cd0930-v2';
 if (is_file($target . '/index.html')) exit;
 $archive = $cache . '/virtualizor-51cd0930.zip';
 if (!is_file($archive) || hash_file('sha256', $archive) !== DIGEST) {
@@ -77,7 +77,8 @@ $policy = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'sel
     . "img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none'";
 $html = str_replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' . $policy
     . '"><style>#profileDropdown, #profileAvatar, .floating-button { display: none !important; }</style>'
-    . '<script src="/assets/virtualizor-frame.js"></script>', $html);
+    . '<link rel="preload" as="script" href="panel.js?3.3.1&amp;">'
+    . '<script src="/assets/virtualizor-frame.js?v=2"></script>', $html);
 publishAsset("$stage/index.html", $html);
 publishAsset("$stage/.htaccess", "<IfModule mod_headers.c>\n<FilesMatch \"\\.(woff2?|ttf|eot)$\">\nHeader set Access-Control-Allow-Origin \"*\"\n</FilesMatch>\n</IfModule>\n");
 if (!rename($stage, $target)) throw new RuntimeException('Cannot publish panel UI');
