@@ -16,23 +16,7 @@ final class ProfileController extends ClientController
         }
         $currentUser = $_SESSION['venux_user'] ?? [];
 
-        // ایجاد جدول vn_users در صورت عدم وجود جهت ذخیره ایمن تغییرات پروفایل
         try {
-            $this->db->query("
-                CREATE TABLE IF NOT EXISTS `vn_users` (
-                    `id` BIGINT UNSIGNED NOT NULL,
-                    `username` VARCHAR(100) NULL,
-                    `display_name` VARCHAR(150) NULL,
-                    `email` VARCHAR(191) NULL,
-                    `phone` VARCHAR(50) NULL,
-                    `password` VARCHAR(255) NULL,
-                    `created_at` DATETIME NULL,
-                    `updated_at` DATETIME NULL,
-                    PRIMARY KEY (`id`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-            ");
-
-            // بررسی وجود رکورد کاربر در دیتابیس
             $localUser = $this->db->fetchOne("SELECT * FROM `vn_users` WHERE `id` = ?", [$userId]);
             if ($localUser) {
                 if (!empty($localUser['display_name'])) $currentUser['display_name'] = $localUser['display_name'];

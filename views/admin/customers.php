@@ -18,7 +18,7 @@ require __DIR__ . '/layout/header.php';
       <p class="text-sm text-[var(--text-secondary)]">مشتری‌ای با این مشخصات پیدا نشد.</p>
     <?php else: ?>
       <table class="w-full min-w-[42rem] text-right text-sm">
-        <thead class="text-[var(--text-secondary)]"><tr><th>حساب</th><th>ایمیل و تماس</th><th>آخرین ورود</th><th>سرویس‌های جاری</th></tr></thead>
+        <thead class="text-[var(--text-secondary)]"><tr><th>حساب</th><th>ایمیل و تماس</th><th>آخرین ورود</th><th>پیگیری مشتری</th></tr></thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">
         <?php foreach ($customers as $customer): ?>
           <tr>
@@ -27,7 +27,12 @@ require __DIR__ . '/layout/header.php';
             </td>
             <td><bdi><?= htmlspecialchars($customer['email'] ?? '—') ?></bdi><small class="block"><bdi><?= htmlspecialchars($customer['phone'] ?? '—') ?></bdi></small></td>
             <td><bdi><?= PersianDate::display($customer['last_vnserver_login_at'], 'H:i:s') ?></bdi></td>
-            <td><a class="font-bold text-[var(--accent-vivid)] hover:underline" href="/admin/services?customer=<?= (int)$customer['id'] ?>">مشاهدهٔ سرویس‌ها (<?= (int)$customer['service_count'] ?>)</a></td>
+            <td><a class="font-bold text-[var(--accent-vivid)] hover:underline" href="/admin/services?customer=<?= (int)$customer['id'] ?>">مشاهدهٔ سرویس‌ها (<?= (int)$customer['service_count'] ?>)</a>
+              <div class="flex gap-3 text-xs mt-1">
+                <a class="hover:underline" href="/admin/services?tab=orders&amp;customer=<?= (int)$customer['id'] ?>">صف تحویل</a>
+                <a class="hover:underline" href="/admin/tickets?customer=<?= (int)$customer['id'] ?>">تیکت‌ها</a>
+              </div>
+            </td>
           </tr>
         <?php endforeach; ?>
         </tbody>

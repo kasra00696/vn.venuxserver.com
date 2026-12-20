@@ -51,7 +51,7 @@ equal(SalesCatalog::customUrl('cloud-vps', 12), '/client/store/custom/cloud-vps/
 equal(ModuleRegistry::defaultSlug(), 'virtualizor', 'Default from module manifest');
 equal(ModuleRegistry::component('pterodactyl', 'Checkout'), VnServer\Modules\Pterodactyl\Checkout::class, 'Discovered checkout component');
 equal(ModuleRegistry::component('invalid', 'Checkout'), null, 'Unknown module has no checkout component');
-equal(CustomBuild::diskTypes($product), ['ssd', 'nvme'], 'Mapped disk type offered by module');
+equal(CustomBuild::diskType(['custom_disk_type' => 'nvme'] + $product), 'nvme', 'Server disk overrides preset disk');
 equal(CustomBuild::ipOptions($product, $rates), [1, 3, 5, 7], 'Extra IP increments');
 equal(json_decode(CustomBuild::moduleConfig($product, 'nvme'), true), [
     'storage' => 'fast-pool', 'speed_mbps' => 0, 'os_map' => ['default' => 23],
@@ -75,12 +75,13 @@ equal(CustomBuild::suggest($limits, $settings['ratios'], ['disk_gb' => 60] + $wa
     ['cpu' => 3, 'ram_gb' => 12, 'disk_gb' => 60], 'Disk change adjusts CPU and RAM');
 equal(CustomBuild::suggest($limits, $settings['ratios'], ['cpu' => 10] + $wanted, 'cpu'), null, 'No compatible combination');
 equal(CustomBuild::validate($product, $rates, $wanted), $wanted + ['pricing_template_id' => 43], 'Exact quote validates the selected bundle');
+refused(fn() => CustomBuild::validate($product, $rates, ['disk_type' => 'nvme'] + $wanted), 'Cannot override the preset disk');
 refused(fn() => CustomBuild::validate($product, $rates, ['cpu' => 4] + $wanted), 'CPU ratio must be enforced on direct quote');
 refused(fn() => CustomBuild::validate($product, $rates, ['disk_gb' => 45] + $wanted), 'Disk step must be enforced on direct quote');
 refused(fn() => CustomBuild::fromForm(['ratios' => ['ram_cpu' => ['min' => '8', 'max' => '4']]], 'virtualizor'), 'Inverted range');
 
 $otherModule = ['module' => 'pterodactyl', 'group_module' => 'pterodactyl'] + $product;
-equal(CustomBuild::diskTypes($otherModule), ['ssd'], 'Other module declares its own disk capability');
+equal(CustomBuild::diskType($otherModule), 'ssd', 'Preset disk is used when server has no override');
 equal(CustomBuild::ipOptions($otherModule, $rates), [1], 'Other module declares its own IP capability');
 
 echo "Custom server configuration checks passed.\n";

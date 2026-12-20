@@ -119,6 +119,14 @@ final class ServiceController extends AdminController
             $openOrders .= " AND o.status = 'processing' AND (o.delivery_state = 'review'
                 OR COALESCE(o.delivery_since, o.created_at) <= NOW() - INTERVAL 15 MINUTE)";
         }
+        if ($tab === 'orders' && $query !== '') {
+            $like = '%' . strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $searchId = filter_var(ltrim($query, '#'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+            $openOrders .= " AND (o.id = ? OR o.user_id = ? OR o.order_number LIKE ? ESCAPE '!'
+                OR o.core_invoice_num = ? OR EXISTS (SELECT 1 FROM vn_invoices inv
+                    WHERE inv.order_id = o.id AND (inv.invoice_number = ? OR inv.core_invoice_num = ?)))";
+            array_push($orderFilters, $searchId, $searchId, $like, $query, $query, $query);
+        }
         $orderCount = (int)$this->db->fetchColumn('SELECT COUNT(*) FROM vn_orders o ' . $openOrders, $orderFilters);
         $deliveryOrders = $tab === 'orders' ? $orderPage->rows($this->db->fetchAll(
             "SELECT o.id, o.user_id, o.order_number, o.delivery_state, o.delivery_attempts, o.total_amount_irr,
@@ -290,7 +298,11 @@ final class ServiceController extends AdminController
     {
         $customer = filter_var($_POST['return_customer'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
         $page = (new PageWindow($_POST['return_page'] ?? null))->number;
-        $query = http_build_query(['tab' => 'orders', 'customer' => $customer, 'orders_page' => $page > 1 ? $page : null]);
+        $query = http_build_query([
+            'tab' => 'orders', 'customer' => $customer, 'orders_page' => $page > 1 ? $page : null,
+            'q' => is_string($_POST['return_q'] ?? null) ? mb_substr($_POST['return_q'], 0, 100) : null,
+            'stalled' => !empty($_POST['return_stalled']) ? 1 : null,
+        ]);
         header('Location: /' . $this->adminSlug . '/services?' . $query . '#order-' . $id, true, 303);
         exit;
     }

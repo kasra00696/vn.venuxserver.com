@@ -82,7 +82,6 @@ final class SystemHealth
         ]);
         $response = curl_exec($request);
         $status = (int)curl_getinfo($request, CURLINFO_RESPONSE_CODE);
-        curl_close($request);
         if ($response === false || $status === 0) {
             return ['پاسخ دریافت نشد', 'سنجش سبک ارتباط در مهلت مقرر موفق نبود.'];
         }

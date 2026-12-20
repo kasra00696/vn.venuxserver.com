@@ -2,7 +2,14 @@
 $orderContext = '<input type="hidden" name="return_customer" value="' . $customerId . '">'
     . '<input type="hidden" name="return_page" value="' . $orderPage->number . '">';
 $queueQuery = ['tab' => 'orders'] + $customerQuery;
-$stalledOnly = !empty($_GET['stalled']);
+$stalledOnly = !empty($_GET['stalled']) && !$orderId;
+if ($query !== '') {
+    $queueQuery['q'] = $query;
+    $orderContext .= '<input type="hidden" name="return_q" value="' . $escape($query) . '">';
+}
+if ($stalledOnly) {
+    $orderContext .= '<input type="hidden" name="return_stalled" value="1">';
+}
 ?>
 <section class="service-order-queue" aria-labelledby="delivery-queue-title">
   <header class="service-queue-heading">
@@ -12,6 +19,18 @@ $stalledOnly = !empty($_GET['stalled']);
       <a href="<?= $url($queueQuery + ['stalled' => 1]) ?>"<?= $stalledOnly && empty($_GET['order']) ? ' aria-current="page"' : '' ?>>سفارش‌های معطل</a>
     </nav>
   </header>
+  <form method="get" class="flex flex-wrap items-end gap-2">
+    <input type="hidden" name="tab" value="orders">
+    <?php if ($customerId): ?><input type="hidden" name="customer" value="<?= $customerId ?>"><?php endif; ?>
+    <?php if ($stalledOnly): ?><input type="hidden" name="stalled" value="1"><?php endif; ?>
+    <label class="grow min-w-48 text-xs font-bold">شماره سفارش، شماره فاکتور یا شناسه مشتری
+      <input class="panel-field" name="q" type="search" maxlength="100" value="<?= $escape($query) ?>">
+    </label>
+    <button class="panel-button">جستجو</button>
+    <?php if ($query !== ''): ?>
+      <a class="service-text-link" href="<?= $url(['tab' => 'orders'] + $customerQuery + ($stalledOnly ? ['stalled' => 1] : [])) ?>">پاک کردن جستجو</a>
+    <?php endif; ?>
+  </form>
   <?php if (!$deliveryOrders): ?>
     <p class="service-empty">در این صفحه سفارش بازی برای تحویل یا بررسی وجود ندارد.</p>
   <?php endif; ?>
@@ -125,7 +144,7 @@ $stalledOnly = !empty($_GET['stalled']);
             <?= \VnServer\Core\Csrf::field() . $orderContext ?>
             <input type="hidden" name="resolution" value="retry">
             <h3 class="service-wide">ساخت مجدد</h3>
-            <?php if (!$order['has_server'] && isset(\VnServer\Core\ModuleRegistry::classes()[$order['delivery_module']])): ?>
+            <?php if (!$order['has_server'] && isset(\VnServer\Core\ModuleRegistry::classes()[$order['delivery_module'] ?? ''])): ?>
               <?php $fields = dirname(__DIR__, 3) . '/modules/' . $order['delivery_module'] . '/review_fields.php'; ?>
               <?php if (is_file($fields)): ?>
                 <details class="service-disclosure service-wide">

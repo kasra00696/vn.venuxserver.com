@@ -263,7 +263,6 @@ abstract class BaseServiceModule
         $res = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlCode = curl_errno($ch);
-        curl_close($ch);
 
         $diagnostic = ['http' => $httpCode, 'curl' => $curlCode];
         if ($res === false) {

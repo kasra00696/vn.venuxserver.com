@@ -99,7 +99,6 @@ final class Admin
         $resp = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlCode = curl_errno($ch);
-        curl_close($ch);
 
         $latency = round((microtime(true) - $startTime) * 1000);
 
@@ -158,7 +157,6 @@ final class Admin
         ]);
         $plansResp = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         $plans = [];
         if ($httpCode >= 200 && $httpCode < 400 && !empty($plansResp)) {
@@ -199,7 +197,6 @@ final class Admin
             CURLOPT_SSL_VERIFYHOST => 2
         ]);
         $storageResp = curl_exec($ch);
-        curl_close($ch);
         if (!empty($storageResp)) {
             $sData = json_decode($storageResp, true);
             if (!empty($sData['storage'])) {

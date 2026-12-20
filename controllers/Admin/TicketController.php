@@ -15,9 +15,21 @@ final class TicketController extends AdminController
         $statusFilter = is_string($_GET['status'] ?? null) ? trim($_GET['status']) : '';
         $deptFilter = is_string($_GET['department'] ?? null) ? trim($_GET['department']) : '';
 
+        $search = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 100) : '';
+        $customerId = filter_var($_GET['customer'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
         $sql = "SELECT t.*, s.server_name FROM `vn_tickets` t LEFT JOIN `vn_services` s ON t.service_id = s.id";
         [$scope, $params] = StaffAccess::ticketScope($account, 't.department');
         $where = [$scope];
+
+        if ($customerId) {
+            $where[] = 't.user_id = ?';
+            $params[] = $customerId;
+        }
+        if ($search !== '') {
+            $like = '%' . strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $where[] = "(t.ticket_number LIKE ? ESCAPE '!' OR t.subject LIKE ? ESCAPE '!' OR s.server_name LIKE ? ESCAPE '!')";
+            array_push($params, $like, $like, $like);
+        }
 
         if (!empty($statusFilter)) {
             $where[] = "t.status = ?";
@@ -45,7 +57,7 @@ final class TicketController extends AdminController
         ", $departmentParams);
 
         $adminSlug = $this->adminSlug;
-        require_once dirname(__DIR__, 2) . '/views/admin/tickets.php';
+        require dirname(__DIR__, 2) . '/views/admin/tickets.php';
     }
 
     public function ticketDetail(array $params): void

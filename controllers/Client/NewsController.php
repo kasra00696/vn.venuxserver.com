@@ -27,12 +27,14 @@ final class NewsController extends ClientController
     {
         $userId = !empty($_SESSION['venux_user']['id']) ? (int)$_SESSION['venux_user']['id'] : null;
         $currentUser = $_SESSION['venux_user'] ?? [];
-        $idOrSlug = $params['id'] ?? '';
+        $idOrSlug = (string)($params['id'] ?? '');
 
+        $numericId = ctype_digit($idOrSlug) ? $idOrSlug : null;
         $article = $this->db->fetchOne("
             SELECT * FROM `vn_news`
             WHERE (`id` = ? OR `slug` = ?) AND `is_published` = 1
-        ", [$idOrSlug, $idOrSlug]);
+            ORDER BY (`id` = ?) DESC LIMIT 1
+        ", [$numericId, $idOrSlug, $numericId]);
 
         if (!$article) {
             header('Location: /client/news');

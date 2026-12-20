@@ -107,7 +107,6 @@ final class Admin
         $resp = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
-        curl_close($ch);
 
         $latency = round((microtime(true) - $startTime) * 1000);
 
@@ -183,7 +182,6 @@ final class Admin
         $resp = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
-        curl_close($ch);
 
         if ($httpCode !== 200 || empty($resp)) {
             Router::json([
@@ -235,7 +233,6 @@ final class Admin
             ]
         ]);
         $locResp = curl_exec($ch);
-        curl_close($ch);
 
         $locations = [];
         if (!empty($locResp)) {

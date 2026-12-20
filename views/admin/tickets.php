@@ -2,12 +2,18 @@
 use VnServer\Core\PersianDate;
 
 $pageTitle = 'مدیریت تیکت‌های پشتیبانی | پنل ادمین';
-require_once __DIR__ . '/layout/header.php';
+require __DIR__ . '/layout/header.php';
 $adminSlug = $adminSlug ?? 'vx-manage-x79';
 
 $departments = $departments ?? [];
 $currentDept = $deptFilter;
 $currentStatus = $statusFilter;
+$filters = ['department' => $deptFilter, 'status' => $statusFilter, 'q' => $search, 'customer' => $customerId ?: ''];
+$paginationParams = array_filter($filters, static fn($value) => $value !== '');
+$ticketUrl = static function (array $changes) use ($filters, $adminSlug): string {
+    $query = http_build_query(array_filter($changes + $filters, static fn($value) => $value !== ''));
+    return htmlspecialchars('/' . $adminSlug . '/tickets' . ($query === '' ? '' : '?' . $query));
+};
 
 // ساخت نگاشت نام دپارتمان‌ها
 $deptMap = [];
@@ -52,6 +58,17 @@ foreach ($departments as $d) {
   <!-- Filters Container (Status + Departments) -->
   <div class="p-5 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
     
+    <form method="get" class="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="department" value="<?= htmlspecialchars($deptFilter) ?>">
+      <input type="hidden" name="status" value="<?= htmlspecialchars($statusFilter) ?>">
+      <label class="grow min-w-48 text-xs font-bold">شماره تیکت، موضوع یا نام سرور
+        <input type="search" class="panel-field" name="q" maxlength="100" value="<?= htmlspecialchars($search) ?>">
+      </label>
+      <label class="text-xs font-bold">شناسه مشتری
+        <input class="panel-field" type="number" min="1" name="customer" value="<?= $customerId ?: '' ?>">
+      </label>
+      <button class="panel-button">جستجو</button>
+    </form>
     <!-- Filter Row 1: تفکیک بر اساس دپارتمان (Department Filter) -->
     <div class="space-y-2">
       <div class="flex items-center justify-between">
@@ -59,7 +76,7 @@ foreach ($departments as $d) {
           <svg class="w-3.5 h-3.5 text-[var(--accent-vivid)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
           <span>فیلتر بر اساس دپارتمان:</span>
         </span>
-        <?php if (!empty($currentDept) || !empty($currentStatus)): ?>
+        <?php if ($paginationParams): ?>
           <a href="/<?= $adminSlug ?>/tickets" class="text-[11px] font-bold text-rose-500 hover:underline">
             &times; پاکسازی همه فیلترها
           </a>
@@ -67,7 +84,7 @@ foreach ($departments as $d) {
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <a href="/<?= $adminSlug ?>/tickets<?= $currentStatus ? ('?status=' . urlencode($currentStatus)) : '' ?>" 
+        <a href="<?= $ticketUrl(['department' => '']) ?>"
            class="px-3 py-1.5 rounded-xl border transition-colors <?= empty($currentDept) ? 'bg-[var(--accent-vivid)] text-white border-[var(--accent-vivid)] font-bold shadow-sm' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?>">
           همه دپارتمان‌ها
         </a>
@@ -75,10 +92,8 @@ foreach ($departments as $d) {
         <?php foreach ($departments as $dept): ?>
           <?php 
             $isDeptActive = ($currentDept === $dept['slug']); 
-            $urlParams = ['department' => $dept['slug']];
-            if ($currentStatus) $urlParams['status'] = $currentStatus;
           ?>
-          <a href="/<?= $adminSlug ?>/tickets?<?= http_build_query($urlParams) ?>" 
+          <a href="<?= $ticketUrl(['department' => $dept['slug']]) ?>"
              class="px-3 py-1.5 rounded-xl border transition-colors flex items-center gap-1.5 <?= $isDeptActive ? 'bg-[var(--accent-vivid)] text-white border-[var(--accent-vivid)] font-bold shadow-sm' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-vivid)]' ?>">
             <span><?= htmlspecialchars($dept['name']) ?></span>
             <?php if (!empty($dept['active_count'])): ?>
@@ -96,12 +111,7 @@ foreach ($departments as $d) {
       <span class="text-xs text-[var(--text-muted)] font-bold ml-1">وضعیت:</span>
       
       <?php 
-        $makeStatusUrl = function($st) use ($adminSlug, $currentDept) {
-          $p = [];
-          if ($currentDept) $p['department'] = $currentDept;
-          if ($st) $p['status'] = $st;
-          return '/' . $adminSlug . '/tickets' . ($p ? ('?' . http_build_query($p)) : '');
-        };
+        $makeStatusUrl = static fn(string $status) => $ticketUrl(['status' => $status]);
       ?>
 
       <a href="<?= $makeStatusUrl('') ?>" class="px-2.5 py-1 rounded-lg border transition-colors <?= empty($currentStatus) ? 'bg-[var(--text-primary)] text-[var(--bg-card)] font-bold' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]' ?>">همه وضعیت‌ها</a>
@@ -125,11 +135,11 @@ foreach ($departments as $d) {
       </div>
     <?php else: ?>
       <div class="overflow-x-auto">
-        <table class="w-full text-right text-xs">
+        <table class="w-full min-w-[48rem] text-right text-xs">
           <thead>
             <tr class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-semibold">
               <th class="pb-3 pr-2">شماره تیکت</th>
-              <th class="pb-3">کاربر (User ID)</th>
+              <th class="pb-3">شناسه مشتری</th>
               <th class="pb-3">موضوع درخواست</th>
               <th class="pb-3">دپارتمان</th>
               <th class="pb-3">وضعیت</th>
@@ -160,7 +170,7 @@ foreach ($departments as $d) {
                 </td>
 
                 <td class="py-3.5">
-                  <a href="/<?= $adminSlug ?>/tickets?department=<?= urlencode($tk['department']) ?>" class="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-vivid)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors inline-block text-[11px]">
+                  <a href="<?= $ticketUrl(['department' => $tk['department']]) ?>" class="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-vivid)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors inline-block text-[11px]">
                     <?= htmlspecialchars($deptDisplayName) ?>
                   </a>
                 </td>
@@ -199,6 +209,5 @@ foreach ($departments as $d) {
 $pagination = $window;
 $paginationKey = 'page';
 $paginationLabel = 'صفحه‌بندی';
-$paginationParams = array_filter(['department' => $deptFilter, 'status' => $statusFilter]);
 require dirname(__DIR__) . '/layout/pagination.php';
-require_once __DIR__ . '/layout/footer.php'; ?>
+require __DIR__ . '/layout/footer.php'; ?>

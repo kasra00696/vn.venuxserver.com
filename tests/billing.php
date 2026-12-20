@@ -54,8 +54,15 @@ register_shutdown_function(static function () use ($pdo, $name) {
     $pdo->exec("DROP DATABASE $name");
 });
 $pdo->exec("USE $name");
+$completed = false;
+register_shutdown_function(static function () use (&$completed) {
+    if (!$completed) {
+        fwrite(STDERR, "Billing suite ended before the final assertion. Check redirects and required PHP extensions.\n");
+        exit(1);
+    }
+});
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === [1,2,3,4,5,6,7,8,9,10,11,12,13,14] && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 16) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -258,9 +265,9 @@ check(substr_count($store, 'href="' . $groupPath . '"') === 1
     && str_contains($store, 'ساخت سرور سفارشی') && !str_contains($store, 'طراحی سرور دلخواه'),
     'Group card has a single custom order link and the generic menu entry is gone');
 $groupBuilder = renderPage($groupPath, $router->dispatch(...));
-check(str_contains($groupBuilder, 'name="product" value="custom-fixture-preset"')
+check(str_contains($groupBuilder, 'name="product_id" value="' . $preset . '"')
     && str_contains($groupBuilder, 'href="/client/store?group=custom-fixtures"')
-    && !str_contains($groupBuilder, 'another-group-preset'),
+    && !str_contains($groupBuilder, 'name="product_id" value="' . $otherPreset . '"'),
     'Group order form uses its own preset and links back to its group');
 $noBuilder = renderPage(SalesCatalog::customUrl('unknown-group'), $router->dispatch(...));
 check(http_response_code() === 404 && !str_contains($noBuilder, 'data-resource-quote'), 'Unknown group cannot fall back to another group');
@@ -372,3 +379,4 @@ check((new OrderDelivery($db, $bridge))->recordPayment($freeCustomOrder)
     && $db->fetchColumn('SELECT payment_method FROM vn_orders WHERE id = ?', [$freeCustomOrder]) === 'free'
     && (int)$db->fetchColumn('SELECT times_used FROM vn_discounts WHERE id = ?', [$customCouponId]) === 1,
     'Free custom order is queued without a gateway invoice and uses one coupon redemption');
+$completed = true;

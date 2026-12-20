@@ -1,6 +1,6 @@
 <?php
 $pageTitle = 'مشخصات من و تنظیمات حساب | پرتال مشتریان ونوکس';
-require_once __DIR__ . '/layout/header.php';
+require __DIR__ . '/layout/header.php';
 
 $displayName = $currentUser['display_name'] ?? $currentUser['username'] ?? '';
 $username    = $currentUser['username'] ?? '';
@@ -239,4 +239,4 @@ function togglePasswordVisibility(inputId, btn) {
 }
 </script>
 
-<?php require_once __DIR__ . '/layout/footer.php'; ?>
+<?php require __DIR__ . '/layout/footer.php'; ?>

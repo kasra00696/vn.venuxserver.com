@@ -43,6 +43,18 @@ $_SESSION['flash_success'] = '<admin notice>';
 $adminTickets = renderPage('/admin/tickets', (new Admin\TicketController())->tickets(...));
 check(str_contains($adminTickets, '&lt;admin notice&gt;') && !isset($_SESSION['flash_success'])
     && str_contains($adminTickets, '/assets/js/panel-theme.js'), 'shared admin messages and theme');
+$ticketList = (new Admin\TicketController())->tickets(...);
+$found = renderPage('/admin/tickets?customer=7&q=FIX&department=general', $ticketList);
+check(str_contains($found, "/admin/tickets/$ticketId\"") && str_contains($found, 'status=open&amp;department=general&amp;q=FIX&amp;customer=7'),
+    'ticket search retains customer and query when filtering status');
+foreach (['customer=8&q=help', 'q=%25', 'q=F_X'] as $filter) {
+    $missing = renderPage('/admin/tickets?' . $filter, $ticketList);
+    check(!str_contains($missing, "/admin/tickets/$ticketId\""), "ticket filters exclude nonmatches $filter");
+}
+$db->update('vn_admin_users', ['role'=>'support'], 'id = ?', [StaffAccess::userId()]);
+$restricted = renderPage('/admin/tickets?q=FIX&customer=7', $ticketList);
+check(!str_contains($restricted, "/admin/tickets/$ticketId\""), 'ticket search respects department access');
+$db->update('vn_admin_users', ['role'=>'full'], 'id = ?', [StaffAccess::userId()]);
 renderPage('/admin', (new Admin\DashboardController())->dashboard(...));
 $productName = 'Archived history fixture';
 $retiredProduct = ['name' => $productName, 'slug' => 'history-fixture'];
@@ -118,6 +130,16 @@ renderPage('/admin/services?q=demo', (new Admin\ServiceController())->services(.
 $queue = renderPage('/admin/services?tab=orders', (new Admin\ServiceController())->services(...));
 check(str_contains($queue, 'value="cancel-order"'), 'cancel control in admin queue');
 $db->update('vn_tickets', ['status' => 'answered'], 'id = ?', [$ticketId]);
+$openOrder = $db->fetchOne("SELECT id, order_number FROM vn_orders WHERE status = 'processing' LIMIT 1");
+$queueList = (new Admin\ServiceController())->services(...);
+$matchedQueue = renderPage('/admin/services?tab=orders&q=' . urlencode($openOrder['order_number']), $queueList);
+check(str_contains($matchedQueue, 'id="order-' . $openOrder['id'] . '"') && str_contains($matchedQueue, 'name="return_q"'),
+    'order search finds matching order and retains the query on actions');
+$invoiceNumber = $db->fetchColumn('SELECT invoice_number FROM vn_invoices WHERE order_id = ?', [$openOrder['id']]);
+$invoiceQueue = renderPage('/admin/services?tab=orders&q=' . urlencode($invoiceNumber), $queueList);
+check(str_contains($invoiceQueue, 'id="order-' . $openOrder['id'] . '"'), 'invoice search finds its open order');
+$emptyQueue = renderPage('/admin/services?tab=orders&q=%25', $queueList);
+check(!str_contains($emptyQueue, 'class="service-order"'), 'order search treats percent literally');
 $messages = renderPage("/admin/tickets/$ticketId?page=1", fn() => (new Admin\TicketController())->ticketDetail(['id'=>$ticketId]));
 check(str_contains($messages, 'message-51.') && !str_contains($messages, 'message-1.')
     && str_contains($messages, "/ticket-attachments/$staffReply?file=0")
@@ -214,8 +236,9 @@ $info = renderPage('/client/services/' . $oneTime, fn()=>(new Client\ServiceCont
 check(str_contains($info, 'id="cancel-service"'), 'customer cancellation after activation');
 check(str_contains($info, 'این سرویس تمدید دوره‌ای ندارد') && !str_contains($info,'تمدید خودکار از کیف پول'), 'one-time details');
 $cards = renderPage('/client/services', (new Client\ServiceController())->services(...));
-check(!str_contains($cards, "/client/services/$waiting?cancel=1") && str_contains($cards, "/client/services/$oneTime?cancel=1"),
-    'customer cancellation link only after activation');
+check(str_contains($cards, "href=\"/client/services/$waiting\"") && str_contains($cards, "href=\"/client/services/$oneTime\"")
+    && !str_contains($cards, '?cancel=1') && !\VnServer\Core\ServiceCancellation::customerAllowed($service($waiting) + ['cancel_policy'=>'cancel']),
+    'cards open service details and pending services are ineligible for cancellation');
 renderPage('/client/tickets', (new Client\TicketController())->tickets(...));
 $router = new \VnServer\Core\Router();
 require dirname(__DIR__) . '/routes/public.php';
@@ -225,6 +248,30 @@ require dirname(__DIR__) . '/routes/admin.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 \VnServer\Core\ClientSessions::refreshCurrent();
 $_SERVER['REQUEST_METHOD'] = 'GET';
+foreach (['accounts', 'config', 'servers', 'rates', 'customers', 'departments', 'os-templates', 'news'] as $section) {
+    $adminPage = renderPage("/admin/$section", $router->dispatch(...));
+    check(str_contains($adminPage, '<h1'), "admin heading $section");
+}
+$customerList = (new Admin\CustomerController())->customers(...);
+$longName = str_repeat('الف', 25);
+$db->insert('vn_users', ['id'=>9876, 'display_name'=>$longName, 'last_vnserver_login_at'=>'2026-01-01 10:00:00']);
+$customerPage = renderPage('/admin/customers?q=' . urlencode($longName), $customerList);
+check(str_contains($customerPage, '/admin/tickets?customer=9876') && str_contains($customerPage, 'tab=orders&amp;customer=9876'),
+    'long Persian customer search links to support and delivery');
+$noCustomers = renderPage('/admin/customers?q=%25', $customerList);
+check(!str_contains($noCustomers, 'customer=9876'), 'customer search treats percent literally');
+renderPage('/client/profile', $router->dispatch(...));
+$newTicket = renderPage('/client/tickets/new', $router->dispatch(...));
+check(str_contains($newTicket, 'name="attachments[]"'), 'ticket submission accepts attachments');
+$firstNews = $db->insert('vn_news', ['title'=>'First', 'slug'=>'first', 'content'=>'Earlier article']);
+$newsSlug = $firstNews . '-update';
+$newsId = $db->insert('vn_news', ['title'=>'Second', 'slug'=>$newsSlug, 'content'=>'Latest article']);
+$db->insert('vn_news', ['title'=>'Unpublished fixture', 'slug'=>'draft', 'content'=>'draft', 'is_published'=>0]);
+$newsIndex = renderPage('/client/news', $router->dispatch(...));
+check(str_contains($newsIndex, "/client/news/$newsId") && !str_contains($newsIndex, 'Unpublished fixture'), 'only published news appears');
+$newsPage = renderPage('/client/news/' . $newsSlug, $router->dispatch(...));
+check(str_contains($newsPage, 'Latest article') && (int)$db->fetchColumn('SELECT views_count FROM vn_news WHERE id = ?', [$newsId]) === 1,
+    'numeric prefix of news slug does not select an unrelated article');
 $older = renderPage("/client/tickets/$ticketId?page=2", $router->dispatch(...));
 check(str_contains($older, 'message-1.') && !str_contains($older, 'message-51.')
     && str_contains($older, "/ticket-attachments/$firstReply?file=0")
