@@ -130,7 +130,7 @@ final class TicketController extends AdminController
             }
             TicketAttachments::delete($attachments);
             if (!($error instanceof \DomainException)) {
-                error_log('Admin ticket reply failed: ' . get_class($error));
+                error_log('Admin ticket reply failed: ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
             }
             $_SESSION['flash_error'] = $error instanceof \DomainException ? $error->getMessage() : 'ثبت پاسخ یا پیوست انجام نشد.';
             header('Location: ' . $ticketUrl, true, 303);

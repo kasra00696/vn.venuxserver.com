@@ -110,6 +110,9 @@ final class TicketController extends ClientController
                 $this->db->rollBack();
             }
             TicketAttachments::delete($attachments);
+            if (!$error instanceof \DomainException) {
+                error_log('New ticket failed: ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
+            }
             $_SESSION['flash_error'] = $error instanceof \DomainException ? $error->getMessage() : 'ثبت پیام یا پیوست انجام نشد.';
             header('Location: ' . '/client/tickets/new', true, 303);
             exit;
@@ -237,6 +240,9 @@ final class TicketController extends ClientController
                 $this->db->rollBack();
             }
             TicketAttachments::delete($attachments);
+            if (!$error instanceof \DomainException) {
+                error_log('Customer ticket reply failed: ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
+            }
             $_SESSION['flash_error'] = $error instanceof \DomainException ? $error->getMessage() : 'ثبت پیام یا پیوست انجام نشد.';
             header('Location: ' . '/client/tickets/' . $ticketId, true, 303);
             exit;

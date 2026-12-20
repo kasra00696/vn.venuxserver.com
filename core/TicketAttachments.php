@@ -79,7 +79,7 @@ final class TicketAttachments
         }
         if (!$files) return [];
 
-        $mime = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = class_exists(\finfo::class) ? new \finfo(FILEINFO_MIME_TYPE) : null;
         foreach ($files as &$file) {
             if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
                 throw new \DomainException('حجم یکی از فایل‌ها از سقف بارگذاری سرور بیشتر است.');
@@ -94,7 +94,8 @@ final class TicketAttachments
             }
             $name = basename(str_replace('\\', '/', $file['name']));
             $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-            if (!isset(self::MIME_TYPES[$extension]) || $mime->file($file['temp']) !== self::MIME_TYPES[$extension]) {
+            $expectedMime = self::MIME_TYPES[$extension] ?? null;
+            if ($expectedMime === null || !self::matchesType($file['temp'], $expectedMime, $mime)) {
                 throw new \DomainException('نوع یکی از فایل‌های پیوست پشتیبانی نمی‌شود.');
             }
             $file['stored'] = 'att_' . bin2hex(random_bytes(16)) . '.' . $extension;
@@ -119,6 +120,53 @@ final class TicketAttachments
             throw $error;
         }
         return $stored;
+    }
+
+    private static function matchesType(string $path, string $mime, ?\finfo $fileInfo): bool
+    {
+        if ($fileInfo !== null) {
+            return $fileInfo->file($path) === $mime;
+        }
+        if (str_starts_with($mime, 'image/')) {
+            return (@getimagesize($path)['mime'] ?? null) === $mime;
+        }
+
+        $sample = file_get_contents($path, false, null, 0, 8192);
+        if ($sample === false) {
+            return false;
+        }
+        if ($mime === 'text/plain' && strlen($sample) === 8192 && filesize($path) > 8192) {
+            $sample = preg_replace('/[\xC2-\xF4][\x80-\xBF]{0,2}$/D', '', $sample);
+        }
+        return match ($mime) {
+            'application/pdf' => preg_match('/^%PDF-[12]\.\d(?:\r|\n)/', $sample) === 1,
+            'application/zip' => self::isZip($path, $sample),
+            'text/plain' => preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $sample) === 0
+                && preg_match('//u', $sample) === 1,
+            default => false,
+        };
+    }
+
+    private static function isZip(string $path, string $sample): bool
+    {
+        if (class_exists(\ZipArchive::class)) {
+            $zip = new \ZipArchive();
+            if ($zip->open($path, \ZipArchive::RDONLY | \ZipArchive::CHECKCONS) !== true) {
+                return false;
+            }
+            $zip->close();
+            return true;
+        }
+        if (!str_starts_with($sample, "PK\x03\x04") && !str_starts_with($sample, "PK\x05\x06")) {
+            return false;
+        }
+        // The end record is within the last 22 bytes plus a ZIP comment of up to 65,535 bytes.
+        $tail = file_get_contents($path, false, null, max(0, filesize($path) - 65557));
+        if ($tail === false || ($end = strrpos($tail, "PK\x05\x06")) === false || strlen($tail) - $end < 22) {
+            return false;
+        }
+        $commentLength = unpack('vlength', $tail, $end + 20)['length'];
+        return strlen($tail) - $end === 22 + $commentLength;
     }
 
     public static function delete(array $files): void
