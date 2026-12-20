@@ -11,7 +11,7 @@ final class ServicePage extends \VnServer\Core\ServicePage
         $hasVpsDashboard = $moduleInstance instanceof VirtualizorModule
             && $service['status'] === 'active' && (int)($service['server_identifier'] ?? 0) > 0;
         $vpsTab = $hasVpsDashboard ? ($_GET['tab'] ?? '') : '';
-        $vpsPanelUrl = $hasVpsDashboard ? $moduleInstance->enduserPanelUrl($service) : null;
+        $vpsPanelUrl = $vpsTab === 'virtualizor' ? $moduleInstance->enduserPanelUrl($service) : null;
         $vpsConfig = $vpsTab === 'settings' ? $this->vpsConfig($service) : [];
         $reinstallAllowed = !empty($vpsConfig['allow_reinstall']);
         $osTemplates = $vpsTab === 'settings' && $reinstallAllowed
@@ -28,6 +28,16 @@ final class ServicePage extends \VnServer\Core\ServicePage
     public function action(BaseServiceModule $moduleInstance, array $service, int $userId, string $action): void
     {
         $serviceId = (int)$service['id'];
+        if ($action === 'panel' && $moduleInstance instanceof VirtualizorModule) {
+            header('Cache-Control: no-store');
+            session_write_close();
+            try {
+                $result = $moduleInstance->panelRequest($service, $_POST);
+            } catch (\InvalidArgumentException $exception) {
+                Router::json(['error' => ['Unsupported panel action']], 422);
+            }
+            Router::json($result ?? ['error' => ['Panel unavailable']], $result === null ? 502 : 200);
+        }
         if ($action === 'metrics' && $moduleInstance instanceof VirtualizorModule) {
             header('Cache-Control: no-store');
             session_write_close();

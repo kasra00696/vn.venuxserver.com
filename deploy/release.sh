@@ -75,6 +75,9 @@ rollback() {
 }
 
 # Migrations are additive. Keep the previous application usable on a failed publish.
+if [[ -f modules/virtualizor/VirtualizorModule.php ]]; then
+    "$php_bin" deploy/virtualizor-ui.php "$state" "$dest/assets"
+fi
 VNSERVER_CONFIG_DIR="${VNSERVER_CONFIG_DIR:-$dest/config}" "$php_bin" cron/migrate.php
 trap rollback EXIT
 (umask 022 && rsync -r --delay-updates --from0 --files-from="$manifest" -- ./ "$dest/")

@@ -22,7 +22,66 @@
           sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads"
           class="min-h-[75vh] w-full rounded-xl border border-[var(--border-subtle)]"></iframe>
       <?php else: ?>
-        <p class="text-sm text-[var(--text-secondary)]">نشانی HTTPS پنل کاربری Virtualizor برای این نود تنظیم نشده است.</p>
+        <p id="panel-state" role="status" class="text-sm text-[var(--text-secondary)]">در حال اتصال به Virtualizor…</p>
+        <iframe id="virtualizor-panel" title="پنل کاربری Virtualizor" sandbox="allow-scripts"
+                referrerpolicy="no-referrer" class="w-full rounded-xl" style="height: max(80vh, 760px)"></iframe>
+        <script>
+        (() => {
+          const frame = document.getElementById('virtualizor-panel');
+          const state = document.getElementById('panel-state');
+          const timeout = setTimeout(() => {
+            state.textContent = 'بارگذاری پنل طول کشید. صفحه را دوباره بارگذاری کنید.';
+          }, 30000);
+          function connect(event) {
+            if (event.source !== frame.contentWindow || event.origin !== 'null'
+                || event.data !== 'virtualizor-ready' || !event.ports[0]) return;
+            window.removeEventListener('message', connect);
+            event.ports[0].onmessage = async ({ data, ports }) => {
+              if (data?.settings === true) {
+                location.assign('<?= $servicePath ?>?tab=settings');
+                return;
+              }
+              const reply = ports[0];
+              if (!reply || typeof data !== 'string') return;
+              try {
+                const query = new URLSearchParams(data);
+                const action = query.get('act');
+                if (['start', 'stop', 'poweroff', 'restart'].includes(action)
+                    && !confirm('فرمان ' + action + ' برای این سرور اجرا شود؟')) {
+                  reply.postMessage({ status: 200, body: { error: ['Cancelled'] } });
+                  return;
+                }
+                const response = await fetch('<?= $servicePath ?>/action/panel', {
+                  method: 'POST',
+                  headers: { 'X-CSRF-Token': <?= json_encode(\VnServer\Core\Csrf::token()) ?>, Accept: 'application/json' },
+                  body: new URLSearchParams([...query].filter(([key]) =>
+                    ['stats', 'page', 'show', 'customDates', 'do'].includes(key)).concat([['act', action]])),
+                  signal: AbortSignal.timeout(25000)
+                });
+                if (!response.ok) throw new Error(String(response.status));
+                const body = await response.json();
+                if (action === 'vpsmanage' && !query.has('stats')) {
+                  clearTimeout(timeout);
+                  state.hidden = true;
+                }
+                reply.postMessage({ status: 200, body });
+              } catch (error) {
+                clearTimeout(timeout);
+                state.hidden = false;
+                state.textContent = error.message === '422'
+                  ? 'این عملیات در پنل داخلی فعال نیست. برای تغییرات سرور از تب تنظیمات سرور استفاده کنید.'
+                  : 'اتصال به پنل کاربری Virtualizor برقرار نشد. صفحه را دوباره بارگذاری کنید.';
+                reply.postMessage({ status: 503 });
+              } finally {
+                reply.close();
+              }
+            };
+          }
+          window.addEventListener('message', connect);
+          const theme = document.documentElement.dataset.theme === 'navy' ? 'dark' : 'light';
+          frame.src = '/assets/virtualizor-51cd0930/index.html?theme=' + theme + '#act=vpsmanage';
+        })();
+        </script>
       <?php endif; ?>
     </section>
   <?php elseif ($vpsTab === 'settings'): ?>
