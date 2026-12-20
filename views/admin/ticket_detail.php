@@ -45,7 +45,7 @@ $adminSlug = $adminSlug ?? 'vx-manage-x79';
       <?= \VnServer\Core\Csrf::field() ?>
       <div class="space-y-1.5">
         <label class="font-bold text-[var(--text-primary)] block">متن پاسخ رسمی:</label>
-        <textarea name="message" aria-label="متن پاسخ" rows="2" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="متن پاسخ را بنویسید..." required></textarea>
+        <textarea name="message" aria-label="متن پاسخ" rows="2" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="متن پاسخ را بنویسید..."></textarea>
       </div>
 
       <?php $staffUpload = true; require dirname(__DIR__) . '/layout/ticket-attachment-input.php'; ?>

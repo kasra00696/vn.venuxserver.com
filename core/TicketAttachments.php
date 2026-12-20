@@ -18,6 +18,44 @@ final class TicketAttachments
         return '.' . implode(',.', array_keys(self::MIME_TYPES));
     }
 
+    public static function uploadLimit(bool $staff): int
+    {
+        $serverLimit = self::iniBytes('upload_max_filesize');
+        if ($staff) {
+            return max(0, $serverLimit);
+        }
+        return $serverLimit > 0 ? min($serverLimit, self::CUSTOMER_MAX_BYTES) : self::CUSTOMER_MAX_BYTES;
+    }
+
+    public static function postLimit(): int
+    {
+        return self::iniBytes('post_max_size');
+    }
+
+    public static function checkPostSize(): void
+    {
+        $limit = self::postLimit();
+        if ($limit > 0 && !$_POST && !$_FILES && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > $limit) {
+            http_response_code(413);
+            header('Content-Type: text/plain; charset=UTF-8');
+            exit('حجم کل درخواست از سقف بارگذاری سرور بیشتر است. فایل‌های کمتری یا فایل‌های کوچک‌تری انتخاب کنید و دوباره بفرستید.');
+        }
+    }
+
+    private static function iniBytes(string $setting): int
+    {
+        $value = trim((string)ini_get($setting));
+        if (function_exists('ini_parse_quantity')) {
+            return ini_parse_quantity($value);
+        }
+        return (int)$value * match (strtolower(substr($value, -1))) {
+            'g' => 1024 ** 3,
+            'm' => 1024 ** 2,
+            'k' => 1024,
+            default => 1,
+        };
+    }
+
     public static function store(bool $staff = false): array
     {
         $upload = $_FILES['attachments'] ?? $_FILES['attachment'] ?? [];
@@ -43,6 +81,9 @@ final class TicketAttachments
 
         $mime = new \finfo(FILEINFO_MIME_TYPE);
         foreach ($files as &$file) {
+            if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
+                throw new \DomainException('حجم یکی از فایل‌ها از سقف بارگذاری سرور بیشتر است.');
+            }
             if ($file['error'] !== UPLOAD_ERR_OK || !is_string($file['name']) ||
                 !is_string($file['temp']) || !is_uploaded_file($file['temp']) ||
                 !is_int($file['size']) || $file['size'] < 1) {

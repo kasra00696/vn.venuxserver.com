@@ -60,7 +60,7 @@ require_once __DIR__ . '/layout/header.php';
       <form action="/client/tickets/<?= (int)$ticket['id'] ?>/reply" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
           <?= \VnServer\Core\Csrf::field() ?>
         <div class="space-y-1.5">
-          <textarea name="message" aria-label="متن پاسخ" rows="2" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="پاسخ خود را بنویسید..." required></textarea>
+          <textarea name="message" aria-label="متن پاسخ" rows="2" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="پاسخ خود را بنویسید..."></textarea>
         </div>
 
         <?php require dirname(__DIR__) . '/layout/ticket-attachment-input.php'; ?>

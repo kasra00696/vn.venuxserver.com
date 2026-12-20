@@ -88,6 +88,7 @@ final class TicketController extends AdminController
 
     public function replyTicket(array $params): void
     {
+        TicketAttachments::checkPostSize();
         $account = $this->requireAdminAuth(true);
         [$scope, $scopeParams] = StaffAccess::ticketScope($account, 'department');
         $ticketId = (int)($params['id'] ?? 0);
@@ -95,7 +96,7 @@ final class TicketController extends AdminController
         $status = $_POST['status'] ?? 'answered';
         $ticketUrl = '/' . $this->adminSlug . '/tickets/' . $ticketId;
 
-        if ($message === '' || strlen($message) > 16000 || !in_array($status, ['open', 'answered', 'closed'], true)) {
+        if (strlen($message) > 16000 || !in_array($status, ['open', 'answered', 'closed'], true)) {
             $_SESSION['flash_error'] = 'متن یا وضعیت پاسخ معتبر نیست.';
             header('Location: ' . $ticketUrl, true, 303);
             exit;
@@ -111,6 +112,9 @@ final class TicketController extends AdminController
                 return;
             }
             $attachments = TicketAttachments::store(staff: true);
+            if ($message === '' && !$attachments) {
+                throw new \DomainException('متن پاسخ را وارد کنید یا فایل پیوست کنید.');
+            }
             $this->db->insert('vn_ticket_replies', [
                 'ticket_id' => $ticketId,
                 'user_id' => (int)$account['id'],

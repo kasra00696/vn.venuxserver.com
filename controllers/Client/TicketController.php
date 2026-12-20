@@ -52,6 +52,7 @@ final class TicketController extends ClientController
     public function submitNewTicket(): void
     {
         $userId = $this->requireAuth();
+        TicketAttachments::checkPostSize();
         \VnServer\Core\Csrf::check();
 
         $subject    = (is_string($_POST['subject'] ?? null) ? trim($_POST['subject']) : '');
@@ -59,8 +60,8 @@ final class TicketController extends ClientController
         $serviceId  = !empty($_POST['service_id']) ? (int)$_POST['service_id'] : null;
         $message    = (is_string($_POST['message'] ?? null) ? trim($_POST['message']) : '');
 
-        if ($subject === '' || strlen($subject) > 255 || $message === '' || strlen($message) > 16000) {
-            $_SESSION['flash_error'] = 'عنوان و متن تیکت نمی‌تواند خالی باشد.';
+        if ($subject === '' || strlen($subject) > 255 || strlen($message) > 16000) {
+            $_SESSION['flash_error'] = 'عنوان یا طول متن تیکت معتبر نیست.';
             header('Location: /client/tickets/new');
             exit;
         }
@@ -75,6 +76,9 @@ final class TicketController extends ClientController
         $attachments = [];
         try {
             $attachments = TicketAttachments::store();
+            if ($message === '' && !$attachments) {
+                throw new \DomainException('متن تیکت را وارد کنید یا فایل پیوست کنید.');
+            }
             $this->db->beginTransaction();
 
         $today = new \DateTimeImmutable('today', new \DateTimeZone('Asia/Tehran'));
@@ -186,6 +190,7 @@ final class TicketController extends ClientController
     public function replyTicket(array $params): void
     {
         $userId = $this->requireAuth();
+        TicketAttachments::checkPostSize();
         \VnServer\Core\Csrf::check();
         $ticketId = (int)($params['id'] ?? 0);
         if (!$this->db->fetchOne("SELECT id FROM vn_tickets WHERE id = ? AND user_id = ? AND status <> 'closed'", [$ticketId, $userId])) {
@@ -194,8 +199,8 @@ final class TicketController extends ClientController
         }
         $message = (is_string($_POST['message'] ?? null) ? trim($_POST['message']) : '');
 
-        if ($message === '' || strlen($message) > 16000) {
-            $_SESSION['flash_error'] = 'متن پاسخ نمی‌تواند خالی باشد.';
+        if (strlen($message) > 16000) {
+            $_SESSION['flash_error'] = 'متن پاسخ بیش از حد طولانی است.';
             header('Location: /client/tickets/' . $ticketId);
             exit;
         }
@@ -203,6 +208,9 @@ final class TicketController extends ClientController
         $attachments = [];
         try {
             $attachments = TicketAttachments::store();
+            if ($message === '' && !$attachments) {
+                throw new \DomainException('متن پاسخ را وارد کنید یا فایل پیوست کنید.');
+            }
             $this->db->beginTransaction();
             if (!$this->db->fetchOne("SELECT id FROM vn_tickets WHERE id = ? AND user_id = ? AND status <> 'closed' FOR UPDATE", [$ticketId, $userId])) {
                 throw new \DomainException('تیکت برای پاسخ‌گویی در دسترس نیست.');

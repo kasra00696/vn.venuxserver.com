@@ -70,7 +70,7 @@ $selectedServiceId = !empty($_GET['service_id']) ? (int)$_GET['service_id'] : nu
       <!-- Message -->
       <div class="space-y-1.5">
         <label for="ticket-body" class="font-bold text-[var(--text-primary)] block">متن پیام و توضیحات کامل:</label>
-        <textarea id="ticket-body" name="message" rows="6" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="لطفاً شرح کامل مشکل یا درخواست خود را به همراه جزئیات وارد فرمایید..." required></textarea>
+        <textarea id="ticket-body" name="message" rows="6" class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-vivid)] text-[var(--text-primary)] text-xs leading-relaxed placeholder:text-[var(--text-muted)]" placeholder="لطفاً شرح کامل مشکل یا درخواست خود را به همراه جزئیات وارد فرمایید..."></textarea>
       </div>
 
       <?php require dirname(__DIR__) . '/layout/ticket-attachment-input.php'; ?>

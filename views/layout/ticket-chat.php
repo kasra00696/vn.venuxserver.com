@@ -31,7 +31,9 @@ $chatUrl = ($chatForStaff ? '/' . $adminSlug : '/client') . '/tickets/' . (int)$
         <strong><?= $sender ?></strong>
         <time dir="ltr"><?= PersianDate::display($reply['created_at'], 'H:i:s') ?></time>
       </header>
-      <div class="vn-ticket-message-text" dir="auto"><?= htmlspecialchars($reply['message']) ?></div>
+      <?php if ($reply['message'] !== ''): ?>
+        <div class="vn-ticket-message-text" dir="auto"><?= htmlspecialchars($reply['message']) ?></div>
+      <?php endif; ?>
       <?php require __DIR__ . '/ticket-attachment-list.php'; ?>
     </article>
   <?php endforeach; ?>
