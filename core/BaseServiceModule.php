@@ -9,6 +9,22 @@ namespace VnServer\Core;
 abstract class BaseServiceModule
 {
     public const LABEL = 'ماژول';
+    /** Extra keys in module_data that must be encrypted at rest. */
+    public const CREDENTIAL_FIELDS = [];
+    /** Client buttons explicitly allowed in the staff service panel, keyed by action. */
+    public const ADMIN_ACTIONS = [];
+
+    final public function adminActions(array $service): array
+    {
+        $buttons = [];
+        foreach ($this->getClientActions($service) as $item) {
+            $action = $item['action'] ?? '';
+            if (($item['type'] ?? '') === 'button' && preg_match('/^[a-z][a-z0-9_]{0,43}$/D', $action)) {
+                $buttons[$action] = true;
+            }
+        }
+        return array_intersect_key(static::ADMIN_ACTIONS, $buttons);
+    }
     public const HTTP_PORT = 80;
     public const HTTPS_PORT = 443;
     public const KEY_LABEL = 'کلید API';

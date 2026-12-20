@@ -2,7 +2,6 @@
 
 namespace VnServer\Core;
 
-
 final class ModuleRegistry
 {
     public function __construct(private Database $db) {}
@@ -12,17 +11,25 @@ final class ModuleRegistry
         static $modules;
         if ($modules !== null) return $modules;
         $modules = [];
+        $duplicates = [];
         foreach (glob(dirname(__DIR__) . '/modules/*/module.json') ?: [] as $manifest) {
             $directory = basename(dirname($manifest));
             $metadata = json_decode(file_get_contents($manifest), true);
-            if (!is_array($metadata)) continue;
+            if (!is_array($metadata) || ($metadata['enabled'] ?? true) !== true) continue;
             $slug = $metadata['slug'] ?? $directory;
             if (!is_string($slug)) continue;
-            if (!preg_match('/^[a-z][a-z0-9_]{0,49}$/D', $slug)) continue;
+            if (!preg_match('/^[a-z][a-z0-9_-]{0,49}$/D', $slug) || in_array($slug, ['manual', 'none'], true)) continue;
+            if (isset($modules[$slug]) || isset($duplicates[$slug])) {
+                unset($modules[$slug]);
+                $duplicates[$slug] = true;
+                error_log("Duplicate infrastructure module identifier: $slug");
+                continue;
+            }
             $name = ucfirst($directory);
             $driver = $metadata['driver'] ?? ('VnServer\\Modules\\' . $name . '\\' . $name . 'Module');
-            if (is_string($driver) && is_subclass_of($driver, BaseServiceModule::class)) {
-                $modules[$slug] ??= array_replace($metadata, ['driver' => $driver]);
+            if (is_string($driver) && is_subclass_of($driver, BaseServiceModule::class)
+                && (new \ReflectionClass($driver))->isInstantiable()) {
+                $modules[$slug] = array_replace($metadata, ['driver' => $driver, 'directory' => dirname($manifest)]);
             }
         }
         return $modules;
@@ -34,9 +41,23 @@ final class ModuleRegistry
         return $classes ??= array_map(static fn(array $manifest) => $manifest['driver'], self::manifests());
     }
 
+    public static function adminClass(string $slug): ?string
+    {
+        $class = self::component($slug, 'Admin');
+        if (!$class || !defined($class . '::REQUIRES_SECRET')) return null;
+        $required = ['config', 'activate', 'retry', 'portError', 'test'];
+        return array_diff($required, get_class_methods($class)) ? null : $class;
+    }
+
+    public static function manageable(): array
+    {
+        static $classes;
+        return $classes ??= array_filter(self::classes(), self::adminClass(...), ARRAY_FILTER_USE_KEY);
+    }
+
     public static function defaultSlug(): string
     {
-        $modules = self::manifests();
+        $modules = array_intersect_key(self::manifests(), self::manageable());
         foreach ($modules as $slug => $metadata) {
             if (!empty($metadata['default'])) {
                 return $slug;
@@ -48,7 +69,8 @@ final class ModuleRegistry
     public static function label(string $slug): string
     {
         $metadata = self::manifests()[$slug] ?? null;
-        return $metadata ? ($metadata['label'] ?? $metadata['driver']::LABEL) : ($slug === 'manual' ? 'تحویل دستی' : $slug);
+        if (!$metadata) return $slug === 'manual' ? 'تحویل دستی' : $slug;
+        return is_string($metadata['label'] ?? null) ? $metadata['label'] : $metadata['driver']::LABEL;
     }
 
     public static function component(string $slug, string $component): ?string
@@ -57,12 +79,31 @@ final class ModuleRegistry
         if (!$metadata) return null;
         $driver = $metadata['driver'];
         $class = $metadata[$component] ?? (substr($driver, 0, strrpos($driver, '\\') + 1) . $component);
-        return is_string($class) && class_exists($class) ? $class : null;
+        return is_string($class) && class_exists($class) && (new \ReflectionClass($class))->isInstantiable() ? $class : null;
+    }
+
+    public static function requiresCheckout(string $slug): bool
+    {
+        return isset(self::manifests()[$slug]['Checkout']);
+    }
+
+    public static function reviewFields(string $slug): ?string
+    {
+        $directory = self::manifests()[$slug]['directory'] ?? null;
+        if (!$directory) return null;
+        $path = $directory . '/review_fields.php';
+        return is_file($path) ? $path : null;
+    }
+
+    public static function defaultPort(string $slug, bool $ssl): int
+    {
+        $driver = self::classes()[$slug] ?? null;
+        return $driver ? (int)($ssl ? $driver::HTTPS_PORT : $driver::HTTP_PORT) : 0;
     }
 
     public function admin(string $slug): ?object
     {
-        $class = self::component($slug, 'Admin');
+        $class = self::adminClass($slug);
         return $class ? new $class($this->db) : null;
     }
 
@@ -76,6 +117,7 @@ final class ModuleRegistry
     {
         $id = (int)($product['server_id'] ?? 0);
         $module = $product['module'];
+        if (!isset(self::classes()[$module])) return null;
         return $id > 0
             ? $this->db->fetchOne("SELECT * FROM vn_module_servers WHERE id = ? AND module = ? AND status = 'active'", [$id, $module])
             : $this->db->fetchOne("SELECT * FROM vn_module_servers WHERE module = ? AND status = 'active' ORDER BY id DESC LIMIT 1", [$module]);
@@ -83,6 +125,7 @@ final class ModuleRegistry
 
     public function forService(array $service): ?BaseServiceModule
     {
+        if (!isset(self::classes()[$service['module']])) return null;
         $target = $this->db->fetchOne(
             'SELECT * FROM vn_module_servers WHERE id = ? AND module = ?',
             [$service['module_server_id'] ?? 0, $service['module']]

@@ -130,6 +130,7 @@ final class StoreController extends ClientController
             $baseProduct = $product;
             $fields = $options;
         }
+        $needsHostname = $baseProduct && \VnServer\Core\ModuleCheckout::for($baseProduct['module'], $this->db)::NEEDS_HOSTNAME;
         if (!$baseProduct) {
             http_response_code(404);
         }

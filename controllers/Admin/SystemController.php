@@ -113,7 +113,9 @@ final class SystemController extends AdminController
         $params = [];
         if ($filter === 'modules') {
             $params = array_merge(['module'], array_keys(\VnServer\Core\ModuleRegistry::classes()));
-            $sql .= ' WHERE channel IN (' . implode(',', array_fill(0, count($params), '?')) . ')';
+            $sql .= ' WHERE channel IN (' . implode(',', array_fill(0, count($params), '?')) . ')
+                OR channel IN (SELECT module FROM vn_module_servers)
+                OR channel IN (SELECT module FROM vn_services)';
         } elseif ($filter === 'cron') {
             $sql .= " WHERE `channel` = 'cron'";
         } elseif ($filter === 'errors') {

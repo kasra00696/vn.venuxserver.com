@@ -1,5 +1,8 @@
 <?php
 use VnServer\Core\PersianDate;
+use VnServer\Core\ModuleRegistry;
+
+$serverModules = ModuleRegistry::manageable();
 
 $pageTitle = 'مدیریت سرورها و نودهای ماژول | پنل ادمین';
 require_once __DIR__ . '/layout/header.php';
@@ -30,10 +33,14 @@ unset($_SESSION['flash_error']);
         </p>
       </div>
 
+      <?php if (!$serverModules): ?>
+        <p role="status">ماژول قابل مدیریت نصب نشده است.</p>
+      <?php else: ?>
       <button type="button" onclick="openNewServerModal()" class="px-4 py-2 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer self-start sm:self-auto">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
         <span>افزودن سرور / نود جدید</span>
       </button>
+      <?php endif; ?>
     </div>
   </div>
 
@@ -73,9 +80,9 @@ unset($_SESSION['flash_error']);
 
         <div class="space-y-1.5">
           <label class="font-bold text-[var(--text-primary)] block">نوع ماژول زیرساخت:</label>
-          <select name="module" id="srv-module-select" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="adjustDefaultPorts(this.value)">
-<?php foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $moduleClass): ?>
-              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
+          <select name="module" id="srv-module-select" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="adjustDefaultPorts()">
+            <?php foreach ($serverModules as $moduleSlug => $moduleClass): ?>
+              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-requires-secret="<?= ModuleRegistry::adminClass($moduleSlug)::REQUIRES_SECRET ? '1' : '0' ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
             <?php endforeach; ?>
           </select>
         </div>
@@ -87,7 +94,7 @@ unset($_SESSION['flash_error']);
 
         <div class="space-y-1.5">
           <label class="font-bold text-[var(--text-primary)] block">پورت اتصال (Port):</label>
-          <input type="number" name="port" id="srv-port" value="4085" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" required>
+          <input type="number" name="port" id="srv-port" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" required>
         </div>
 
         <div class="space-y-1.5">
@@ -163,10 +170,11 @@ unset($_SESSION['flash_error']);
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
         </div>
         <h4 class="text-sm font-bold text-[var(--text-primary)]">هنوز سروری تعریف نشده است</h4>
-        <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">جهت تحویل خودکار سرورها، مشخصات اتصال ویتوالیژور یا پتروداکتیل را اضافه نمایید.</p>
+        <?php if ($serverModules): ?>
         <button type="button" onclick="openNewServerModal()" class="px-4 py-2 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 inline-flex items-center gap-1.5 shadow-sm">
           <span>افزودن اولین سرور</span>
         </button>
+        <?php endif; ?>
       </div>
     <?php else: ?>
       <div class="overflow-x-auto">
@@ -186,7 +194,7 @@ unset($_SESSION['flash_error']);
             <?php foreach ($servers as $srv): 
               $hasServices = ((int)($srv['services_count'] ?? 0) > 0);
               $hasProducts = ((int)($srv['products_count'] ?? 0) > 0);
-              $isLocked = ($hasServices || $hasProducts);
+              $isLocked = $hasServices || $hasProducts || $srv['groups_count'] > 0;
             ?>
               <tr class="hover:bg-[var(--bg-surface)]/60 transition-colors" id="server-row-<?= (int)$srv['id'] ?>">
                 <td class="py-3.5 pr-2 font-mono font-bold text-[var(--text-muted)]">
@@ -207,7 +215,7 @@ unset($_SESSION['flash_error']);
 
                 <td class="py-3.5">
                   <span class="px-2.5 py-0.5 vn-badge text-[10px] font-bold bg-cyan-500/10 text-cyan-600 border border-cyan-500/20">
-                    <?= htmlspecialchars($srv['module']) ?>
+                    <?= htmlspecialchars(ModuleRegistry::label($srv['module'])) ?>
                   </span>
                 </td>
 
@@ -219,7 +227,7 @@ unset($_SESSION['flash_error']);
                   <div class="flex flex-col gap-0.5 font-mono text-[11px]">
                     <span>ظرفیت: <strong><?= (int)$srv['current_accounts'] ?></strong> / <?= (int)$srv['max_accounts'] ?></span>
                     <span class="text-[10px] text-[var(--text-muted)] font-sans">
-                      <?= (int)($srv['services_count'] ?? 0) ?> سرویس فعال | <?= (int)($srv['products_count'] ?? 0) ?> پلن
+                      <?= (int)($srv['services_count'] ?? 0) ?> سرویس | <?= (int)$srv['products_count'] ?> پلن | <?= (int)$srv['groups_count'] ?> گروه
                     </span>
                   </div>
                 </td>
@@ -239,10 +247,12 @@ unset($_SESSION['flash_error']);
                 <td class="py-3.5 pl-2 text-left">
                   <div class="flex items-center justify-end gap-1.5">
                     
-                    <!-- Edit Button -->
+                    <?php if (!isset($serverModules[$srv['module']])): ?>
+                      <span role="status">ماژول مدیریت در دسترس نیست</span>
+                    <?php else: ?>
                     <button type="button" 
                             class="px-3 py-1 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500 text-sky-400 hover:text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
-                            onclick='editServer(<?= json_encode($srv, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>)'>
+                            onclick='editServer(<?= json_encode(array_diff_key($srv, ['api_secret' => true, 'api_key' => true]), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>)'>
                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                       <span>ویرایش</span>
                     </button>
@@ -252,10 +262,11 @@ unset($_SESSION['flash_error']);
                       تست اتصال
                     </button>
 
+                    <?php endif; ?>
                     <!-- Delete Button or Lock Indicator -->
                     <?php if ($isLocked): ?>
                       <button type="button" 
-                              onclick="alert('امکان حذف این سرور وجود ندارد!\nدلیل: <?= (int)($srv['services_count'] ?? 0) ?> سرویس فعال و <?= (int)($srv['products_count'] ?? 0) ?> محصول به این سرور متصل هستند.');" 
+                              onclick="alert('امکان حذف این سرور وجود ندارد!\nدلیل: <?= (int)($srv['services_count'] ?? 0) ?> سرویس، <?= (int)$srv['groups_count'] ?> گروه و <?= (int)$srv['products_count'] ?> محصول به این سرور متصل هستند.');"
                               class="px-2.5 py-1 rounded-xl border border-slate-700 bg-slate-800/60 text-slate-400 text-xs font-bold cursor-pointer flex items-center gap-1 opacity-70 hover:opacity-100" 
                               title="سرور دارای سرویس فعال است و غیرقابل حذف می‌باشد">
                         <svg class="w-3 h-3 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
@@ -288,16 +299,13 @@ function openNewServerModal() {
   document.getElementById('srv-id').value = '';
   document.getElementById('srv-name').value = '';
   document.getElementById('srv-module-select').value = <?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>;
-  adjustDefaultPorts(<?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>);
   document.getElementById('srv-hostname').value = '';
-  document.getElementById('srv-port').value = '4085';
   document.getElementById('srv-ssl').value = '1';
   document.getElementById('srv-max-accounts').value = '100';
   document.getElementById('srv-custom-disk-type').value = '';
   document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
-  document.getElementById('srv-api-secret').required = true;
-  document.getElementById('api-secret-hint').innerText = '';
+  adjustDefaultPorts();
   
   document.getElementById('server-form-title').innerText = 'تعریف مشخصات سرور و اعتبارنامه‌های API';
   document.getElementById('btn-submit-server-text').innerText = 'ثبت و ذخیره سرور';
@@ -312,13 +320,13 @@ function editServer(srv) {
   document.getElementById('srv-id').value = srv.id;
   document.getElementById('srv-name').value = srv.name || '';
   document.getElementById('srv-module-select').value = srv.module || <?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>;
-  adjustDefaultPorts(srv.module || <?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>);
+  adjustDefaultPorts();
   document.getElementById('srv-hostname').value = srv.hostname || '';
-  document.getElementById('srv-port').value = srv.port || '4085';
+  document.getElementById('srv-port').value = srv.port;
   document.getElementById('srv-ssl').value = (srv.is_ssl == 1) ? '1' : '0';
   document.getElementById('srv-max-accounts').value = srv.max_accounts || '100';
   document.getElementById('srv-custom-disk-type').value = srv.custom_disk_type || '';
-  document.getElementById('srv-api-key').value = srv.api_key || '';
+  document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
   document.getElementById('srv-api-secret').required = false;
   document.getElementById('srv-api-secret').placeholder = 'در صورت عدم تغییر، خالی بگذارید';
@@ -357,7 +365,15 @@ function syncModulePort() {
 function adjustDefaultPorts() {
   const option = document.getElementById('srv-module-select').selectedOptions[0];
   if (!option) return;
-  if (!document.getElementById('srv-id').value) {
+  const editing = Boolean(document.getElementById('srv-id').value);
+  const key = document.getElementById('srv-api-key');
+  key.required = !editing;
+  key.placeholder = editing ? 'در صورت عدم تغییر، خالی بگذارید' : option.dataset.key;
+  const secret = document.getElementById('srv-api-secret');
+  secret.required = !editing && option.dataset.requiresSecret === '1';
+  if (!editing) {
+    secret.placeholder = option.dataset.secret;
+    document.getElementById('api-secret-hint').innerText = secret.required ? '(الزامی)' : '(اختیاری)';
     document.getElementById('srv-port').value = document.getElementById('srv-ssl').value === '1' ? option.dataset.https : option.dataset.http;
   }
   document.getElementById('lbl-api-key').textContent = option.dataset.key;
@@ -376,7 +392,7 @@ function performFormLiveTest() {
   const api_secret = document.getElementById('srv-api-secret').value.trim();
   const server_id = document.getElementById('srv-id').value;
 
-  if (!hostname || !api_key) {
+  if (!hostname || (!server_id && !api_key)) {
     alert('لطفاً آدرس سرور و کلید API را وارد فرمایید.');
     return;
   }

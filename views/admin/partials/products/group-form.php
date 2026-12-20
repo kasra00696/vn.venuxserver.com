@@ -37,9 +37,9 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div class="space-y-1">
           <label class="font-bold text-[var(--text-primary)] block">ماژول پیش‌فرض این گروه:</label>
-          <select name="module" id="group_module" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
-<?php foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $moduleClass): ?>
-              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
+          <select name="module" id="group_module" required class="w-full py-2 px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
+            <?php foreach (array_keys(\VnServer\Core\ModuleRegistry::manageable()) as $moduleSlug): ?>
+              <option value="<?= htmlspecialchars($moduleSlug) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
             <?php endforeach; ?>
             <option value="none">سرویس دستی بدون اتوماسیون</option>
           </select>
@@ -169,7 +169,7 @@
           <details id="group-custom-module-settings" class="build-section">
             <summary>تنظیمات سرور هنگام تحویل</summary>
             <p>مقدار پلن زیر هر گزینه نمایش داده می‌شود. فقط گزینه‌هایی را وارد کنید که می‌خواهید تغییر کنند.</p>
-            <?php foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $driverClass): ?>
+            <?php foreach (\VnServer\Core\ModuleRegistry::manageable() as $moduleSlug => $driverClass): ?>
               <?php if (!$driverClass::customBuildFields()) continue; ?>
               <div data-group-custom-module="<?= htmlspecialchars($moduleSlug) ?>" class="build-options" hidden>
                 <?php foreach ($driverClass::customBuildFields() as $key => [$label, $type, $min, $max]): ?>

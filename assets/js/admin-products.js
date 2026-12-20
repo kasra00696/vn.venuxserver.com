@@ -293,8 +293,8 @@ function openNewProductModal() {
   document.getElementById('product-modal-title').innerText = 'تعریف محصول و پلن جدید';
   document.getElementById('product-submit-btn').innerText = 'ذخیره پلن';
 
-  // ریست فیلدهای پتروداکتیل
-  onModuleChange(document.getElementById('prod_module').value || productDefaultModule);
+  document.getElementById('prod_module').value = productDefaultModule;
+  onModuleChange(productDefaultModule);
 
   document.getElementById('modal-product').classList.remove('hidden');
 }
@@ -476,7 +476,14 @@ document.querySelectorAll('.manual-price-input').forEach(input => {
 });
 
 function onModuleChange(mod) {
-  document.querySelectorAll('.module-config-box').forEach(el => el.style.display = 'none');
+  const server = document.getElementById('prod_server_id');
+  for (const option of server.options) {
+    option.hidden = option.disabled = Boolean(option.value) && option.dataset.module !== mod;
+  }
+  if (server.selectedOptions[0]?.disabled) server.value = '';
+  document.querySelectorAll('[data-module-config]').forEach(panel => {
+    panel.disabled = panel.hidden = panel.dataset.moduleConfig !== mod;
+  });
   const target = document.getElementById('module-config-' + mod);
   if (target) {
     target.style.display = 'block';

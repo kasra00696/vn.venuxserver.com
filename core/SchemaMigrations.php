@@ -42,6 +42,7 @@ final class SchemaMigrations
                 14 => fn() => $this->ensureColumns('vn_discounts', ['custom_order_only' => 'TINYINT(1) NOT NULL DEFAULT 0']),
                 15 => fn() => $this->ensureColumns('vn_product_groups', ['custom_cancel_policy' => 'VARCHAR(16) NULL']),
                 16 => fn() => $this->ensureColumns('vn_services', ['auto_renew_limit_irr' => 'BIGINT UNSIGNED NULL']),
+                17 => $this->neutralModuleDefaults(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -64,9 +65,12 @@ final class SchemaMigrations
     private function addCustomBuildSettings(): void
     {
         $this->ensureColumns('vn_product_groups', ['custom_preset_id' => 'INT UNSIGNED NULL', 'custom_settings' => 'JSON NULL']);
-        $default = ModuleRegistry::defaultSlug();
+    }
+
+    private function neutralModuleDefaults(): void
+    {
         foreach (['vn_products', 'vn_product_groups'] as $table) {
-            $this->pdo->exec("ALTER TABLE `$table` ALTER COLUMN `module` SET DEFAULT '$default'");
+            $this->pdo->exec("ALTER TABLE `$table` ALTER COLUMN `module` SET DEFAULT 'none'");
         }
     }
 
@@ -251,7 +255,7 @@ final class SchemaMigrations
             if ($groupCount === 0) {
                 $this->pdo->exec("INSERT INTO `vn_product_groups` (`name`, `slug`, `headline`, `icon`, `sort_order`, `is_active`) VALUES
                     ('سرور مجازی ابری (KVM Cloud VPS)', 'cloud-vps', 'زیرساخت ابری با منابع اختصاصی و هارد پرسرعت NVMe Gen4', 'cloud', 1, 1),
-                    ('گیم‌سرور ماینکرفت (Minecraft Servers)', 'minecraft-servers', 'سرورهای بهینه‌شده با پردازنده Ryzen 9 و پنل پتروداکتیل', 'gamepad-2', 2, 1)
+                    ('گیم‌سرور ماینکرفت (Minecraft Servers)', 'minecraft-servers', 'سرورهای بهینه‌شده با پردازنده Ryzen 9 و پنل مدیریت بازی', 'gamepad-2', 2, 1)
                 ;");
             }
             $this->pdo->exec("INSERT INTO `vn_settings` (`setting_key`, `setting_value`) VALUES ('groups_seeded', '1') ON DUPLICATE KEY UPDATE `setting_value` = '1'");
@@ -390,7 +394,7 @@ final class SchemaMigrations
                 INSERT INTO `vn_ticket_departments` (`name`, `slug`, `description`, `icon`, `sort_order`, `is_active`) VALUES
                 ('پشتیبانی فنی و شبکه', 'tech', 'پاسخگویی به مسائل شبکه، پایداری زیرساخت و ارتباطات سرور', 'life-buoy', 1, 1),
                 ('پشتیبانی سرور ابری KVM', 'cloud', 'امور سیستم‌عامل، کنسول VNC، کانفیگ لینوکس و ویندوز', 'server', 2, 1),
-                ('پشتیبانی گیم‌سرورها', 'gameserver', 'پیکربندی پتروداکتیل، پورت‌ها، پلاگین‌ها و تنظیمات بازی', 'cpu', 3, 1),
+                ('پشتیبانی گیم‌سرورها', 'gameserver', 'پیکربندی پنل بازی، پورت‌ها، پلاگین‌ها و تنظیمات بازی', 'cpu', 3, 1),
                 ('امور مالی و فاکتورها', 'billing', 'تایید واریزی، فاکتورهای رسمی، شارژ کیف پول و ارتقای پلن', 'credit-card', 4, 1),
                 ('فروش و مشاوره قبل از خرید', 'sales', 'استعلام موجودی سرورهای اختصاصی و راهنمایی انتخاب کانفیگ', 'shopping-bag', 5, 1);
             ");

@@ -73,6 +73,9 @@ final class ServiceController extends AdminController
         foreach (array_keys(ModuleRegistry::classes()) as $slug) {
             $modules[$slug] = ModuleRegistry::label($slug);
         }
+        foreach ($this->db->fetchAll('SELECT DISTINCT module FROM vn_services') as $row) {
+            $modules[$row['module']] ??= $row['module'] . ' (نصب نیست)';
+        }
         $status = is_string($_GET['status'] ?? null) && isset($statuses[$_GET['status']]) ? $_GET['status'] : '';
         $module = is_string($_GET['module'] ?? null) && isset($modules[$_GET['module']]) ? $_GET['module'] : '';
         $services = [];
@@ -171,30 +174,16 @@ final class ServiceController extends AdminController
         $logs = $this->db->fetchAll(
             'SELECT action, status, created_at FROM vn_service_logs WHERE service_id = ? ORDER BY id DESC LIMIT 10', [$id]
         );
-        $power = [];
         $driver = $service['status'] === 'active' && !$isManual && $service['server_identifier']
             ? (new ModuleRegistry($this->db))->forService($service) : null;
         $canResize = $driver?->canResizeResources($service) ?? false;
         $canEditDisplayResources = $editable && !$isManual && !ModuleRegistry::supportsResourceResize($service['module']);
-        if ($driver) {
-            $power = array_intersect_key(
-                self::SERVICE_POWER,
-                array_flip(array_column($driver->getClientActions($service), 'action'))
-            );
-        }
+        $moduleActions = $driver?->adminActions($service) ?? [];
         $adminSlug = $this->adminSlug;
         $refund = $service['status'] !== 'terminated'
             ? (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))->quote($service)['amount'] : 0;
         require dirname(__DIR__, 2) . '/views/admin/service_detail.php';
     }
-
-    private const SERVICE_POWER = [
-        'start' => 'روشن کردن',
-        'reboot' => 'راه‌اندازی مجدد',
-        'restart' => 'راه‌اندازی مجدد',
-        'poweroff' => 'خاموش کردن',
-        'stop' => 'خاموش کردن',
-    ];
 
     public function updateServiceSettings(array $params): void
     {
@@ -379,16 +368,19 @@ final class ServiceController extends AdminController
                 $_SESSION['flash_success'] = 'پنل مقصد ثبت شد.';
                 $this->returnToService($serviceId);
             }
-            if (isset(self::SERVICE_POWER[$action])) {
+            if (!in_array($action, ['suspend', 'unsuspend', 'terminate'], true)) {
                 if ($status !== 'active' || !$service['server_identifier'] || $service['module'] === 'manual') {
-                    throw new \DomainException('کنترل برق برای این سرویس در دسترس نیست.');
+                    throw new \DomainException('فرمان ماژول برای این سرویس در دسترس نیست.');
                 }
                 $driver = (new ModuleRegistry($this->db))->forService($service);
-                $result = $driver?->executeClientAction($action, $service);
+                if (!$driver || !isset($driver->adminActions($service)[$action])) {
+                    throw new \DomainException('ماژول این فرمان مدیریتی را ارائه نمی‌کند.');
+                }
+                $result = $driver->executeClientAction($action, $service);
                 if (empty($result['success'])) {
                     throw new \DomainException($result['message'] ?? 'ارتباط با کنترل‌پنل در دسترس نیست.');
                 }
-                $this->logAdminServiceAction($service, 'admin_' . $action, 'Power command accepted');
+                $this->logAdminServiceAction($service, 'admin_' . $action, 'Module command accepted');
                 $this->db->commit();
                 $_SESSION['flash_success'] = $result['message'] ?? 'فرمان به پنل مقصد ارسال شد.';
                 $this->returnToService($serviceId);

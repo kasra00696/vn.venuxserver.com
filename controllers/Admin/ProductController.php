@@ -122,7 +122,7 @@ final class ProductController extends AdminController
         $slug        = trim($slug, '-');
         $groupId     = !empty($_POST['group_id']) ? (int)$_POST['group_id'] : null;
         $category    = $_POST['category'] ?? 'cloudvps';
-        $module      = $_POST['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug();
+        $module      = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         $serverId    = !empty($_POST['server_id']) ? (int)$_POST['server_id'] : null;
         $pricingType = $_POST['pricing_type'] ?? 'manual'; // template vs manual
         $pricingTemplateId = !empty($_POST['pricing_template_id']) ? (int)$_POST['pricing_template_id'] : null;
@@ -191,6 +191,9 @@ final class ProductController extends AdminController
 
         $targetProduct = ['module' => $module, 'server_id' => $serverId];
         $target = $registry->target($targetProduct);
+        if ($serverId && !$target) {
+            $fail('سرور انتخابی فعال نیست یا به ماژول انتخابی تعلق ندارد.');
+        }
         if ($name === '' || strlen($name) > 150) {
             $fail('نام محصول الزامی است و نباید از ۱۵۰ بایت بیشتر باشد.');
         }
@@ -390,7 +393,7 @@ final class ProductController extends AdminController
         $isActive    = isset($_POST['is_active']) ? 1 : 0;
         $allowCustom = !empty($_POST['allow_custom_specs']);
         $customCancelPolicy = $_POST['custom_cancel_policy'] ?? '';
-        $module      = $_POST['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug();
+        $module      = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         $serverId    = (int)($_POST['server_id'] ?? 0) ?: null;
         $presetId    = $allowCustom ? ((int)($_POST['custom_preset_id'] ?? 0) ?: null) : null;
         $templateId  = (int)($_POST['custom_pricing_template_id'] ?? 0) ?: null;
@@ -399,7 +402,7 @@ final class ProductController extends AdminController
             if ($name === '' || !preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/', $slug)) {
                 throw new \DomainException('نام گروه و شناسهٔ انگلیسی معتبر وارد کنید.');
             }
-            if (!is_string($module) || ($module !== 'none' && !isset(\VnServer\Core\ModuleRegistry::classes()[$module]))) {
+            if ($module !== 'none' && !isset(ModuleRegistry::manageable()[$module])) {
                 throw new \DomainException('ماژول گروه معتبر نیست.');
             }
             $registry = new \VnServer\Core\ModuleRegistry($this->db);

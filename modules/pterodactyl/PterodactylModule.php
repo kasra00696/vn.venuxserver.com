@@ -15,6 +15,7 @@ class PterodactylModule extends BaseServiceModule
     private string $apiKey;
 
     public const LABEL = 'پتروداکتیل (Pterodactyl Game Server)';
+    public const ADMIN_ACTIONS = ['start' => 'روشن کردن', 'restart' => 'راه‌اندازی مجدد', 'stop' => 'خاموش کردن'];
     public const HTTP_PORT = '443';
     public const HTTPS_PORT = '443';
     public const KEY_LABEL = 'کلید اختصاصی اپلیکیشن پتروداکتیل';

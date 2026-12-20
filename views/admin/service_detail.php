@@ -47,9 +47,11 @@ $actionLabels = [
     'edit_billing' => 'ویرایش تمدید', 'edit_note' => 'ویرایش یادداشت داخلی', 'edit_automation' => 'ویرایش عملیات خودکار',
     'edit_display_resources' => 'ویرایش مشخصات نمایشی',
     'bind' => 'ثبت پنل مقصد', 'suspend' => 'تعلیق', 'unsuspend' => 'رفع تعلیق',
-    'terminate' => 'حذف', 'admin_start' => 'روشن کردن مدیر', 'admin_restart' => 'راه‌اندازی مجدد مدیر',
-    'admin_reboot' => 'راه‌اندازی مجدد مدیر', 'admin_stop' => 'خاموش کردن مدیر', 'admin_poweroff' => 'خاموش کردن مدیر',
+    'terminate' => 'حذف',
 ];
+foreach ($moduleClass::ADMIN_ACTIONS as $command => $label) {
+    $actionLabels['admin_' . $command] = $label . ' توسط مدیر';
+}
 require __DIR__ . '/layout/header.php';
 ?>
 
@@ -309,18 +311,21 @@ require __DIR__ . '/layout/header.php';
 
     <section class="service-surface service-section" id="service-operations">
       <h2>عملیات سرویس</h2>
-      <?php if ($power): ?>
-        <div class="service-actions" aria-label="کنترل برق سرور">
-          <?php foreach ($power as $action => $text): ?>
-            <form method="post" action="<?= $actionPath . $action ?>"
+      <?php if (!$isManual && $moduleClass === BaseServiceModule::class): ?>
+        <p role="status">ماژول این سرویس نصب نیست. برای اجرای فرمان‌ها، ماژول اصلی را بازیابی کنید.</p>
+      <?php endif; ?>
+      <?php if ($moduleActions): ?>
+        <div class="service-actions" aria-label="فرمان‌های ماژول">
+          <?php foreach ($moduleActions as $action => $text): ?>
+            <form method="post" action="<?= $escape($actionPath . $action) ?>"
               <?= $action === 'start' ? '' : 'onsubmit="return confirm(\'این فرمان ممکن است اتصال کاربران را قطع کند. ادامه می‌دهید؟\')"' ?>>
               <?= Csrf::field() ?>
-              <button type="submit" class="service-secondary"><?= $text ?></button>
+              <button type="submit" class="service-secondary"><?= $escape($text) ?></button>
             </form>
           <?php endforeach; ?>
         </div>
       <?php endif; ?>
-      <?php if ($editable): ?>
+      <?php if ($editable && ($isManual || $moduleClass !== BaseServiceModule::class)): ?>
         <?php if (!$isManual && $service['is_recurring']): ?>
           <details class="service-disclosure"<?= $service['skip_auto_suspend'] || $service['skip_auto_terminate'] ? ' open' : '' ?>>
             <summary>قواعد عدم پرداخت</summary>

@@ -15,6 +15,7 @@ class VirtualizorModule extends BaseServiceModule
     private string $apiPass;
 
     public const LABEL = 'ویرچوالیزور (Virtualizor KVM)';
+    public const ADMIN_ACTIONS = ['start' => 'روشن کردن', 'reboot' => 'راه‌اندازی مجدد', 'poweroff' => 'خاموش کردن'];
     public const HTTP_PORT = '4084';
     public const HTTPS_PORT = '4085';
     public const KEY_LABEL = 'کلید API ویتوالیژور';

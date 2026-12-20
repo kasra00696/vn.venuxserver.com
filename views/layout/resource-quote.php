@@ -65,10 +65,12 @@ $resources = [
       <label for="custom-server-name">نام سرور در پنل
         <input class="panel-field" id="custom-server-name" name="server_name" value="سرور من" maxlength="150" required>
       </label>
+      <?php if ($needsHostname): ?>
       <label for="custom-hostname">نام میزبان
         <input class="panel-field" id="custom-hostname" name="hostname" dir="ltr" spellcheck="false"
                value="vm-<?= bin2hex(random_bytes(6)) ?>.venuxserver.com" maxlength="150" required>
       </label>
+      <?php endif; ?>
       <label data-os-field hidden>سیستم‌عامل
         <select class="panel-field" name="os_template" disabled></select>
       </label>

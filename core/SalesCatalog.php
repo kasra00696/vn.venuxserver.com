@@ -62,12 +62,12 @@ final class SalesCatalog
         if (!$target || !$registry->driver($target) || !($this->available[$target['id']] ??= Capacity::remaining($this->db, $target))) {
             return false;
         }
+        if (!$checkout->ready()) {
+            return false;
+        }
         if ($standalone) {
             // Delivery settings are read from the target module at checkout.
             return true;
-        }
-        if (!$checkout->ready()) {
-            return false;
         }
         try {
             $price = ['total_irr' => 0, 'is_free' => false];

@@ -34,3 +34,4 @@ jobs:
           trap 'kill "$fixture"' EXIT
           curl --retry 5 --retry-connrefused --fail http://127.0.0.1:34928/reset
           php8.3 tests/billing.php 34927
+          bash tests/module-matrix.sh php8.3 34927

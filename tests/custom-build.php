@@ -48,24 +48,28 @@ $product = [
 ];
 
 equal(SalesCatalog::customUrl('cloud-vps', 12), '/client/store/custom/cloud-vps/12', 'Server URL');
-equal(ModuleRegistry::defaultSlug(), 'virtualizor', 'Default from module manifest');
-equal(ModuleRegistry::component('pterodactyl', 'Checkout'), VnServer\Modules\Pterodactyl\Checkout::class, 'Discovered checkout component');
+$modules = ModuleRegistry::manageable();
+equal($modules ? isset($modules[ModuleRegistry::defaultSlug()]) : ModuleRegistry::defaultSlug() === 'none', true, 'Default is a manageable module or none');
+if (isset($modules['pterodactyl'])) {
+    equal(ModuleRegistry::component('pterodactyl', 'Checkout'), VnServer\Modules\Pterodactyl\Checkout::class, 'Discovered checkout component');
+}
 equal(ModuleRegistry::component('invalid', 'Checkout'), null, 'Unknown module has no checkout component');
 equal(CustomBuild::diskType(['custom_disk_type' => 'nvme'] + $product), 'nvme', 'Server disk overrides preset disk');
-equal(CustomBuild::ipOptions($product, $rates), [1, 3, 5, 7], 'Extra IP increments');
-equal(json_decode(CustomBuild::moduleConfig($product, 'nvme'), true), [
-    'storage' => 'fast-pool', 'speed_mbps' => 0, 'os_map' => ['default' => 23],
-], 'Apply module overrides and preserve OS mapping');
+if (isset($modules['virtualizor'])) {
+    equal(CustomBuild::ipOptions($product, $rates), [1, 3, 5, 7], 'Extra IP increments');
+    equal(json_decode(CustomBuild::moduleConfig($product, 'nvme'), true), [
+        'storage' => 'fast-pool', 'speed_mbps' => 0, 'os_map' => ['default' => 23],
+    ], 'Apply module overrides and preserve OS mapping');
+    $inherited = $modules['virtualizor']::customBuildDefaults($product);
+    equal($inherited['storage_ssd'], 'base-pool', 'Preview shows the inherited storage for the preset disk');
+    equal(isset($inherited['os_map']), false, 'Preview excludes private module configuration');
+}
 
 $limits = CustomBuild::limits($product, $rates, 'ssd');
 $inline = CustomBuild::fromForm(['bounds' => ['cpu' => ['min' => '2', 'max' => '6', 'interval' => '2', 'default' => '4']]], 'virtualizor');
 $inlineProduct = ['custom_settings' => json_encode($inline, JSON_THROW_ON_ERROR)] + $product;
 $cpu = CustomBuild::limits($inlineProduct, $rates, 'ssd')['cpu'];
 equal([$cpu['min'], $cpu['max'], $cpu['step'], $cpu['value']], [2, 6, 2, 4], 'Inline defaults and absolute increments start at the selected minimum');
-$driver = ModuleRegistry::classes()['virtualizor'];
-$inherited = $driver::customBuildDefaults($product);
-equal($inherited['storage_ssd'], 'base-pool', 'Preview shows the inherited storage for the preset disk');
-equal(isset($inherited['os_map']), false, 'Preview excludes private module configuration');
 $wanted = ['cpu' => 2, 'ram_gb' => 8, 'disk_gb' => 40, 'ips' => 1, 'disk_type' => 'ssd'];
 equal(CustomBuild::suggest($limits, $settings['ratios'], ['cpu' => 4] + $wanted, 'cpu'),
     ['cpu' => 4, 'ram_gb' => 16, 'disk_gb' => 80], 'CPU change adjusts RAM and disk');

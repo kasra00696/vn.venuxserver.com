@@ -3,6 +3,7 @@ namespace VnServer\Core;
 
 class ModuleCheckout
 {
+    public const NEEDS_HOSTNAME = true;
     public const NEEDS_EMAIL = false;
 
     public function __construct(protected Database $db) {}
@@ -10,7 +11,15 @@ class ModuleCheckout
     public static function for(string $slug, Database $db): self
     {
         $class = ModuleRegistry::component($slug, 'Checkout');
-        return $class && is_subclass_of($class, self::class) ? new $class($db) : new self($db);
+        $driver = ModuleRegistry::classes()[$slug] ?? null;
+        if (!$driver || ($driver::CREDENTIAL_FIELDS && !ServiceCredentials::available())
+            || (!$class && ModuleRegistry::requiresCheckout($slug))
+            || ($class && !is_subclass_of($class, self::class))) {
+            return new class($db) extends ModuleCheckout {
+                public function ready(): bool { return false; }
+            };
+        }
+        return $class ? new $class($db) : new self($db);
     }
 
     public function quote(array $product, array &$priceData, string $selectedOs = ''): array { return []; }

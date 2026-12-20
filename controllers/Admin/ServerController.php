@@ -3,6 +3,7 @@
 namespace VnServer\Controllers\Admin;
 
 use VnServer\Core\Router;
+use VnServer\Core\ModuleRegistry;
 
 final class ServerController extends AdminController
 {
@@ -77,7 +78,9 @@ final class ServerController extends AdminController
         $servers = $this->db->fetchAll("
             SELECT s.*,
                    (SELECT COUNT(*) FROM `vn_products` p WHERE p.server_id = s.id AND p.archived_at IS NULL) as products_count,
-                   (SELECT COUNT(*) FROM `vn_services` srv JOIN `vn_products` pr ON srv.product_id = pr.id WHERE pr.server_id = s.id) as services_count
+                   (SELECT COUNT(*) FROM vn_product_groups g WHERE g.server_id = s.id) AS groups_count,
+                   (SELECT COUNT(*) FROM vn_services srv JOIN vn_products pr ON srv.product_id = pr.id
+                    WHERE srv.module_server_id = s.id OR (srv.module_server_id IS NULL AND pr.server_id = s.id)) AS services_count
             FROM `vn_module_servers` s
             ORDER BY s.id DESC
         ");
@@ -90,10 +93,10 @@ final class ServerController extends AdminController
 
         $serverId    = (int)($_POST['server_id'] ?? $_POST['id'] ?? 0);
         $name        = trim($_POST['name'] ?? '');
-        $module      = trim($_POST['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug());
+        $module      = trim($_POST['module'] ?? '');
         $hostname    = trim($_POST['hostname'] ?? '');
-        $port        = (int)($_POST['port'] ?? 443);
         $isSsl       = (int)($_POST['is_ssl'] ?? 1);
+        $port        = (int)($_POST['port'] ?? ModuleRegistry::defaultPort($module, (bool)$isSsl));
         $apiKey      = trim($_POST['api_key'] ?? '');
         $apiSecret   = trim($_POST['api_secret'] ?? '');
         $maxAccounts = (int)($_POST['max_accounts'] ?? 100);
@@ -105,8 +108,8 @@ final class ServerController extends AdminController
             exit;
         }
 
-        $moduleAdmin = (new \VnServer\Core\ModuleRegistry($this->db))->admin($module);
-        if (empty($name) || empty($hostname) || empty($apiKey) || !$moduleAdmin
+        $moduleAdmin = (new ModuleRegistry($this->db))->admin($module);
+        if (empty($name) || empty($hostname) || (!$serverId && $apiKey === '') || !$moduleAdmin
             || $port < 1 || $port > 65535 || $maxAccounts < 1 || ($moduleAdmin::REQUIRES_SECRET && !$serverId && $apiSecret === '')) {
             $_SESSION['flash_error'] = 'نام، آدرس سرور و کلید API الزامی می‌باشند.';
             header('Location: /' . $this->adminSlug . '/servers');
@@ -127,20 +130,24 @@ final class ServerController extends AdminController
                 header('Location: /' . $this->adminSlug . '/servers', true, 303);
                 exit;
             }
-        }
-
-        if ($serverId > 0) {
+            if (($apiKey === '' && empty($saved['api_key']))
+                || ($moduleAdmin::REQUIRES_SECRET && $apiSecret === '' && empty($saved['api_secret']))) {
+                $_SESSION['flash_error'] = 'اعتبارنامه‌های مورد نیاز ماژول را وارد کنید.';
+                header('Location: /' . $this->adminSlug . '/servers', true, 303);
+                exit;
+            }
             $updateData = [
                 'name'         => $name,
                 'module'       => $module,
                 'hostname'     => $hostname,
                 'port'         => $port,
                 'is_ssl'       => $isSsl,
-                'api_key'      => $apiKey,
                 'max_accounts' => $maxAccounts,
                 'custom_disk_type' => $diskType,
             ];
-            // در صورت پر بودن رمز جدید، آن را آپدیت کن؛ در غیر اینصورت رمز قبلی دست‌نخورده باقی بماند
+            if ($apiKey !== '') {
+                $updateData['api_key'] = $apiKey;
+            }
             if ($apiSecret !== '') {
                 $updateData['api_secret'] = $apiSecret;
             }
@@ -175,6 +182,7 @@ final class ServerController extends AdminController
         $serverId = (int)($_POST['server_id'] ?? 0);
         if ($serverId > 0) {
             // بررسی اتصال سرویس‌ها و محصولات
+            $usedInGroups = (int)$this->db->fetchColumn('SELECT COUNT(*) FROM vn_product_groups WHERE server_id = ?', [$serverId]);
             $usedInProducts = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_products` WHERE `server_id` = ? AND archived_at IS NULL", [$serverId]);
             $usedInServices = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` s JOIN `vn_products` p ON s.product_id = p.id WHERE s.module_server_id = ? OR (s.module_server_id IS NULL AND p.server_id = ?)", [$serverId, $serverId]);
 
@@ -182,8 +190,8 @@ final class ServerController extends AdminController
                 "SELECT COUNT(*) FROM vn_orders WHERE status IN ('pending_payment', 'processing') AND COALESCE(delivery_state, '') <> 'payment_expired' AND JSON_UNQUOTE(JSON_EXTRACT(product_snapshot, '$.server_id')) = ?",
                 [(string)$serverId]
             );
-            if ($usedInProducts > 0 || $usedInServices > 0 || $usedInOrders > 0) {
-                $_SESSION['flash_error'] = "امکان حذف این سرور وجود ندارد؛ زیرا تعداد {$usedInServices} سرویس و {$usedInProducts} محصول فعال به این نود متصل هستند. لطفاً ابتدا سرویس‌ها یا محصولات متصل را انتقال داده یا حذف فرمایید.";
+            if ($usedInGroups > 0 || $usedInProducts > 0 || $usedInServices > 0 || $usedInOrders > 0) {
+                $_SESSION['flash_error'] = "امکان حذف این سرور وجود ندارد؛ {$usedInServices} سرویس، {$usedInProducts} محصول، {$usedInGroups} گروه و {$usedInOrders} سفارش باز به این سرور متصل‌اند.";
                 $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=servers' : '/' . $this->adminSlug . '/servers';
                 header('Location: ' . $redirectUrl);
                 exit;
@@ -209,40 +217,41 @@ final class ServerController extends AdminController
         $data = json_decode($rawInput, true) ?: $_POST;
 
         $serverId = (int)($data['server_id'] ?? 0);
-        if ($serverId > 0 && empty($data['hostname'])) {
-            $srv = $this->db->fetchOne("SELECT * FROM `vn_module_servers` WHERE `id` = ?", [$serverId]);
-            if (!$srv) {
+        if ($serverId > 0) {
+            $saved = $this->db->fetchOne('SELECT * FROM vn_module_servers WHERE id = ?', [$serverId]);
+            if (!$saved) {
                 Router::json(['success' => false, 'message' => 'سرور مورد نظر یافت نشد.'], 404);
             }
-            $module    = $srv['module'];
-            $hostname  = $srv['hostname'];
-            $port      = (int)$srv['port'];
-            $isSsl     = (bool)$srv['is_ssl'];
-            $apiKey    = $srv['api_key'];
-            $apiSecret = $srv['api_secret'];
-        } else {
-            $module    = trim($data['module'] ?? \VnServer\Core\ModuleRegistry::defaultSlug());
-            $hostname  = trim($data['hostname'] ?? '');
-            $port      = (int)($data['port'] ?? 443);
-            $isSsl     = !empty($data['is_ssl']);
-            $apiKey    = trim($data['api_key'] ?? '');
-            $apiSecret = trim($data['api_secret'] ?? '');
-
-            // در صورتی که در حالت ویرایش باشد و رمز را خالی گذاشته باشد، از سکرت ذخیره‌شده قبلی استفاده شود
-            if ($serverId > 0 && empty($apiSecret)) {
-                $savedSecret = $this->db->fetchColumn("SELECT `api_secret` FROM `vn_module_servers` WHERE `id` = ?", [$serverId]);
-                if (!empty($savedSecret)) {
-                    $apiSecret = (string)$savedSecret;
-                }
+            if (isset($data['hostname']) && ($saved['module'] !== ($data['module'] ?? '')
+                || $saved['hostname'] !== trim($data['hostname']) || (int)$saved['port'] !== (int)($data['port'] ?? 0)
+                || (bool)$saved['is_ssl'] !== !empty($data['is_ssl']))) {
+                Router::json(['success' => false, 'message' => 'برای تغییر مقصد اتصال، یک پنل جدا ثبت کنید.'], 400);
             }
+            $data = array_intersect_key($data, ['api_key'=>true, 'api_secret'=>true]) + $saved;
+        }
+        $module = trim($data['module'] ?? '');
+        $hostname = trim($data['hostname'] ?? '');
+        $isSsl = !empty($data['is_ssl']);
+        $port = (int)($data['port'] ?? ModuleRegistry::defaultPort($module, $isSsl));
+        $apiKey = trim($data['api_key'] ?? '');
+        $apiSecret = trim($data['api_secret'] ?? '');
+        if ($serverId > 0) {
+            if ($apiKey === '') $apiKey = $saved['api_key'];
+            if ($apiSecret === '') $apiSecret = $saved['api_secret'] ?? '';
         }
 
         if (empty($hostname) || empty($apiKey)) {
             Router::json(['success' => false, 'message' => 'آدرس سرور و کلید API الزامی هستند.'], 400);
         }
 
-        $handler = (new \VnServer\Core\ModuleRegistry($this->db))->admin($module);
+        $handler = (new ModuleRegistry($this->db))->admin($module);
         if (!$handler) Router::json(['success' => false, 'message' => 'ماژول معتبر نیست.'], 400);
+        if ($handler::REQUIRES_SECRET && $apiSecret === '') {
+            Router::json(['success' => false, 'message' => 'رمز API این ماژول الزامی است.'], 400);
+        }
+        if ($portError = $handler->portError($port, (bool)$isSsl)) {
+            Router::json(['success' => false, 'message' => $portError], 400);
+        }
         [$success, $message, $latency] = $handler->test($hostname, $port, (bool)$isSsl, $apiKey, $apiSecret);
 
         // به‌روزرسانی وضعیت در دیتابیس
@@ -281,7 +290,7 @@ final class ServerController extends AdminController
     {
         $this->requireAdminAuth();
         $module = $params['module'] ?? '';
-        $handler = (new \VnServer\Core\ModuleRegistry($this->db))->admin($module);
+        $handler = (new ModuleRegistry($this->db))->admin($module);
         if (!$handler || !defined($handler::class . '::LIVE_ENDPOINT') || !is_callable([$handler, 'live'])
             || $handler::LIVE_ENDPOINT !== ($params['endpoint'] ?? null)) {
             Router::json(['success' => false], 404);

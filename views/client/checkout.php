@@ -150,11 +150,13 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
               <input type="text" name="server_name" id="checkout-server-name" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-vivid)]" value="سرور ابری من" required>
             </div>
 
+            <?php if ($checkout::NEEDS_HOSTNAME): ?>
             <div>
               <label for="checkout-hostname" class="block font-bold text-[var(--text-secondary)] mb-1.5">نام هاست (Hostname):</label>
               <input type="text" name="hostname" id="checkout-hostname" class="w-full py-2.5 px-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono text-left focus:outline-none focus:border-[var(--accent-vivid)]" value="vm-<?= bin2hex(random_bytes(6)) ?>.venuxserver.com" required>
             </div>
 
+            <?php endif; ?>
             <?php if (isset($checkoutView)) require $checkoutView; ?>
           </div>
         </div>

@@ -169,15 +169,15 @@ final class OrderDelivery
                 'auto_renew' => 0,
             ]);
             if (!ModuleCheckout::for($product['module'], $this->db)->ready()) {
-                $reason = 'کلید رمزگذاری مشخصات VPS تنظیم نشده است.';
-                throw new \RuntimeException('Service credential key is unavailable');
+                $reason = 'پیش‌نیازهای تحویل ماژول فراهم نیست.';
+                throw new \RuntimeException('Module checkout is not ready');
             }
             $result = $driver->onProvision([
                 'id' => $serviceId,
                 'user_id' => $order['user_id'],
                 'server_name' => $specs['server_name'],
                 'hostname' => $specs['hostname'],
-                'os_template' => $specs['os_template'],
+                'os_template' => $specs['os_template'] ?? null,
                 'specs' => $specs,
                 'product' => $product,
             ]);
@@ -192,7 +192,7 @@ final class OrderDelivery
             // Persist provider identity before finalizing so a failed local commit never repeats creation.
             $this->db->update('vn_services', [
                 'server_identifier' => $result['server_identifier'],
-                'module_data' => json_encode(ServiceCredentials::seal($result['module_data'] ?? []), JSON_THROW_ON_ERROR),
+                'module_data' => json_encode(ServiceCredentials::seal($result['module_data'] ?? [], $driver::CREDENTIAL_FIELDS), JSON_THROW_ON_ERROR),
                 'ip_address' => $result['ip'] ?? null,
             ], 'id = ?', [$serviceId]);
             $this->db->update('vn_orders', ['delivery_state' => 'verifying'], 'id = ?', [$id]);
@@ -239,7 +239,7 @@ final class OrderDelivery
             if (isset($found)) {
                 $this->db->update('vn_services', [
                     'server_identifier' => $found['identifier'],
-                    'module_data' => json_encode($found['data'], JSON_THROW_ON_ERROR),
+                    'module_data' => json_encode(ServiceCredentials::seal($found['data'], $driver::CREDENTIAL_FIELDS), JSON_THROW_ON_ERROR),
                 ], 'id = ? AND server_identifier IS NULL', [$service['id']]);
             }
             $this->db->update('vn_orders', ['delivery_state' => 'verifying'], 'id = ?', [$id]);
@@ -285,7 +285,9 @@ final class OrderDelivery
             $this->db->update('vn_services', [
                 'status' => 'active',
                 'ip_address' => $ready['ip'] ?? $service['ip_address'],
-                'module_data' => json_encode($ready['module_data'] ?? json_decode($service['module_data'], true), JSON_THROW_ON_ERROR),
+                'module_data' => isset($ready['module_data'])
+                    ? json_encode(ServiceCredentials::seal($ready['module_data'], $driver::CREDENTIAL_FIELDS), JSON_THROW_ON_ERROR)
+                    : $service['module_data'],
                 'billing_day' => (int)substr($start, -2), 'next_due_date' => $end,
             ], 'id = ?', [$service['id']]);
             $this->db->update('vn_invoices', [

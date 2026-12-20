@@ -36,10 +36,14 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
           <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" y1="11" x2="12" y2="17"></line><line x1="9" y1="14" x2="15" y2="14"></line></svg>
           <span>ایجاد گروه جدید</span>
         </button>
+        <?php if (\VnServer\Core\ModuleRegistry::manageable()): ?>
         <button type="button" onclick="openNewProductModal()" class="px-4 py-2 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
           <span>تعریف محصول جدید</span>
         </button>
+        <?php else: ?>
+          <p role="status">ماژول قابل مدیریت نصب نشده است.</p>
+        <?php endif; ?>
       </div>
     </div>
   </div>
@@ -143,7 +147,7 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
                  class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] font-bold text-[var(--accent-vivid)] hover:bg-[var(--bg-card)]">
                 مشاهدهٔ محصولات (<?= (int)$grp['products_count'] ?>)
               </a>
-              <?php if ($grp['is_active'] && $grp['allow_custom_specs']): ?>
+              <?php if ($grp['is_active'] && $grp['allow_custom_specs'] && isset(\VnServer\Core\ModuleRegistry::classes()[$grp['module']])): ?>
                 <a href="<?= $escape(\VnServer\Core\SalesCatalog::customUrl($grp['slug'], $grp['server_id'] ? (int)$grp['server_id'] : null)) ?>"
                    class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] font-bold text-[var(--accent-vivid)]">آدرس ساخت اختصاصی</a>
               <?php endif; ?>
@@ -259,7 +263,10 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
                 <td role="cell" data-label="ماژول و سرور" class="py-3.5">
                   <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 uppercase font-mono">
-                    <?= htmlspecialchars($p['module']) ?>
+                    <?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($p['module'])) ?>
+                    <?php if (!isset(\VnServer\Core\ModuleRegistry::manageable()[$p['module']])): ?>
+                      (ماژول مدیریت در دسترس نیست)
+                    <?php endif; ?>
                   </span>
                   <?php if (!empty($p['server_name'])): ?>
                     <div class="text-[10px] text-[var(--text-secondary)] mt-0.5 font-mono"><?= htmlspecialchars($p['server_name']) ?></div>

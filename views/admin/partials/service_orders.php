@@ -51,7 +51,10 @@ if ($stalledOnly) {
     $paid = $order['payment_status'] === 'paid';
     $deliverPath = '/admin/orders/' . $id . '/deliver';
     $reviewPath = $escape('/' . $adminSlug . '/orders/' . $id . '/review');
+    $deliveryModule = $order['delivery_module'] ?? '';
+    $hasDriver = isset(\VnServer\Core\ModuleRegistry::classes()[$deliveryModule]);
     $quickAction = match (true) {
+        $paid && !$hasDriver => null,
         $paid && $order['delivery_state'] === 'queued' => ['run', 'اجرای ساخت'],
         $paid && $order['delivery_state'] === 'verifying' => ['verify', 'استعلام آمادگی و تحویل'],
         !$paid && $order['payment_method'] === 'gateway' && $order['core_invoice_num'] => ['check', 'استعلام پرداخت'],
@@ -69,6 +72,9 @@ if ($stalledOnly) {
         <span class="service-order-expand" aria-hidden="true">⌄</span>
       </summary>
       <div class="service-order-body">
+        <?php if ($deliveryModule !== '' && !$hasDriver): ?>
+          <p role="status">ماژول تحویل <bdi><?= $escape($deliveryModule) ?></bdi> نصب نیست.</p>
+        <?php endif; ?>
         <dl class="service-facts service-order-facts">
           <div><dt>مشتری</dt><dd><bdi>#<?= (int)$order['user_id'] ?></bdi></dd></div>
           <div><dt>مبلغ سفارش</dt><dd><?= number_format((int)$order['total_amount_irr'] / 10) ?> تومان</dd></div>
@@ -134,28 +140,28 @@ if ($stalledOnly) {
             </form>
           </details>
         <?php endif; ?>
-        <?php if ($isReview && $order['has_identifier']): ?>
+        <?php if ($isReview && $order['has_identifier'] && $hasDriver): ?>
           <form method="post" action="<?= $reviewPath ?>">
             <?= \VnServer\Core\Csrf::field() . $orderContext ?>
             <button class="panel-button" name="resolution" value="recover">ادامهٔ تأیید سرور ثبت‌شده</button>
           </form>
-        <?php elseif ($isReview): ?>
+        <?php elseif ($isReview && !$order['has_identifier']): ?>
+          <?php if (isset(\VnServer\Core\ModuleRegistry::manageable()[$deliveryModule])): ?>
           <form method="post" action="<?= $reviewPath ?>" class="service-form-grid service-order-review">
             <?= \VnServer\Core\Csrf::field() . $orderContext ?>
             <input type="hidden" name="resolution" value="retry">
             <h3 class="service-wide">ساخت مجدد</h3>
-            <?php if (!$order['has_server'] && isset(\VnServer\Core\ModuleRegistry::classes()[$order['delivery_module'] ?? ''])): ?>
-              <?php $fields = dirname(__DIR__, 3) . '/modules/' . $order['delivery_module'] . '/review_fields.php'; ?>
-              <?php if (is_file($fields)): ?>
+            <?php $fields = \VnServer\Core\ModuleRegistry::reviewFields($deliveryModule); ?>
+            <?php if (!$order['has_server'] && $fields): ?>
                 <details class="service-disclosure service-wide">
                   <summary>تنظیمات پیشرفتهٔ ساخت مجدد</summary>
                   <?php require $fields; ?>
                 </details>
-              <?php endif; ?>
             <?php endif; ?>
             <label class="service-check service-wide"><input type="checkbox" name="confirmed" value="1" required> در پنل مقصد بررسی کردم که برای این سفارش سروری ساخته نشده و ساختی در جریان نیست.</label>
             <div class="service-wide"><button class="panel-button" type="submit">قرار دادن در صف ساخت</button></div>
           </form>
+          <?php endif; ?>
           <?php if ($order['delivery_state'] === 'review' && (int)$order['payment_amount'] > 0): ?>
             <details class="service-disclosure service-danger">
               <summary>ثبت بازپرداخت انجام‌شده</summary>

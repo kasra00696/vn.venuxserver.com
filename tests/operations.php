@@ -250,6 +250,14 @@ $_SERVER['SCRIPT_NAME'] = '/index.php';
 $_SERVER['REQUEST_METHOD'] = 'GET';
 foreach (['accounts', 'config', 'servers', 'rates', 'customers', 'departments', 'os-templates', 'news'] as $section) {
     $adminPage = renderPage("/admin/$section", $router->dispatch(...));
+    if ($section === 'servers') {
+        check(!str_contains($adminPage, '"api_key":') && !str_contains($adminPage, '"api_secret":'),
+            'server edit payload excludes stored credentials');
+    }
+    if ($section === 'servers' && ($argv[2] ?? '') === 'replacement') {
+        check(str_contains($adminPage, 'value="sample-cloud" data-requires-secret="0"')
+            && str_contains($adminPage, 'data-https="9443"'), 'server form uses replacement port and optional secret');
+    }
     check(str_contains($adminPage, '<h1'), "admin heading $section");
 }
 $customerList = (new Admin\CustomerController())->customers(...);

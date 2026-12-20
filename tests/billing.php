@@ -62,7 +62,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 16) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 17) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -97,10 +97,11 @@ check((new RenewalPayment($db, $http))->status(['invoice_number'=>'INV-REN-LOCAL
     'amount_irr'=>100000, 'core_invoice_num'=>'expired'], true) === 'expired_unpaid', 'Core expiry verification HTTP contract');
 $bridge = new TestBridge();
 $engine = new PricingEngine();
-$product = ['name' => 'demo', 'slug' => 'demo', 'price_monthly_irr' => 100010];
+$product = ['module' => 'retired_fixture', 'name' => 'demo', 'slug' => 'demo', 'price_monthly_irr' => 100010];
 $product['id'] = $db->insert('vn_products', $product);
-$product['server_id'] = $db->insert('vn_module_servers', ['name' => 'test', 'module' => 'virtualizor',
+$product['server_id'] = $db->insert('vn_module_servers', ['name' => 'test', 'module' => $product['module'],
     'hostname' => '127.0.0.1', 'api_key' => 'fixture', 'max_accounts' => 1]);
+check(!(new SalesCatalog($db))->isReady($product), 'removed module cannot be sold through another provider');
 $db->insert('vn_discounts', ['code' => 'SAVE', 'value' => 7, 'usage_limit' => 1]);
 foreach ([100000,100010,100100,1000000] as $base) {
     foreach (array_keys(PricingEngine::BILLING_CYCLES) as $cycle) {
@@ -161,7 +162,8 @@ $db->update('vn_services',['status'=>'active','suspend_reason'=>null],'id = ?',[
 check($renew->apply($invoice()) && !$renew->apply($invoice()) && !$renew->recordGatewayPayment($invoice(),'replacement')
     && $db->fetchColumn("SELECT state FROM vn_renewal_attempts WHERE reference = 'replacement'") === 'review',
     'one renewal only, second payment flagged');
-foreach (['pterodactyl', 'virtualizor'] as $module) {
+$installed = \VnServer\Core\ModuleRegistry::classes();
+foreach (array_intersect(['pterodactyl', 'virtualizor'], array_keys($installed)) as $module) {
     file_get_contents('http://127.0.0.1:34928/reset');
     $node = $db->insert('vn_module_servers', ['module'=>$module,'name'=>'fixture','hostname'=>'127.0.0.1',
         'port'=>34928,'is_ssl'=>0,'api_key'=>'fixture','api_secret'=>'fixture']);
@@ -218,165 +220,177 @@ check(!$service($serviceId)['pending_operation'] && $service($serviceId)['specs'
 require __DIR__ . '/cancellation.php';
 require __DIR__ . '/operations.php';
 
-$node = $db->insert('vn_module_servers', [
-    'name' => 'Custom fixture', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
-    'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
-]);
-$newerNode = $db->insert('vn_module_servers', [
-    'name' => 'Other active server', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
-    'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
-]);
 $template = $db->insert('vn_pricing_templates', [
     'name' => 'Custom resource rates', 'slug' => 'custom-fixture-rates', 'rate_cpu_core_irr' => 100000, 'is_active' => 1,
 ]);
-$group = $db->insert('vn_product_groups', [
-    'name' => 'Custom fixtures', 'slug' => 'custom-fixtures', 'module' => 'pterodactyl',
-    'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
-    'custom_settings' => '{"ratios":{"ram_cpu":{"min":2}},"module_overrides":{"backups":4}}',
-]);
-$presetFields = [
-    'group_id' => $group, 'module' => 'pterodactyl', 'server_id' => $node, 'is_active' => 1,
-    'module_config' => '{"location_id":1,"egg_id":2,"nest_id":1,"backups":2}',
-];
-$preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset', 'server_id' => null] + $presetFields);
-$other = $db->insert('vn_products', ['name' => 'Other plan', 'slug' => 'custom-fixture-other'] + $presetFields);
-$db->update('vn_product_groups', ['custom_preset_id' => $preset], 'id = ?', [$group]);
 $catalog = new SalesCatalog($db);
-$selected = $catalog->customProduct($catalog->find($preset), $node);
-check($selected && $selected['server_id'] === $node && count($catalog->customProducts('custom-fixtures')) === 1
-    && $catalog->customProduct($catalog->find($preset))['server_id'] === $node
-    && $catalog->customProduct($catalog->find($other), $node) === null
-    && $catalog->customProduct($catalog->find($preset), $newerNode) === null,
-    'Unbound preset uses the group server instead of the newer server of the same module');
-$customPath = SalesCatalog::customUrl('custom-fixtures', $node);
-$otherGroup = $db->insert('vn_product_groups', [
-    'name' => 'Another custom group', 'slug' => 'another-custom-group', 'module' => 'pterodactyl',
-    'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
-]);
-$otherPreset = $db->insert('vn_products', [
-    'name' => 'Another group preset', 'slug' => 'another-group-preset', 'group_id' => $otherGroup, 'server_id' => null,
-] + $presetFields);
-check(in_array($node, array_column($catalog->customProducts($otherGroup), 'server_id'), true)
-    && $catalog->customProduct($catalog->find($otherPreset), $node)['server_id'] === $node,
-    'An unbound group and preset can quote a compatible active server by its URL');
-$groupPath = SalesCatalog::customUrl('custom-fixtures');
-$store = renderPage('/client/store?group=custom-fixtures', $router->dispatch(...));
-check(substr_count($store, 'href="' . $groupPath . '"') === 1
-    && str_contains($store, 'ساخت سرور سفارشی') && !str_contains($store, 'طراحی سرور دلخواه'),
-    'Group card has a single custom order link and the generic menu entry is gone');
-$groupBuilder = renderPage($groupPath, $router->dispatch(...));
-check(str_contains($groupBuilder, 'name="product_id" value="' . $preset . '"')
-    && str_contains($groupBuilder, 'href="/client/store?group=custom-fixtures"')
-    && !str_contains($groupBuilder, 'name="product_id" value="' . $otherPreset . '"'),
-    'Group order form uses its own preset and links back to its group');
-$noBuilder = renderPage(SalesCatalog::customUrl('unknown-group'), $router->dispatch(...));
-check(http_response_code() === 404 && !str_contains($noBuilder, 'data-resource-quote'), 'Unknown group cannot fall back to another group');
-http_response_code(200);
-$_SERVER['REQUEST_URI'] = '/client/store/custom';
-$_GET = [];
-ob_start();
-$router->dispatch();
-check(ob_get_clean() === '' && http_response_code() === 302, 'Legacy custom store URL redirects without rendering a builder');
-http_response_code(200);
-$builder = renderPage($customPath, $router->dispatch(...));
-check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset')
-    && str_contains($builder, 'data-quote-price') && str_contains($builder, 'data-resource-step')
-    && !str_contains($builder, 'name="disk_type"')
-    && str_contains($builder, 'method="post" action="/order/process"')
-    && str_contains($builder, 'name="checkout_key"') && str_contains($builder, 'name="coupon_code"')
-    && str_contains($builder, 'name="os_template"'),
-    'Group and server builder includes the checkout fields and submits directly to order processing');
-$missingServer = renderPage(SalesCatalog::customUrl('custom-fixtures', $node + 1), $router->dispatch(...));
-check(http_response_code() === 404 && !str_contains($missingServer, 'name="custom_server_id"'), 'Unknown server route cannot fall back to another preset');
-http_response_code(200);
 $resources = ['is_custom' => '1', 'cpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40, 'ips' => 1];
 require dirname(__DIR__) . '/routes/orders.php';
-$checkoutHtml = renderPage('/order/checkout?' . http_build_query([
-    'product' => 'custom-fixture-preset', 'custom_server_id' => $node,
-] + $resources), $router->dispatch(...));
-check(str_contains($checkoutHtml, 'name="checkout_key"') && str_contains($checkoutHtml, 'href="' . $customPath . '"'),
-    'Custom form selection reaches checkout and can return to the same server');
 $quotes = new OrderQuote($engine);
-check(rejected(fn() => $quotes->calculate($selected, ['ram_gb' => 1] + $resources)), 'Custom quote rejects incompatible resource ratios');
-$customPrice = $quotes->calculate($selected, $resources);
-$customPrice['custom_preset_source'] = $selected['module_config'];
-$selected['module_config'] = CustomBuild::moduleConfig($selected, 'nvme');
-$customOrder = static fn() => (new OrderPlacement($db, $engine))->place(
-    bin2hex(random_bytes(32)), 7, $selected, ['is_custom' => true] + $customPrice['specs'], $customPrice, $customPrice['total_irr'], false
-);
-$id = $customOrder();
-$snapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
-check($snapshot['server_id'] === $node && json_decode($snapshot['module_config'], true)['backups'] === 4,
-    'Custom order retains selected server and applied module configuration');
-$db->update('vn_module_servers', ['custom_disk_type' => 'ssd'], 'id = ?', [$node]);
-$ssdProduct = (new SalesCatalog($db))->customProduct($catalog->find($selected['id']), $node);
-check($quotes->calculate($ssdProduct, $resources)['specs']['disk_type'] === 'ssd'
-    && rejected(fn() => $quotes->calculate($ssdProduct, ['disk_type' => 'nvme'] + $resources))
-    && rejected($customOrder), 'Server disk setting controls new quotes and invalidates a conflicting checkout');
-$db->update('vn_module_servers', ['custom_disk_type' => null], 'id = ?', [$node]);
-$db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"backups":5}}'], 'id = ?', [$group]);
-check(rejected($customOrder), 'Custom order rejects group changes before reservation');
 
-$standaloneNode = $db->insert('vn_module_servers', [
-    'name' => 'Standalone fixture', 'module' => 'virtualizor', 'hostname' => '127.0.0.1',
-    'port' => 34928, 'is_ssl' => 0, 'api_key' => 'fixture', 'api_secret' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
-]);
-$standaloneGroup = $db->insert('vn_product_groups', [
-    'name' => 'Group with no plans', 'slug' => 'standalone-fixture', 'module' => 'virtualizor',
-    'server_id' => $standaloneNode, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
-    'custom_settings' => '{"bounds":{"cpu":{"default":3}},"module_overrides":{"swap_mb":512}}',
-]);
-$db->query('DELETE FROM vn_schema_migrations WHERE version = 12');
-check($migrations->run() === [12], 'Migration enables direct custom orders for existing groups with no plans');
-SalesCatalog::syncGroupProducts($pdo, $standaloneGroup);
-$standaloneProducts = $catalog->customProducts($standaloneGroup);
-check(count($standaloneProducts) === 1 && !$catalog->isReady($standaloneProducts[0])
-    && $standaloneProducts[0]['server_id'] === $standaloneNode, 'Direct custom identity is stable and cannot be sold as a fixed plan');
-$standalonePath = SalesCatalog::customUrl('standalone-fixture', $standaloneNode);
-$standalonePage = renderPage($standalonePath, $router->dispatch(...));
-check(str_contains($standalonePage, 'data-resource-quote') && !str_contains($standalonePage, 'پلن پایه'),
-    'Existing group without products renders a standalone resource form');
-$priorCredential = getenv('VNSERVER_CREDENTIAL_KEY');
-putenv('VNSERVER_CREDENTIAL_KEY=' . base64_encode(random_bytes(32)));
-$standalone = $standaloneProducts[0];
-$standaloneCheckout = renderPage('/order/checkout?' . http_build_query([
-    'product' => $standalone['slug'], 'custom_server_id' => $standaloneNode, 'os_template' => 'virtualizor-os-900',
-] + $resources), $router->dispatch(...));
-putenv($priorCredential === false ? 'VNSERVER_CREDENTIAL_KEY' : 'VNSERVER_CREDENTIAL_KEY=' . $priorCredential);
-check(str_contains($standaloneCheckout, 'name="checkout_key"') && str_contains($standaloneCheckout, 'Fixture Linux'),
-    'Standalone checkout loads operating systems from its module server');
-$standaloneSession = end($_SESSION['order_checkouts']);
-$standalonePrice = $quotes->calculate($standalone, $resources);
-$standalonePrice['custom_preset_source'] = $standalone['module_config'];
-$standalone['module_config'] = $standaloneSession['standalone_config'];
-$standalone['module_config'] = CustomBuild::moduleConfig($standalone, 'nvme');
-$standaloneOrder = (new OrderPlacement($db, $engine))->place(
-    bin2hex(random_bytes(32)), 7, $standalone, ['is_custom' => true, 'os_template' => '900'] + $standalonePrice['specs'],
-    $standalonePrice, $standalonePrice['total_irr'], false
-);
-$standaloneSnapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$standaloneOrder]), true, 512, JSON_THROW_ON_ERROR);
-check(json_decode($standaloneSnapshot['module_config'], true)['swap_mb'] === 512,
-    'Standalone order retains the group overrides in its delivery snapshot');
-$standaloneId = (int)$standalone['id'];
-$discountPage = renderPage('/admin/discounts', $router->dispatch(...));
-check(str_contains($discountPage, "value=\"custom:$standaloneId\"")
-    && !str_contains($discountPage, "value=\"$standaloneId\""), 'Standalone custom product appears as a custom coupon target');
-$customCouponId = $db->insert('vn_discounts', [
-    'code' => 'CUSTOMFREE', 'value' => 100, 'product_id' => $standaloneId,
-    'custom_order_only' => 1, 'usage_limit' => 1,
-]);
-$freeCustomPrice = $quotes->calculate($standalone, ['coupon' => 'CUSTOMFREE'] + $resources, 7);
-check($freeCustomPrice['coupon_valid'] && $freeCustomPrice['is_free'] && $freeCustomPrice['total_irr'] === 0
-    && !$engine->validateCoupon('CUSTOMFREE', 100000, 7, $standaloneId)['valid']
-    && !$engine->validateCoupon('CUSTOMFREE', 100000, 7, (int)$selected['id'], true)['valid'],
-    '100 percent custom coupon applies only to the selected product and only to custom orders');
-$freeCustomPrice['custom_preset_source'] = $standalonePrice['custom_preset_source'];
-$freeCustomOrder = (new OrderPlacement($db, $engine))->place(
-    bin2hex(random_bytes(32)), 7, $standalone, ['is_custom' => true, 'os_template' => '900'] + $freeCustomPrice['specs'],
-    $freeCustomPrice, 0, true
-);
-check((new OrderDelivery($db, $bridge))->recordPayment($freeCustomOrder)
-    && $db->fetchColumn('SELECT payment_method FROM vn_orders WHERE id = ?', [$freeCustomOrder]) === 'free'
-    && (int)$db->fetchColumn('SELECT times_used FROM vn_discounts WHERE id = ?', [$customCouponId]) === 1,
-    'Free custom order is queued without a gateway invoice and uses one coupon redemption');
+if (isset($installed['pterodactyl'])) {
+    $node = $db->insert('vn_module_servers', [
+        'name' => 'Custom fixture', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
+        'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
+    ]);
+    $newerNode = $db->insert('vn_module_servers', [
+        'name' => 'Other active server', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
+        'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
+    ]);
+    $group = $db->insert('vn_product_groups', [
+        'name' => 'Custom fixtures', 'slug' => 'custom-fixtures', 'module' => 'pterodactyl',
+        'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
+        'custom_settings' => '{"ratios":{"ram_cpu":{"min":2}},"module_overrides":{"backups":4}}',
+    ]);
+    $presetFields = [
+        'group_id' => $group, 'module' => 'pterodactyl', 'server_id' => $node, 'is_active' => 1,
+        'module_config' => '{"location_id":1,"egg_id":2,"nest_id":1,"backups":2}',
+    ];
+    $preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset', 'server_id' => null] + $presetFields);
+    $other = $db->insert('vn_products', ['name' => 'Other plan', 'slug' => 'custom-fixture-other'] + $presetFields);
+    $db->update('vn_product_groups', ['custom_preset_id' => $preset], 'id = ?', [$group]);
+    $selected = $catalog->customProduct($catalog->find($preset), $node);
+    check($selected && $selected['server_id'] === $node && count($catalog->customProducts('custom-fixtures')) === 1
+        && $catalog->customProduct($catalog->find($preset))['server_id'] === $node
+        && $catalog->customProduct($catalog->find($other), $node) === null
+        && $catalog->customProduct($catalog->find($preset), $newerNode) === null,
+        'Unbound preset uses the group server instead of the newer server of the same module');
+    $customPath = SalesCatalog::customUrl('custom-fixtures', $node);
+    $otherGroup = $db->insert('vn_product_groups', [
+        'name' => 'Another custom group', 'slug' => 'another-custom-group', 'module' => 'pterodactyl',
+        'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
+    ]);
+    $otherPreset = $db->insert('vn_products', [
+        'name' => 'Another group preset', 'slug' => 'another-group-preset', 'group_id' => $otherGroup, 'server_id' => null,
+    ] + $presetFields);
+    check(in_array($node, array_column($catalog->customProducts($otherGroup), 'server_id'), true)
+        && $catalog->customProduct($catalog->find($otherPreset), $node)['server_id'] === $node,
+        'An unbound group and preset can quote a compatible active server by its URL');
+    $groupPath = SalesCatalog::customUrl('custom-fixtures');
+    $store = renderPage('/client/store?group=custom-fixtures', $router->dispatch(...));
+    check(substr_count($store, 'href="' . $groupPath . '"') === 1
+        && str_contains($store, 'ساخت سرور سفارشی') && !str_contains($store, 'طراحی سرور دلخواه'),
+        'Group card has a single custom order link and the generic menu entry is gone');
+    $groupBuilder = renderPage($groupPath, $router->dispatch(...));
+    check(str_contains($groupBuilder, 'name="product_id" value="' . $preset . '"')
+        && str_contains($groupBuilder, 'href="/client/store?group=custom-fixtures"')
+        && !str_contains($groupBuilder, 'name="product_id" value="' . $otherPreset . '"'),
+        'Group order form uses its own preset and links back to its group');
+    $noBuilder = renderPage(SalesCatalog::customUrl('unknown-group'), $router->dispatch(...));
+    check(http_response_code() === 404 && !str_contains($noBuilder, 'data-resource-quote'), 'Unknown group cannot fall back to another group');
+    http_response_code(200);
+    $_SERVER['REQUEST_URI'] = '/client/store/custom';
+    $_GET = [];
+    ob_start();
+    $router->dispatch();
+    check(ob_get_clean() === '' && http_response_code() === 302, 'Legacy custom store URL redirects without rendering a builder');
+    http_response_code(200);
+    $builder = renderPage($customPath, $router->dispatch(...));
+    check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset')
+        && !str_contains($builder, 'name="hostname"') && str_contains($builder, 'data-quote-price') && str_contains($builder, 'data-resource-step')
+        && !str_contains($builder, 'name="disk_type"')
+        && str_contains($builder, 'method="post" action="/order/process"')
+        && str_contains($builder, 'name="checkout_key"') && str_contains($builder, 'name="coupon_code"')
+        && str_contains($builder, 'name="os_template"'),
+        'Group and server builder includes the checkout fields and submits directly to order processing');
+    $missingServer = renderPage(SalesCatalog::customUrl('custom-fixtures', $node + 1), $router->dispatch(...));
+    check(http_response_code() === 404 && !str_contains($missingServer, 'name="custom_server_id"'), 'Unknown server route cannot fall back to another preset');
+    http_response_code(200);
+    $checkoutHtml = renderPage('/order/checkout?' . http_build_query([
+        'product' => 'custom-fixture-preset', 'custom_server_id' => $node,
+    ] + $resources), $router->dispatch(...));
+    check(str_contains($checkoutHtml, 'name="checkout_key"') && str_contains($checkoutHtml, 'href="' . $customPath . '"'),
+        'Custom form selection reaches checkout and can return to the same server');
+    check(rejected(fn() => $quotes->calculate($selected, ['ram_gb' => 1] + $resources)), 'Custom quote rejects incompatible resource ratios');
+    $customPrice = $quotes->calculate($selected, $resources);
+    $customPrice['custom_preset_source'] = $selected['module_config'];
+    $selected['module_config'] = CustomBuild::moduleConfig($selected, 'nvme');
+    $customOrder = static fn() => (new OrderPlacement($db, $engine))->place(
+        bin2hex(random_bytes(32)), 7, $selected, ['is_custom' => true] + $customPrice['specs'], $customPrice, $customPrice['total_irr'], false
+    );
+    $id = $customOrder();
+    $snapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
+    check($snapshot['server_id'] === $node && json_decode($snapshot['module_config'], true)['backups'] === 4,
+        'Custom order retains selected server and applied module configuration');
+    $db->update('vn_module_servers', ['custom_disk_type' => 'ssd'], 'id = ?', [$node]);
+    $ssdProduct = (new SalesCatalog($db))->customProduct($catalog->find($selected['id']), $node);
+    check($quotes->calculate($ssdProduct, $resources)['specs']['disk_type'] === 'ssd'
+        && rejected(fn() => $quotes->calculate($ssdProduct, ['disk_type' => 'nvme'] + $resources))
+        && rejected($customOrder), 'Server disk setting controls new quotes and invalidates a conflicting checkout');
+    $db->update('vn_module_servers', ['custom_disk_type' => null], 'id = ?', [$node]);
+    $db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"backups":5}}'], 'id = ?', [$group]);
+    check(rejected($customOrder), 'Custom order rejects group changes before reservation');
+}
+
+if (isset($installed['virtualizor'])) {
+    $standaloneNode = $db->insert('vn_module_servers', [
+        'name' => 'Standalone fixture', 'module' => 'virtualizor', 'hostname' => '127.0.0.1',
+        'port' => 34928, 'is_ssl' => 0, 'api_key' => 'fixture', 'api_secret' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
+    ]);
+    $standaloneGroup = $db->insert('vn_product_groups', [
+        'name' => 'Group with no plans', 'slug' => 'standalone-fixture', 'module' => 'virtualizor',
+        'server_id' => $standaloneNode, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
+        'custom_settings' => '{"bounds":{"cpu":{"default":3}},"module_overrides":{"swap_mb":512}}',
+    ]);
+    $db->query('DELETE FROM vn_schema_migrations WHERE version = 12');
+    check($migrations->run() === [12], 'Migration enables direct custom orders for existing groups with no plans');
+    SalesCatalog::syncGroupProducts($pdo, $standaloneGroup);
+    $priorCredential = getenv('VNSERVER_CREDENTIAL_KEY');
+    putenv('VNSERVER_CREDENTIAL_KEY=' . base64_encode(random_bytes(32)));
+    $standaloneProducts = $catalog->customProducts($standaloneGroup);
+    check(count($standaloneProducts) === 1 && !$catalog->isReady($standaloneProducts[0])
+        && $standaloneProducts[0]['server_id'] === $standaloneNode, 'Direct custom identity is stable and cannot be sold as a fixed plan');
+    $standalonePath = SalesCatalog::customUrl('standalone-fixture', $standaloneNode);
+    $standalonePage = renderPage($standalonePath, $router->dispatch(...));
+    check(str_contains($standalonePage, 'data-resource-quote') && str_contains($standalonePage, 'name="hostname"') && !str_contains($standalonePage, 'پلن پایه'),
+        'Existing group without products renders a standalone resource form');
+    $standalone = $standaloneProducts[0];
+    $standaloneCheckout = renderPage('/order/checkout?' . http_build_query([
+        'product' => $standalone['slug'], 'custom_server_id' => $standaloneNode, 'os_template' => 'virtualizor-os-900',
+    ] + $resources), $router->dispatch(...));
+    putenv($priorCredential === false ? 'VNSERVER_CREDENTIAL_KEY' : 'VNSERVER_CREDENTIAL_KEY=' . $priorCredential);
+    check(str_contains($standaloneCheckout, 'name="checkout_key"') && str_contains($standaloneCheckout, 'Fixture Linux'),
+        'Standalone checkout loads operating systems from its module server');
+    $standaloneSession = end($_SESSION['order_checkouts']);
+    $standalonePrice = $quotes->calculate($standalone, $resources);
+    $standalonePrice['custom_preset_source'] = $standalone['module_config'];
+    $standalone['module_config'] = $standaloneSession['standalone_config'];
+    $standalone['module_config'] = CustomBuild::moduleConfig($standalone, 'nvme');
+    $standaloneOrder = (new OrderPlacement($db, $engine))->place(
+        bin2hex(random_bytes(32)), 7, $standalone, ['is_custom' => true, 'os_template' => '900'] + $standalonePrice['specs'],
+        $standalonePrice, $standalonePrice['total_irr'], false
+    );
+    $standaloneSnapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$standaloneOrder]), true, 512, JSON_THROW_ON_ERROR);
+    check(json_decode($standaloneSnapshot['module_config'], true)['swap_mb'] === 512,
+        'Standalone order retains the group overrides in its delivery snapshot');
+    $standaloneId = (int)$standalone['id'];
+    $discountPage = renderPage('/admin/discounts', $router->dispatch(...));
+    check(str_contains($discountPage, "value=\"custom:$standaloneId\"")
+        && !str_contains($discountPage, "value=\"$standaloneId\""), 'Standalone custom product appears as a custom coupon target');
+    $customCouponId = $db->insert('vn_discounts', [
+        'code' => 'CUSTOMFREE', 'value' => 100, 'product_id' => $standaloneId,
+        'custom_order_only' => 1, 'usage_limit' => 1,
+    ]);
+    $freeCustomPrice = $quotes->calculate($standalone, ['coupon' => 'CUSTOMFREE'] + $resources, 7);
+    check($freeCustomPrice['coupon_valid'] && $freeCustomPrice['is_free'] && $freeCustomPrice['total_irr'] === 0
+        && !$engine->validateCoupon('CUSTOMFREE', 100000, 7, $standaloneId)['valid']
+        && !$engine->validateCoupon('CUSTOMFREE', 100000, 7, (int)$product['id'], true)['valid'],
+        '100 percent custom coupon applies only to the selected product and only to custom orders');
+    $freeCustomPrice['custom_preset_source'] = $standalonePrice['custom_preset_source'];
+    $freeCustomOrder = (new OrderPlacement($db, $engine))->place(
+        bin2hex(random_bytes(32)), 7, $standalone, ['is_custom' => true, 'os_template' => '900'] + $freeCustomPrice['specs'],
+        $freeCustomPrice, 0, true
+    );
+    check((new OrderDelivery($db, $bridge))->recordPayment($freeCustomOrder)
+        && $db->fetchColumn('SELECT payment_method FROM vn_orders WHERE id = ?', [$freeCustomOrder]) === 'free'
+        && (int)$db->fetchColumn('SELECT times_used FROM vn_discounts WHERE id = ?', [$customCouponId]) === 1,
+        'Free custom order is queued without a gateway invoice and uses one coupon redemption');
+}
+if (($argv[2] ?? '') === 'empty') {
+    check(!$installed && \VnServer\Core\ModuleRegistry::defaultSlug() === 'none', 'no provider installed');
+    check(str_contains($products, 'ماژول قابل مدیریت نصب نشده است'), 'product form explains missing modules');
+}
+if (($argv[2] ?? '') === 'replacement') {
+    require __DIR__ . '/replacement.php';
+}
 $completed = true;

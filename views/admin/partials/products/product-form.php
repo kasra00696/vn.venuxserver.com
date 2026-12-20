@@ -50,11 +50,13 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div class="space-y-1">
             <label class="font-bold text-[var(--text-primary)] block">ماژول اتوماسیون هاستینگ:</label>
-            <select name="module" id="prod_module" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="onModuleChange(this.value)">
-<?php foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $moduleClass): ?>
-              <option value="<?= htmlspecialchars($moduleSlug) ?>" data-http="<?= $moduleClass::HTTP_PORT ?>" data-https="<?= $moduleClass::HTTPS_PORT ?>" data-key="<?= htmlspecialchars($moduleClass::KEY_LABEL) ?>" data-secret="<?= htmlspecialchars($moduleClass::SECRET_LABEL) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
+            <select name="module" id="prod_module" required class="w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="onModuleChange(this.value)">
+              <?php foreach (array_keys(\VnServer\Core\ModuleRegistry::manageable()) as $moduleSlug): ?>
+              <option value="<?= htmlspecialchars($moduleSlug) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
             <?php endforeach; ?>
-              <option value="none">بدون اتوماسیون (سرویس دستی)</option>
+              <?php if (!\VnServer\Core\ModuleRegistry::manageable()): ?>
+                <option value="">ماژول قابل مدیریت نصب نشده است</option>
+              <?php endif; ?>
             </select>
           </div>
 
@@ -75,8 +77,10 @@
       <!-- MODULE CONFIGURATIONS (Loaded modularly from each module) -->
       <div id="module-configs-container" class="space-y-4">
         <?php
-          foreach (\VnServer\Core\ModuleRegistry::classes() as $moduleSlug => $moduleClass) {
+          foreach (\VnServer\Core\ModuleRegistry::manageable() as $moduleSlug => $moduleClass) {
+              echo '<fieldset data-module-config="' . htmlspecialchars($moduleSlug) . '" disabled hidden>';
               echo (new $moduleClass())->renderProductConfigForm(['servers' => $servers, 'adminSlug' => $adminSlug, 'moduleSlug' => $moduleSlug]);
+              echo '</fieldset>';
           }
         ?>
       </div>

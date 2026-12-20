@@ -45,7 +45,7 @@ $selectedServiceId = !empty($_GET['service_id']) ? (int)$_GET['service_id'] : nu
           <?php else: ?>
             <option value="tech">پشتیبانی فنی و شبکه</option>
             <option value="cloud">پشتیبانی سرور ابری KVM</option>
-            <option value="gameserver">پشتیبانی گیم‌سرورها (پتروداکتیل)</option>
+            <option value="gameserver">پشتیبانی گیم‌سرورها</option>
             <option value="billing">امور مالی و صدور فاکتور</option>
             <option value="sales">فروش و مشاوره قبل از خرید</option>
           <?php endif; ?>

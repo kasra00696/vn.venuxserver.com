@@ -194,7 +194,7 @@ class OrderController
         $now = time();
         $checkouts = array_filter($_SESSION['order_checkouts'] ?? [], static fn(array $quote) => $quote['expires'] >= $now);
         $checkouts[$key] = [
-            'expires' => $expires, 'user' => $userId, 'product' => (int)$product['id'],
+            'expires' => $expires, 'user' => $userId, 'product' => (int)$product['id'], 'module' => $product['module'],
             'amount' => $price['total_irr'], 'custom' => $custom, 'specs' => $price['specs'],
             'cycle' => $price['billing_cycle'], 'coupon' => $price['coupon_code'],
             'os' => $os, 'custom_server_id' => $custom ? (string)$product['server_id'] : null,
@@ -239,6 +239,9 @@ class OrderController
             $this->result(false, 'محصول یا دورهٔ پرداخت معتبر نیست.', '/client/store', 400);
         }
 
+        if (($quote['module'] ?? null) !== $product['module']) {
+            $this->result(false, 'ماژول سفارش تغییر کرده است. پیش‌فاکتور جدید بگیرید.', '/client/store', 409);
+        }
         $custom = !empty($_POST['is_custom']);
         $returnUrl = '/client/store';
         if ($custom !== $quote['custom']) {
@@ -278,7 +281,7 @@ class OrderController
         }
 
         $name = trim($_POST['server_name'] ?? '');
-        $hostname = strtolower(trim($_POST['hostname'] ?? ''));
+        $hostname = $checkout::NEEDS_HOSTNAME ? strtolower(trim($_POST['hostname'] ?? '')) : '';
         $name = $checkout->serverName($name, $product);
         if ($name === '' || strlen($name) > 150 || preg_match('/[\x00-\x1f\x7f]/', $name)) {
             $this->result(false, 'نام سرور معتبر نیست.', $returnUrl, 400);
