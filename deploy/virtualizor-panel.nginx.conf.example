@@ -1,0 +1,39 @@
+# Include inside nginx's http context. Use one server block per panel hostname.
+map $http_upgrade $virtualizor_connection {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name panel-node.example.com;
+
+    ssl_certificate /etc/letsencrypt/live/panel-node.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/panel-node.example.com/privkey.pem;
+
+    # Avoid recording sensitive panel query strings in access logs.
+    access_log off;
+
+    location / {
+        # Fixed end-user upstream reachable only on a trusted network.
+        proxy_pass http://192.0.2.10:4082;
+        proxy_http_version 1.1;
+        proxy_set_header Host $server_name;
+        proxy_set_header X-Forwarded-Host $server_name;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $virtualizor_connection;
+        proxy_read_timeout 300s;
+
+        proxy_redirect default;
+        proxy_redirect http://panel-node.example.com/ https://panel-node.example.com/;
+        proxy_cookie_flags ~ secure;
+
+        # Replace legacy frame policy with an explicit allowlist. Upstream CSP
+        # remains in force, including any upstream frame-ancestors restriction.
+        proxy_hide_header X-Frame-Options;
+        add_header Content-Security-Policy "frame-ancestors https://store.example.com" always;
+    }
+}
