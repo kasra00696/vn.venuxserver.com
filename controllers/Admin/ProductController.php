@@ -320,7 +320,7 @@ final class ProductController extends AdminController
         exit;
     }
 
-    private function groupPreview(array $settings, string $module, ?int $groupId, ?int $serverId, ?int $presetId): array
+    private function groupPreview(array $settings, string $module, ?int $groupId, ?int $serverId, ?int $presetId, bool $validateDelivery = false): array
     {
         $driver = ModuleRegistry::classes()[$module] ?? null;
         if (!$driver) {
@@ -352,6 +352,11 @@ final class ProductController extends AdminController
         $product['custom_preset_id'] = $presetId;
         $product['group_module'] = $module;
         $type = CustomBuild::diskType($product);
+        $admin = $registry->admin($module);
+        if ($validateDelivery && is_callable([$admin, 'validateCustomGroup'])) {
+            $admin->validateCustomGroup($product, $target, $standalone);
+        }
+        unset($defaults['default_variables']);
         foreach (CustomBuild::RESOURCES as $key => [$label, $rateKey]) {
             $interval = $settings['bounds'][$key]['interval'] ?? null;
             $base = max(1, (int)($rates[$rateKey ?? "disk_{$type}_gb"]['step_value'] ?? 1));
@@ -366,6 +371,7 @@ final class ProductController extends AdminController
         }
         return [
             'name' => $preset['name'] ?? null,
+            'server_id' => $target['id'] ?? null,
             'standalone' => $standalone,
             'defaults' => $defaults,
             'examples' => [$type => ['initial' => $initial, 'limits' => $limits]],
@@ -378,7 +384,8 @@ final class ProductController extends AdminController
         $module = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         try {
             $preview = $this->groupPreview(CustomBuild::fromForm($_POST, $module), $module,
-                (int)($_POST['id'] ?? 0), (int)($_POST['server_id'] ?? 0) ?: null, (int)($_POST['custom_preset_id'] ?? 0) ?: null);
+                (int)($_POST['id'] ?? 0), (int)($_POST['server_id'] ?? 0) ?: null, (int)($_POST['custom_preset_id'] ?? 0) ?: null,
+                !empty($_POST['validate_delivery']));
             Router::json(['success' => true] + $preview);
         } catch (\DomainException $error) {
             Router::json(['success' => false, 'message' => $error->getMessage()], 422);
@@ -425,7 +432,7 @@ final class ProductController extends AdminController
             }
             $settings = $allowCustom ? CustomBuild::fromForm($_POST, $module) : [];
             if ($allowCustom) {
-                $this->groupPreview($settings, $module, $id, $serverId, $presetId);
+                $this->groupPreview($settings, $module, $id, $serverId, $presetId, true);
             }
         } catch (\DomainException $error) {
             $_SESSION['flash_error'] = $error->getMessage();

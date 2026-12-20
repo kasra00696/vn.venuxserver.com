@@ -135,6 +135,7 @@ final class ServiceController extends AdminController
             "SELECT o.id, o.user_id, o.order_number, o.delivery_state, o.delivery_attempts, o.total_amount_irr,
                     o.delivery_error, o.payment_method, o.core_invoice_num, p.name AS product_name,
                     JSON_UNQUOTE(JSON_EXTRACT(o.product_snapshot, '$.module')) AS delivery_module,
+                    JSON_UNQUOTE(JSON_EXTRACT(o.specs, '$.is_custom')) IN ('true', '1') AS custom_build,
                     (o.updated_at < NOW() - INTERVAL 15 MINUTE) AS stale, i.status AS payment_status, i.amount_irr AS payment_amount,
                     (SELECT MAX(s.id) FROM vn_services s WHERE s.order_id = o.id AND s.status <> 'terminated') AS service_id,
                     EXISTS (SELECT 1 FROM vn_services s WHERE s.order_id = o.id AND COALESCE(s.server_identifier, '') <> '') AS has_identifier,

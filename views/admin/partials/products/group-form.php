@@ -173,10 +173,33 @@
             <?php foreach (\VnServer\Core\ModuleRegistry::manageable() as $moduleSlug => $driverClass): ?>
               <?php if (!$driverClass::customBuildFields()) continue; ?>
               <div data-group-custom-module="<?= htmlspecialchars($moduleSlug) ?>" class="build-options" hidden>
+                <?php if ($moduleSlug === 'pterodactyl'): ?>
+                  <div style="grid-column:1/-1" data-game-panel="/<?= htmlspecialchars($adminSlug) ?>/modules/pterodactyl/<?= \VnServer\Modules\Pterodactyl\Admin::LIVE_ENDPOINT ?>">
+                    <p>منابع از سفارش مشتری گرفته می‌شوند. برای گروه بدون پلن، Nest، Egg و موقعیت را مشخص کنید.</p>
+                    <button type="button" class="panel-button" data-game-load>دریافت از پنل مقصد</button>
+                    <button type="button" class="panel-button" data-game-check>بررسی تنظیمات تحویل</button>
+                    <p role="status" data-game-status></p>
+                    <div data-game-choices></div>
+                    <div data-game-variables></div>
+                  </div>
+                <?php endif; ?>
                 <?php foreach ($driverClass::customBuildFields() as $key => [$label, $type, $min, $max]): ?>
-                  <label><?= htmlspecialchars($label) ?><input placeholder="پیش‌فرض" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>" class="panel-field w-full" dir="ltr" type="<?= htmlspecialchars($type) ?>"
-                    <?= $type === 'number' ? "min=\"$min\" max=\"$max\" step=\"1\"" : "maxlength=\"$max\"" ?>
-                    name="module_overrides[<?= htmlspecialchars($moduleSlug) ?>][<?= htmlspecialchars($key) ?>]">
+                  <?php $fieldName = 'module_overrides[' . $moduleSlug . '][' . $key . ']'; ?>
+                  <label<?= $type === 'textarea' || $key === 'startup' ? ' style="grid-column:1/-1"' : '' ?>><?= htmlspecialchars($label) ?>
+                    <?php if ($type === 'select'): ?>
+                      <select class="panel-field w-full" name="<?= htmlspecialchars($fieldName) ?>" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>">
+                        <option value="">پیش‌فرض</option>
+                        <?php foreach ($driverClass::customBuildFields()[$key][4] as $value => $title): ?>
+                          <option value="<?= htmlspecialchars((string)$value) ?>"><?= htmlspecialchars($title) ?></option>
+                        <?php endforeach; ?>
+                      </select>
+                    <?php elseif ($type === 'textarea'): ?>
+                      <textarea class="panel-field w-full" dir="ltr" rows="5" spellcheck="false" maxlength="<?= $max ?>" placeholder="NAME=value" name="<?= htmlspecialchars($fieldName) ?>" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>"></textarea>
+                    <?php else: ?>
+                      <input placeholder="پیش‌فرض" data-custom-setting="module_overrides.<?= htmlspecialchars($key) ?>" class="panel-field w-full" dir="ltr" type="<?= htmlspecialchars($type) ?>"
+                        <?= $type === 'number' ? "min=\"$min\" max=\"$max\" step=\"1\"" : "maxlength=\"$max\"" ?>
+                        name="<?= htmlspecialchars($fieldName) ?>">
+                    <?php endif; ?>
                     <small data-inherited></small>
                     <small><?= htmlspecialchars($driverClass::customBuildHints()[$key] ?? '') ?></small>
                   </label>

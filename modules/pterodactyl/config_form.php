@@ -286,6 +286,52 @@ function onEggSelected(selectEl) {
   loadPteroEggVariables();
 }
 
+function renderPteroVariables(panel, raw, variables) {
+  const readOverrides = () => {
+    const parsed = Object.create(null);
+    if (raw.value.trim().startsWith('{')) return JSON.parse(raw.value);
+    for (const line of raw.value.split(/\r?\n/)) {
+      const separator = line.indexOf('=');
+      if (separator > 0) parsed[line.slice(0, separator).trim()] = line.slice(separator + 1).trim();
+    }
+    return parsed;
+  };
+  for (const variable of variables) {
+    const key = variable.env_variable;
+    const label = document.createElement('label');
+    label.className = 'block';
+    label.textContent = (variable.name || key) + ' (' + key + ')';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.dir = 'ltr';
+    input.className = 'panel-field block w-full';
+    input.placeholder = variable.default_value ?? '';
+    input.value = readOverrides()[key] ?? '';
+    const hint = document.createElement('small');
+    const updateHint = () => {
+      const rules = (variable.rules || '').split('|');
+      const value = input.value.trim() || String(variable.default_value ?? '');
+      const missing = rules.includes('required') && !value;
+      const choices = rules.find(rule => rule.startsWith('in:'));
+      const invalid = Boolean(value && ((choices && !choices.slice(3).split(',').includes(value))
+        || (rules.includes('integer') && !/^[+-]?\d+$/.test(value))));
+      input.setAttribute('aria-invalid', String(missing || invalid));
+      hint.textContent = missing ? 'مقدار الزامی است.' : invalid ? 'مقدار با قواعد Egg سازگار نیست.' : (variable.rules || '');
+    };
+    input.addEventListener('input', updateHint);
+    input.addEventListener('input', () => {
+      const values = readOverrides();
+      if (input.value.trim() === '') delete values[key];
+      else values[key] = input.value.trim();
+      raw.value = JSON.stringify(values);
+      raw.dispatchEvent(new Event('input', {bubbles: true}));
+    });
+    updateHint();
+    label.append(input, hint);
+    panel.append(label);
+  }
+}
+
 let eggVariablesRequest = 0;
 async function loadPteroEggVariables() {
   const request = ++eggVariablesRequest;
@@ -305,48 +351,7 @@ async function loadPteroEggVariables() {
     if (!data.success) throw new Error(data.message || 'خواندن متغیرهای Egg ناموفق بود.');
     panel.replaceChildren();
     const raw = document.getElementById('ptero_default_variables');
-    const readOverrides = () => {
-      const parsed = Object.create(null);
-      if (raw.value.trim().startsWith('{')) return JSON.parse(raw.value);
-      for (const line of raw.value.split(/\r?\n/)) {
-        const separator = line.indexOf('=');
-        if (separator > 0) parsed[line.slice(0, separator).trim()] = line.slice(separator + 1).trim();
-      }
-      return parsed;
-    };
-    for (const variable of data.variables) {
-      const key = variable.env_variable;
-      const label = document.createElement('label');
-      label.className = 'block';
-      label.textContent = (variable.name || key) + ' (' + key + ')';
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.dir = 'ltr';
-      input.className = 'panel-field block w-full';
-      input.placeholder = variable.default_value ?? '';
-      input.value = readOverrides()[key] ?? '';
-      const hint = document.createElement('small');
-      const updateHint = () => {
-        const rules = (variable.rules || '').split('|');
-        const value = input.value.trim() || String(variable.default_value ?? '');
-        const missing = rules.includes('required') && !value;
-        const choices = rules.find(rule => rule.startsWith('in:'));
-        const invalid = Boolean(value && ((choices && !choices.slice(3).split(',').includes(value))
-          || (rules.includes('integer') && !/^[+-]?\d+$/.test(value))));
-        input.setAttribute('aria-invalid', String(missing || invalid));
-        hint.textContent = missing ? 'مقدار الزامی است.' : invalid ? 'مقدار با قواعد Egg سازگار نیست.' : (variable.rules || '');
-      };
-      input.addEventListener('input', updateHint);
-      input.addEventListener('change', () => {
-        const values = readOverrides();
-        if (input.value.trim() === '') delete values[key];
-        else values[key] = input.value.trim();
-        raw.value = JSON.stringify(values);
-      });
-      updateHint();
-      label.append(input, hint);
-      panel.append(label);
-    }
+    renderPteroVariables(panel, raw, data.variables);
   } catch (error) {
     if (request === eggVariablesRequest) panel.textContent = error.message;
   }

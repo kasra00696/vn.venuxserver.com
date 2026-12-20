@@ -97,7 +97,7 @@ abstract class BaseServiceModule
         return $product;
     }
 
-    /** @return array<string, array{string, string, int, int}> label, input type, minimum, maximum (or text length). */
+    /** @return array<string, array{0:string, 1:string, 2:int, 3:int, 4?:array}> label, type, min, max, optional choices. */
     public static function customBuildFields(): array
     {
         return [];

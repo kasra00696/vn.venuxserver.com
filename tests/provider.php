@@ -27,6 +27,65 @@ if ($path === '/reset') {
     exit;
 }
 $action = $_GET['act'] ?? basename($path);
+if ($path === '/api/application/nests/3/eggs/7') {
+    echo json_encode(['attributes' => [
+        'id' => 7, 'nest' => 3, 'startup' => 'java -jar {{JAR}}', 'docker_images' => ['Java' => 'fixture/java:21'],
+        'relationships' => ['variables' => ['data' => [
+            ['attributes' => ['env_variable' => 'JAR', 'rules' => 'required|string', 'default_value' => '']],
+            ['attributes' => ['env_variable' => 'VERSION', 'rules' => 'string', 'default_value' => 'latest']],
+        ]]],
+    ]]);
+    exit;
+}
+if ($path === '/api/application/locations/6') {
+    echo json_encode(['attributes' => ['id' => 6]]);
+    exit;
+}
+if ($path === '/api/application/users/external/venux-user-7') {
+    echo json_encode(['attributes' => ['id' => 17, 'external_id' => 'venux-user-7', 'username' => 'fixture']]);
+    exit;
+}
+if ($path === '/api/application/servers' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $_SESSION['gameTest'] = true;
+    $payload = json_decode(file_get_contents('php://input'), true);
+    if (($payload['deploy']['port_range'] ?? []) !== ['25565-25600', '27015']) {
+        http_response_code(422);
+        echo json_encode(['errors' => [['meta' => ['source_field' => 'deploy.port_range']]]]);
+        exit;
+    }
+    if (!empty($_SESSION['game']) || $payload['user'] !== 17 || $payload['egg'] !== 7
+        || $payload['name'] !== 'Game Minecraft' || $payload['docker_image'] !== 'fixture/java:21'
+        || $payload['startup'] !== 'java -jar {{JAR}}' || $payload['deploy']['locations'] !== [6]
+        || !$payload['deploy']['dedicated_ip'] || !$payload['oom_disabled']
+        || $payload['environment'] !== ['JAR' => 'paper.jar', 'VERSION' => 'latest']
+        || $payload['limits']['cpu'] !== 200 || $payload['limits']['memory'] !== 4096
+        || $payload['limits']['disk'] !== 40960 || $payload['feature_limits']['allocations'] !== 4) {
+        http_response_code(400);
+        echo '{}';
+        exit;
+    }
+    $_SESSION['game'] = ['id' => 701, 'identifier' => 'game701', 'external_id' => $payload['external_id']];
+    echo json_encode(['attributes' => $_SESSION['game']]);
+    exit;
+}
+if (str_starts_with($path, '/api/application/servers/external/') && !empty($_SESSION['gameTest'])) {
+    if (($_SESSION['game']['external_id'] ?? '') !== basename($path)) {
+        http_response_code(404);
+        echo '{}';
+    } else {
+        echo json_encode(['attributes' => $_SESSION['game']]);
+    }
+    exit;
+}
+if ($path === '/api/application/servers/701' && !empty($_SESSION['game'])) {
+    echo json_encode(['attributes' => $_SESSION['game'] + [
+        'status' => null, 'suspended' => false, 'allocation' => 98,
+        'relationships' => ['allocations' => ['data' => [
+            ['attributes' => ['id' => 98, 'ip' => '192.0.2.1', 'port' => 25565]],
+        ]]],
+    ]]);
+    exit;
+}
 if ($action === 'suspend' || $action === 'unsuspend') $_SESSION['suspended'] = $action === 'suspend';
 if (isset($_GET['delete']) || $_SERVER['REQUEST_METHOD'] === 'DELETE') $_SESSION['deleted'] = true;
 if ($path === '/index.php') {

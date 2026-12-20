@@ -77,6 +77,7 @@ function editGroup(g) {
   document.getElementById('group_custom_cancel_policy').value = g.custom_cancel_policy || '';
   loadGroupCustomSettings(typeof g.custom_settings === 'string' ? JSON.parse(g.custom_settings) : (g.custom_settings || {}), g.module);
   refreshGroupCustomFields();
+  if (allowCustom && g.module === 'pterodactyl') document.getElementById('group-custom-module-settings').open = true;
   document.getElementById('group_sort_order').value = g.sort_order || 0;
   document.getElementById('group_is_active').checked = !!parseInt(g.is_active);
 
@@ -91,12 +92,16 @@ function toggleGroupCustomSpecs(allowed) {
     box.disabled = !allowed;
   }
   refreshGroupCustomFields();
+  if (allowed && document.getElementById('group_module').value === 'pterodactyl') {
+    document.getElementById('group-custom-module-settings').open = true;
+  }
 }
 
 const groupModal = document.getElementById('modal-group');
 const groupCustomSettings = groupModal.querySelectorAll('[data-custom-setting]');
 
 function loadGroupCustomSettings(settings, selectedModule) {
+  resetGamePanel();
   groupModal.querySelectorAll('details').forEach(details => { details.open = false; });
   groupCustomSettings.forEach(input => {
     const module = input.closest('[data-group-custom-module]')?.dataset.groupCustomModule;
@@ -192,9 +197,13 @@ function previewGroup() {
           input.placeholder = edge === 'default' ? examples[0][1].initial[key] : range[edge];
         }
       }
-      groupModal.querySelectorAll('[data-group-custom-module]:not([hidden]) input').forEach(input => {
+      groupModal.querySelectorAll('[data-group-custom-module]:not([hidden]) [data-custom-setting]').forEach(input => {
         const key = input.dataset.customSetting.split('.')[1];
-        const value = result.defaults[key];
+        let value = result.defaults[key];
+        if (input.tagName === 'SELECT' && value != null) {
+          const code = typeof value === 'boolean' ? String(Number(value)) : String(value);
+          value = [...input.options].find(option => option.value === code)?.textContent;
+        }
         const caption = input.closest('label').querySelector('[data-inherited]');
         caption.textContent = value == null || value === '' ? 'مقدار پایه تعیین نشده' : (result.standalone ? 'پیش‌فرض ماژول · ' : 'مقدار پلن · ') + value;
       });
@@ -217,9 +226,7 @@ function refreshGroupCustomFields() {
   }
   if (server.selectedOptions[0]?.disabled) server.value = '';
   for (const option of preset.options) {
-    const target = option.dataset.server === '0'
-      ? Array.from(server.options).filter(entry => entry.value && !entry.disabled).at(-1)?.value
-      : option.dataset.server;
+    const target = option.dataset.server === '0' ? server.value : option.dataset.server;
     option.hidden = option.disabled = !!option.value && (
       option.dataset.module !== module || option.dataset.group !== group || (server.value && target !== server.value)
     );
@@ -231,7 +238,7 @@ function refreshGroupCustomFields() {
     hasModuleFields ||= enabled;
     panel.style.display = enabled ? '' : 'none';
     panel.hidden = !enabled;
-    panel.querySelectorAll('input').forEach(input => { input.disabled = !enabled; });
+    panel.querySelectorAll('[data-custom-setting]').forEach(input => { input.disabled = !enabled; });
   });
   document.getElementById('group-custom-module-settings').hidden = !hasModuleFields;
   const slug = document.getElementById('group_slug').value.trim();
@@ -255,14 +262,133 @@ groupModal.addEventListener('input', event => {
     input.nextElementSibling.textContent = '';
   }
   if (['group_module', 'group_server_id', 'group_custom_preset_id'].includes(input.id)) {
+    resetGamePanel();
     baseSummary.textContent = '';
     groupModal.querySelectorAll('[data-inherited]').forEach(label => { label.textContent = ''; });
   }
   if (input.closest('.build-section')) previewGroup();
   if (['group_name', 'group_slug', 'group_module', 'group_server_id', 'group_custom_preset_id'].includes(event.target.id)) {
     refreshGroupCustomFields();
+    if (document.getElementById('group_module').value === 'pterodactyl') {
+      document.getElementById('group-custom-module-settings').open = true;
+    }
   }
 });
+
+const gamePanel = groupModal.querySelector('[data-game-panel]');
+let gameRequest;
+function resetGamePanel() {
+  gameRequest?.abort();
+  gamePanel?.querySelectorAll('[data-game-status], [data-game-variables], [data-game-choices]').forEach(el => el.replaceChildren());
+}
+
+if (gamePanel) {
+  const field = key => buildForm.elements.namedItem('module_overrides[pterodactyl][' + key + ']');
+  const status = gamePanel.querySelector('[data-game-status]');
+  const choices = gamePanel.querySelector('[data-game-choices]');
+  const variables = gamePanel.querySelector('[data-game-variables]');
+  const request = async (url, options = {}) => {
+    gameRequest?.abort();
+    gameRequest = new AbortController();
+    const {signal} = gameRequest;
+    const response = await fetch(url, {...options, signal, headers: {Accept: 'application/json'}});
+    const data = await response.json();
+    signal.throwIfAborted();
+    if (!response.ok || !data.success) throw new Error(data.message || 'ارتباط با پنل ناموفق بود.');
+    return data;
+  };
+  const report = error => {
+    if (error.name !== 'AbortError') status.textContent = error instanceof SyntaxError || error instanceof TypeError
+      ? 'پاسخ معتبری از پنل دریافت نشد.' : error.message;
+  };
+  function picker(title, items, selected, change) {
+    const label = document.createElement('label');
+    label.textContent = title;
+    const select = document.createElement('select');
+    select.className = 'panel-field w-full';
+    select.add(new Option('انتخاب کنید', ''));
+    for (const [value, name] of items) select.add(new Option(name, value));
+    select.value = String(selected || '');
+    select.onchange = () => {
+      if (select.value) change(select.value);
+      previewGroup();
+    };
+    label.append(select);
+    choices.append(label);
+    return label;
+  }
+  async function loadVariables(server, nest, egg) {
+    variables.replaceChildren();
+    status.textContent = 'در حال خواندن متغیرهای Egg…';
+    const params = new URLSearchParams({server_id: server, nest_id: nest, egg_id: egg});
+    const data = await request(gamePanel.dataset.gamePanel + '?' + params);
+    status.textContent = 'متغیرهای Egg را بررسی کنید. تغییرات در کادر متغیرها ذخیره می‌شوند.';
+    renderPteroVariables(variables, field('default_variables'), data.variables);
+  }
+  function renderPanel(data) {
+    const selected = id => field(id).value;
+    const assign = (id, value) => { field(id).value = value ?? ''; };
+    let eggs, images;
+    function showEgg(nest, egg, changed) {
+      images?.remove();
+      if (changed) {
+        assign('egg_id', egg.id);
+        assign('startup', egg.startup);
+        assign('docker_image', egg.docker_image || egg.docker_images?.[0]);
+      }
+      const list = egg.docker_images || [];
+      if (list.length) images = picker('ایمیج‌های Egg', list.map(v => [v, v]), selected('docker_image'), v => assign('docker_image', v));
+      loadVariables(data.server_id, nest.id, egg.id).catch(report);
+    }
+    function showNest(nest, changed) {
+      eggs?.remove();
+      images?.remove();
+      if (changed) {
+        gameRequest?.abort();
+        variables.replaceChildren();
+        assign('nest_id', nest.id);
+        for (const key of ['egg_id', 'docker_image', 'startup']) assign(key, '');
+        status.textContent = 'Egg را انتخاب و متغیرهای قبلی را بازبینی کنید.';
+      }
+      const byId = id => nest.eggs.find(egg => String(egg.id) === id);
+      eggs = picker('Egg', nest.eggs.map(e => [e.id, e.name]), selected('egg_id'), id => showEgg(nest, byId(id), true));
+      const egg = byId(selected('egg_id'));
+      if (egg) showEgg(nest, egg, false);
+    }
+    const byId = id => data.nests.find(n => String(n.id) === id);
+    picker('موقعیت', data.locations.map(l => [l.id, l.short + ' · ' + l.id]), selected('location_id'), id => assign('location_id', id));
+    picker('Nest', data.nests.map(n => [n.id, n.name]), selected('nest_id'), id => showNest(byId(id), true));
+    status.textContent = 'پنل ' + data.server_name + ' · ' + data.nests.length + ' مجموعه و ' + data.locations.length + ' موقعیت';
+    const nest = byId(selected('nest_id'));
+    if (nest) showNest(nest, false);
+  }
+  gamePanel.querySelector('[data-game-load]').onclick = async () => {
+    resetGamePanel();
+    status.textContent = 'در حال دریافت از پنل…';
+    try {
+      const preview = await request(buildForm.dataset.preview, {method: 'POST', body: new FormData(buildForm)});
+      if (!preview.server_id) throw new Error('سرور مقصد فعال انتخاب کنید.');
+      renderPanel(await request(gamePanel.dataset.gamePanel + '?server_id=' + preview.server_id));
+    } catch (error) { report(error); }
+  };
+  gamePanel.querySelector('[data-game-check]').onclick = async () => {
+    const body = new FormData(buildForm);
+    body.set('validate_delivery', '1');
+    status.textContent = 'در حال بررسی تنظیمات…';
+    try {
+      await request(buildForm.dataset.preview, {method: 'POST', body});
+      status.textContent = 'تنظیمات Egg و موقعیت تأیید شد. ظرفیت نود و پورت هنگام ساخت بررسی می‌شود.';
+    } catch (error) { report(error); }
+  };
+  groupModal.addEventListener('input', ({target}) => {
+    if (target.closest('[data-group-custom-module="pterodactyl"]') && target.hasAttribute('data-custom-setting')) {
+      gameRequest?.abort();
+      status.textContent = '';
+      if (target === field('default_variables') && !variables.contains(document.activeElement)) variables.replaceChildren();
+      if (['nest_id', 'egg_id', 'location_id', 'docker_image'].some(key => target === field(key))) resetGamePanel();
+    }
+  });
+}
 
 function autoSlugifyGroup(text) {
   const slugInput = document.getElementById('group_slug');

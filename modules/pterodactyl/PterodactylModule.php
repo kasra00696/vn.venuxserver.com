@@ -8,6 +8,7 @@
 namespace VnServer\Modules\Pterodactyl;
 
 use VnServer\Core\BaseServiceModule;
+use VnServer\Core\CustomBuild;
 
 class PterodactylModule extends BaseServiceModule
 {
@@ -181,13 +182,21 @@ class PterodactylModule extends BaseServiceModule
 
     public function eggVariables(int $nest, int $egg): array
     {
+        return array_column($this->eggDetails($nest, $egg)['relationships']['variables']['data'], 'attributes');
+    }
+
+    private function eggDetails(int $nest, int $egg): array
+    {
+        if ($nest < 1 || $egg < 1) {
+            throw new \DomainException('شناسهٔ Nest و Egg را انتخاب کنید.');
+        }
         $data = $this->callPanelApi('GET', $this->panelUrl . "/api/application/nests/$nest/eggs/$egg?include=variables",
             ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json'], null, 8, $diagnostic)['attributes'] ?? [];
         $variables = $data['relationships']['variables']['data'] ?? null;
-        if ($egg < 1 || (int)($data['id'] ?? 0) !== $egg || !is_array($variables)) {
+        if ((int)($data['id'] ?? 0) !== $egg || (int)($data['nest'] ?? $nest) !== $nest || !is_array($variables)) {
             throw new \DomainException($this->describeProvisionFailure('خواندن متغیرهای Egg', $diagnostic));
         }
-        return array_column($variables, 'attributes');
+        return $data;
     }
 
     public static function supportsStandaloneCustomBuild(): bool
@@ -207,6 +216,13 @@ class PterodactylModule extends BaseServiceModule
             'egg_id' => ['شناسه Egg', 'number', 1, 2147483647],
             'location_id' => ['شناسه موقعیت (Location)', 'number', 1, 2147483647],
             'docker_image' => ['ایمیج Docker', 'text', 0, 255],
+            'startup' => ['دستور اجرا (Startup)', 'text', 0, 4096],
+            'default_variables' => ['متغیرهای Egg', 'textarea', 0, 8192],
+            'server_name_tpl' => ['الگوی نام سرور', 'text', 0, 150],
+            'dedicated_ip' => ['نوع آی‌پی', 'select', 0, 1, ['0' => 'اشتراکی', '1' => 'اختصاصی']],
+            'port_range_mode' => ['انتخاب پورت', 'select', 0, 0, ['random' => 'خودکار', 'range' => 'بازهٔ مشخص']],
+            'port_ranges' => ['پورت‌ها و بازه‌ها', 'text', 0, 512],
+            'disable_oom_killer' => ['توقف هنگام کمبود رم (OOM Killer)', 'select', 0, 1, ['0' => 'فعال', '1' => 'غیرفعال']],
             'swap_mb' => ['Swap (مگابایت)', 'number', -1, 1048576],
             'io_weight' => ['وزن I/O', 'number', 10, 1000],
             'allocations' => ['تعداد تخصیص پورت', 'number', 1, 100],
@@ -221,7 +237,11 @@ class PterodactylModule extends BaseServiceModule
             'nest_id' => 'شناسه مجموعه بازی در پنل پتروداکتیل',
             'egg_id' => 'شناسه قالب بازی در Nest انتخابی',
             'location_id' => 'شناسه موقعیت نودهای مقصد در پنل',
-            'docker_image' => 'ایمیج سازگار با Egg انتخابی',
+            'docker_image' => 'در صورت خالی بودن، از پلن یا ایمیج Egg استفاده می‌شود.',
+            'startup' => 'برای استفاده از دستور پلن یا Egg خالی بگذارید.',
+            'default_variables' => 'هر خط به‌صورت NAME=value یا یک شیء JSON. مقادیر واردنشده از پلن یا Egg خوانده می‌شوند.',
+            'port_ranges' => 'مثال 25565-25600,27015 در حالت بازهٔ مشخص',
+            'server_name_tpl' => 'از {name} برای نام انتخابی مشتری و {id} برای شناسهٔ سرویس استفاده کنید.',
             'swap_mb' => 'حافظهٔ کمکی روی دیسک. برای یک گیگابایت، ۱۰۲۴ وارد کنید.',
             'io_weight' => 'از ۱۰ تا ۱۰۰۰. عدد بیشتر یعنی اولویت بالاتر هنگام شلوغی دیسک.',
             'allocations' => 'تعداد آدرس و پورت‌هایی که سرور می‌تواند استفاده کند.',
@@ -234,16 +254,23 @@ class PterodactylModule extends BaseServiceModule
     {
         // Resource limits come from the quote and startup comes from the selected Egg.
         $fields = array_intersect_key(self::productFields(), self::customBuildFields());
-        return parent::customBuildDefaults($product) + array_map(static fn(array $field) => $field['default'], $fields);
+        $defaults = array_map(static fn(array $field) => $field['default'], $fields);
+        unset($defaults['docker_image']);
+        return parent::customBuildDefaults($product) + $defaults + ['port_range_mode' => 'random'];
     }
 
     public static function customBuildConfig(array $preset, array $overrides, string $diskType): array
     {
         foreach (['nest_id', 'egg_id'] as $key) {
             if (isset($overrides[$key]) && (int)$overrides[$key] !== (int)($preset[$key] ?? 0)) {
-                unset($preset['startup'], $preset['startup_cmd'], $preset['resolved_environment'], $preset['default_variables']);
+                unset($preset['startup'], $preset['startup_cmd'], $preset['docker_image'], $preset['resolved_environment'], $preset['default_variables']);
                 break;
             }
+        }
+        if (isset($overrides['default_variables'])) {
+            unset($preset['resolved_environment']);
+            $overrides['default_variables'] = json_encode(self::parseEnvironment($overrides['default_variables'])
+                + self::parseEnvironment($preset['default_variables'] ?? ''), JSON_THROW_ON_ERROR);
         }
         return parent::customBuildConfig($preset, $overrides, $diskType);
     }
@@ -263,8 +290,17 @@ class PterodactylModule extends BaseServiceModule
         return 'تأیید می‌کنم که کاهش سهم منابع، به‌ویژه سقف فضای دیسک، ممکن است اجرای سرور بازی را متوقف کند.';
     }
 
+    public static function hasDeliveryIds(array $product): bool
+    {
+        $fields = CustomBuild::settings($product)['module_overrides'] ?? [];
+        return min((int)($fields['nest_id'] ?? 0), (int)($fields['egg_id'] ?? 0), (int)($fields['location_id'] ?? 0)) > 0;
+    }
+
     public function prepareOrder(array $product, array $specs): array
     {
+        if (!empty($product['custom_only']) && !self::hasDeliveryIds($product)) {
+            throw new \DomainException('تنظیمات تحویل این گروه کامل نیست. لطفاً به پشتیبانی اطلاع دهید.');
+        }
         $product['module_config'] = json_encode($this->prepareModuleConfig($product), JSON_THROW_ON_ERROR);
         return $product;
     }
@@ -272,9 +308,25 @@ class PterodactylModule extends BaseServiceModule
     public function prepareModuleConfig(array $product, string $corrections = '', bool $checkLocation = true): array
     {
         $config = json_decode($product['module_config'] ?? '{}', true) ?: [];
-        $variables = $this->eggVariables((int)($config['nest_id'] ?? 0), (int)($config['egg_id'] ?? 0));
-        $overrides = $this->parseEnvironment($corrections);
-        $supplied = $overrides + ($config['resolved_environment'] ?? $this->parseEnvironment($config['default_variables'] ?? ''));
+        $config['port_ranges'] = implode(',', self::portRanges($config));
+        $egg = $this->eggDetails((int)($config['nest_id'] ?? 0), (int)($config['egg_id'] ?? 0));
+        $variables = array_column($egg['relationships']['variables']['data'], 'attributes');
+        $startup = trim((string)($config['startup'] ?? ''));
+        if ($startup === '' || $startup === '[object Object]') {
+            $startup = $egg['startup'] ?? $egg['config']['startup'] ?? null;
+        }
+        if (!is_string($startup) || trim($startup) === '' || $startup === '[object Object]') {
+            throw new \DomainException('دستور اجرای Egg در دسترس نیست. Startup را در تنظیمات تحویل وارد کنید.');
+        }
+        $config['startup'] = $startup;
+        $images = array_values(array_filter((array)($egg['docker_images'] ?? []), 'is_string'));
+        $image = trim((string)($config['docker_image'] ?? ''));
+        $config['docker_image'] = $image !== '' ? $image : ($images[0] ?? $egg['docker_image'] ?? '');
+        if (empty($config['docker_image'])) {
+            throw new \DomainException('ایمیج Docker را برای این Egg تعیین کنید.');
+        }
+        $overrides = self::parseEnvironment($corrections);
+        $supplied = $overrides + ($config['resolved_environment'] ?? self::parseEnvironment($config['default_variables'] ?? ''));
         $environment = [];
         foreach ($variables as $variable) {
             $key = $variable['env_variable'] ?? '';
@@ -309,8 +361,8 @@ class PterodactylModule extends BaseServiceModule
                 $environment[$key] = $value;
             }
         }
-        if (array_diff_key($overrides, $environment)) {
-            throw new \DomainException('حداقل یکی از متغیرهای اصلاحی در Egg تعریف نشده است.');
+        if (array_diff_key($supplied, $environment)) {
+            throw new \DomainException('حداقل یکی از متغیرهای واردشده در Egg تعریف نشده است.');
         }
         if ($checkLocation) {
             $location = (int)($config['location_id'] ?? 0);
@@ -324,7 +376,22 @@ class PterodactylModule extends BaseServiceModule
         return $config;
     }
 
-    private function parseEnvironment(string $raw): array
+    private static function portRanges(array $config): array
+    {
+        if (($config['port_range_mode'] ?? 'random') !== 'range') {
+            return [];
+        }
+        $ranges = array_map('trim', explode(',', $config['port_ranges'] ?? ''));
+        foreach ($ranges as $range) {
+            if (!preg_match('/^([1-9]\d{0,4})(?:-([1-9]\d{0,4}))?$/D', $range, $matches)
+                || ($matches[2] ?? $matches[1]) > 65535 || ($matches[2] ?? $matches[1]) < $matches[1]) {
+                throw new \DomainException('پورت یا بازهٔ پورت نامعتبر است. نمونه 25565-25600,27015');
+            }
+        }
+        return $ranges;
+    }
+
+    private static function parseEnvironment(string $raw): array
     {
         $json = json_decode($raw, true);
         if (is_array($json)) {
@@ -360,45 +427,35 @@ class PterodactylModule extends BaseServiceModule
         $ioWeight   = (int)($productConfig['io_weight'] ?? 500);
 
         // پیکربندی بازی
-        $nestId      = (int)($productConfig['nest_id'] ?? 1);
-        $eggId       = (int)($productConfig['egg_id'] ?? 2);
-        $dockerImage = !empty($productConfig['docker_image']) ? $productConfig['docker_image'] : 'ghcr.io/pterodactyl/yolks:java_21';
-        $startupCmd = $productConfig['startup'] ?? '';
-        if (!is_string($startupCmd) || trim($startupCmd) === '' || trim($startupCmd) === '[object Object]') {
-            $egg = $this->callPanelApi('GET', $this->panelUrl . "/api/application/nests/$nestId/eggs/$eggId", [
-                'Authorization: Bearer ' . $this->apiKey,
-                'Accept: application/json',
-            ], null, 8, $diagnostic)['attributes'] ?? [];
-            $startupCmd = $egg['startup'] ?? $egg['config']['startup'] ?? '';
-            if (!is_string($startupCmd) || trim($startupCmd) === '' || trim($startupCmd) === '[object Object]') {
-                return ['success' => false, 'message' => $this->describeProvisionFailure('خواندن دستور اجرای Egg', $diagnostic)];
+        try {
+            // Older paid orders may predate the resolved Egg snapshot.
+            if (empty($productConfig['startup']) || $productConfig['startup'] === '[object Object]'
+                || empty($productConfig['docker_image']) || !isset($productConfig['resolved_environment'])) {
+                $productConfig = $this->prepareModuleConfig($serviceData['product']);
             }
+            $portRanges = self::portRanges($productConfig);
+        } catch (\DomainException $error) {
+            return ['success' => false, 'message' => $error->getMessage()];
         }
-        $locationId  = (int)($productConfig['location_id'] ?? 1);
+        $eggId = (int)$productConfig['egg_id'];
+        $locationId = (int)$productConfig['location_id'];
+        $startupCmd = $productConfig['startup'];
+        $dockerImage = $productConfig['docker_image'];
+        $envVariables = $productConfig['resolved_environment'];
 
         // پورت‌ها، شبکه و قابلیت‌ها
         $allocationsCount = self::allocationCount($productConfig);
         $dedicatedIp      = !empty($productConfig['dedicated_ip']);
-        $portRangeMode    = $productConfig['port_range_mode'] ?? 'random';
-        $portRangesRaw    = trim($productConfig['port_ranges'] ?? '');
-        $portRanges       = [];
-        if ($portRangeMode === 'range' && !empty($portRangesRaw)) {
-            $portRanges = array_filter(array_map('trim', explode(',', $portRangesRaw)));
-        }
 
         $databasesLimit   = (int)($productConfig['databases'] ?? 1);
         $backupsLimit     = (int)($productConfig['backups'] ?? 2);
         $oomDisabled      = !empty($productConfig['disable_oom_killer']);
 
-        try {
-            $envVariables = $productConfig['resolved_environment']
-                ?? $this->prepareModuleConfig($serviceData['product'], '', false)['resolved_environment'];
-        } catch (\DomainException $error) {
-            return ['success' => false, 'message' => $error->getMessage()];
-        }
-
         $serviceId  = (int)($serviceData['id'] ?? 0);
-        $serverName = $serviceData['server_name'] ?: ('Venux Game #' . ($serviceId ?: rand(1000, 9999)));
+        $serverName = $serviceData['server_name'] ?: ('Venux Game #' . $serviceId);
+        if (!empty($specs['is_custom']) && !empty($productConfig['server_name_tpl'])) {
+            $serverName = strtr($productConfig['server_name_tpl'], ['{id}' => (string)$serviceId, '{name}' => $serverName]);
+        }
 
         // ۱. ساخت یا دریافت شناسه کاربر در پتروداکتیل (همراه با تولید و ذخیره ایمن پسورد)
         $pteroUser = $this->getOrCreatePterodactylUser($serviceData);
@@ -688,26 +745,38 @@ class PterodactylModule extends BaseServiceModule
         $data = json_decode($serviceData['module_data'] ?? '{}', true) ?: [];
         $id = (int)($data['pterodactyl_server_id'] ?? 0);
         if (!$id) {
-            return ['ready' => false];
+            return ['ready' => false, 'reason' => 'شناسهٔ عددی سرور در پاسخ پتروداکتیل ثبت نشده است.'];
         }
         $server = $this->callPanelApi('GET', $this->panelUrl . "/api/application/servers/$id?include=allocations", [
             'Authorization: Bearer ' . $this->apiKey,
             'Accept: application/json',
-        ])['attributes'] ?? [];
-        if (($server['external_id'] ?? '') !== 'venux-service-' . $serviceData['id']
-            || !array_key_exists('status', $server) || $server['status'] !== null || !empty($server['suspended'])) {
-            return ['ready' => false];
+        ], null, 8, $diagnostic)['attributes'] ?? [];
+        if (!$server) {
+            return ['ready' => false, 'reason' => $this->describeProvisionFailure('بررسی نصب سرور', $diagnostic)];
+        }
+        if (($server['external_id'] ?? '') !== 'venux-service-' . $serviceData['id']) {
+            return ['ready' => false, 'reason' => 'شناسهٔ خارجی سرور با سرویس سفارش مطابقت ندارد.'];
+        }
+        if (!array_key_exists('status', $server) || $server['status'] !== null || !empty($server['suspended'])) {
+            $reason = match ($server['status'] ?? '') {
+                'installing' => 'نصب سرور در پتروداکتیل در حال انجام است.',
+                'install_failed' => 'نصب در پتروداکتیل شکست خورد. گزارش نصب Egg را در نود مقصد بررسی کنید.',
+                default => 'پتروداکتیل آماده بودن سرور را تأیید نکرد. وضعیت نصب و تعلیق را بررسی کنید.',
+            };
+            return ['ready' => false, 'reason' => $reason];
         }
         foreach ($server['relationships']['allocations']['data'] ?? [] as $item) {
             $allocation = $item['attributes'] ?? [];
             if ((int)($server['allocation'] ?? 0) === (int)($allocation['id'] ?? -1)
-                && filter_var($allocation['ip'] ?? '', FILTER_VALIDATE_IP)) {
+                && filter_var($allocation['ip'] ?? '', FILTER_VALIDATE_IP)
+                && (int)($allocation['port'] ?? 0) > 0) {
                 $data['port'] = $allocation['port'];
                 $data['ip'] = $allocation['ip'];
+                $data['connection_address'] = $allocation['ip'] . ':' . $allocation['port'];
                 return ['ready' => true, 'ip' => $allocation['ip'], 'module_data' => $data];
             }
         }
-        return ['ready' => false];
+        return ['ready' => false, 'reason' => 'آی‌پی و پورت اصلی سرور در تخصیص‌های پتروداکتیل پیدا نشد.'];
     }
 
     public function clientPanelUrl(array $service): ?string
@@ -842,10 +911,10 @@ class PterodactylModule extends BaseServiceModule
         $errors = $diagnostic['errors'] ?? [];
         $fields = [];
         foreach (is_array($errors) ? $errors : [] as $error) {
-            if (($error['code'] ?? null) === 'NoViableNodeException') {
+            if (in_array($error['code'] ?? '', ['NoViableNodeException', 'NoViableAllocationException'], true)) {
                 return "$stage در Pterodactyl (HTTP $http): نود یا تخصیص شبکهٔ مناسب برای منابع و موقعیت پلن در دسترس نیست.";
             }
-            $field = $error['source']['field'] ?? $error['meta']['source_field'] ?? '';
+            $field = $error['source']['field'] ?? $error['meta']['source_field'] ?? $error['source']['pointer'] ?? '';
             if (is_string($field) && preg_match('/\A(?:email|username|external_id|name|user|egg|startup|docker_image|environment|limits|feature_limits|deploy|allocation)(?:\.[A-Za-z0-9_]{1,24}){0,2}\z/D', $field)) {
                 $fields[$field] = true;
             }

@@ -41,13 +41,21 @@ final class CustomBuild
             }
         }
         $driver = ModuleRegistry::classes()[$module] ?? BaseServiceModule::class;
-        foreach ($driver::customBuildFields() as $key => [$label, $type, $min, $max]) {
+        $fields = $driver::customBuildFields();
+        foreach ($fields as $key => [$label, $type, $min, $max]) {
             $raw = $input['module_overrides'][$module][$key] ?? '';
-            if ($type === 'text') {
-                if (!is_string($raw) || strlen(trim($raw)) > $max || preg_match('/[\x00-\x1f\x7f]/', $raw)) {
+            if ($type === 'text' || $type === 'textarea') {
+                $invalid = $type === 'textarea' ? '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/' : '/[\x00-\x1f\x7f]/';
+                if (!is_string($raw) || strlen(trim($raw)) > $max || preg_match($invalid, $raw)) {
                     throw new DomainException('متن واردشده معتبر نیست: ' . $label);
                 }
                 $value = trim($raw) !== '' ? trim($raw) : null;
+            } elseif ($type === 'select') {
+                $options = $fields[$key][4];
+                if (!is_string($raw) || ($raw !== '' && !array_key_exists($raw, $options))) {
+                    throw new DomainException('گزینهٔ نامعتبر برای ' . $label);
+                }
+                $value = $raw === '' ? null : $raw;
             } else {
                 $value = self::optionalInt($raw, $min, $max, $label);
             }

@@ -3,6 +3,9 @@ namespace VnServer\Modules\Pterodactyl;
 
 use VnServer\Core\Database;
 use VnServer\Core\Router;
+use VnServer\Core\CustomBuild;
+use VnServer\Core\ModuleRegistry;
+use VnServer\Core\SalesCatalog;
 
 final class Admin
 {
@@ -43,41 +46,87 @@ final class Admin
         if (min($moduleConfig['nest_id'], $moduleConfig['egg_id'], $moduleConfig['location_id']) < 1) {
             $fail('Nest، Egg و موقعیت سرور را مشخص کنید.');
         }
-            $driver->prepareModuleConfig(['module_config' => json_encode($moduleConfig, JSON_THROW_ON_ERROR)]);
+        $driver->prepareModuleConfig(['module_config' => json_encode($moduleConfig, JSON_THROW_ON_ERROR)]);
         return $moduleConfig;
+    }
+
+    public function validateCustomGroup(array $product, ?array $target, bool $standalone): void
+    {
+        $driver = $target ? (new ModuleRegistry($this->db))->driver($target) : null;
+        if (!$driver instanceof PterodactylModule) {
+            throw new \DomainException('برای بررسی تنظیمات تحویل، سرور پتروداکتیل فعال انتخاب کنید.');
+        }
+        if ($standalone) {
+            if (!$driver::hasDeliveryIds($product)) {
+                throw new \DomainException('در تنظیمات تحویل گروه، Nest، Egg و موقعیت را از پنل مقصد انتخاب کنید.');
+            }
+            $product['module_config'] = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
+        }
+        $product['module_config'] = CustomBuild::moduleConfig($product, CustomBuild::diskType($product));
+        $driver->prepareModuleConfig($product);
+    }
+
+    private function refreshedConfig(array $product, array $order, PterodactylModule $driver): string
+    {
+        $specs = json_decode($order['specs'], true, 512, JSON_THROW_ON_ERROR);
+        $current = (new SalesCatalog($this->db))->find($order['product_id']);
+        if (empty($specs['is_custom']) || !$current || empty($current['custom_template_id'])
+            || $current['module'] !== 'pterodactyl' || $current['group_module'] !== $current['module']
+            || (int)$current['group_id'] !== (int)$product['group_id']
+            || (int)$current['id'] !== (int)$product['id']) {
+            throw new \DomainException('تنظیمات جدید فقط برای سفارش سفارشی همان گروه و محصول فعال قابل استفاده است.');
+        }
+        foreach (['server_id', 'custom_group_server_id'] as $field) {
+            if ($current[$field] && (int)$current[$field] !== (int)$product['server_id']) {
+                throw new \DomainException('سرور مقصد تغییر کرده است. ساخت مجدد روی سرور دیگر مجاز نیست.');
+            }
+        }
+        if (!empty($current['custom_only'])) {
+            if (!$driver::hasDeliveryIds($current)) {
+                throw new \DomainException('ابتدا Nest، Egg و موقعیت پنل را در گروه ثبت کنید.');
+            }
+            $current['module_config'] = json_encode($driver->standaloneCustomConfig(), JSON_THROW_ON_ERROR);
+        }
+        return CustomBuild::moduleConfig($current, $specs['disk_type'] ?? 'nvme');
     }
 
     public function retry(array $product, ?array $service, array $order, int $id, array &$patch): void
     {
-            $driver = (new \VnServer\Core\ModuleRegistry($this->db))->forService([
-                'module' => $product['module'], 'module_server_id' => $product['server_id'],
-            ]);
-            if (!$driver instanceof PterodactylModule || !$service || $order['status'] !== 'processing') {
-                throw new \DomainException('سرویس یا پنل ثبت‌شده برای تلاش مجدد معتبر نیست.');
+        $driver = (new ModuleRegistry($this->db))->forService([
+            'module' => $product['module'], 'module_server_id' => $product['server_id'],
+        ]);
+        if (!$driver instanceof PterodactylModule || !$service || $order['status'] !== 'processing'
+            || $service['status'] !== 'pending' || $service['module'] !== $product['module']
+            || (int)$service['module_server_id'] !== (int)$product['server_id']) {
+            throw new \DomainException('سرویس یا پنل ثبت‌شده برای تلاش مجدد معتبر نیست.');
+        }
+        $found = $driver->lookupProvision($service, $http);
+        if ($found) {
+            $this->db->update('vn_services', [
+                'server_identifier' => $found['identifier'],
+                'module_data' => json_encode($found['data'], JSON_THROW_ON_ERROR),
+            ], 'id = ? AND server_identifier IS NULL', [$service['id']]);
+            $patch = ['delivery_state' => 'verifying'];
+        } elseif ($http === 404) {
+            if (($_POST['refresh_group_config'] ?? '') === '1') {
+                $product['module_config'] = $this->refreshedConfig($product, $order, $driver);
             }
-            $found = $driver->lookupProvision($service, $http);
-            if ($found) {
-                $this->db->update('vn_services', [
-                    'server_identifier' => $found['identifier'],
-                    'module_data' => json_encode($found['data'], JSON_THROW_ON_ERROR),
-                ], 'id = ? AND server_identifier IS NULL', [$service['id']]);
-                $patch = ['delivery_state' => 'verifying'];
-            } elseif ($http === 404) {
-                $corrections = $_POST['egg_corrections'] ?? '';
-                if (!is_string($corrections) || strlen($corrections) > 8192) {
-                    throw new \DomainException('متن اصلاح متغیرهای Egg معتبر نیست.');
-                }
-                $product['module_config'] = json_encode($driver->prepareModuleConfig($product, $corrections), JSON_THROW_ON_ERROR);
-                $patch['product_snapshot'] = json_encode($product, JSON_THROW_ON_ERROR);
-            } else {
-                throw new \DomainException("وجود سرور در پنل قابل بررسی نبود (HTTP $http).");
+            $corrections = $_POST['egg_corrections'] ?? '';
+            if (!is_string($corrections) || strlen($corrections) > 8192) {
+                throw new \DomainException('متن اصلاح متغیرهای Egg معتبر نیست.');
             }
-            $this->db->insert('vn_system_logs', [
-                'channel' => $product['module'], 'level' => 'info',
-                'message' => "بررسی ساخت سفارش #$id",
-                'details' => $found ? 'سرور موجود بازیابی شد.' : 'تنظیمات Egg تأیید شد و سفارش برای ساخت در صف قرار گرفت.',
-                'user_id' => $order['user_id'],
-            ]);
+            $product['module_config'] = json_encode($driver->prepareModuleConfig($product, $corrections), JSON_THROW_ON_ERROR);
+            $patch['product_snapshot'] = json_encode($product, JSON_THROW_ON_ERROR);
+        } else {
+            throw new \DomainException("وجود سرور در پنل قابل بررسی نبود (HTTP $http).");
+        }
+        $patch['delivery_error'] = null;
+        $this->db->insert('vn_system_logs', [
+            'channel' => $product['module'], 'level' => 'info',
+            'message' => "بررسی ساخت سفارش #$id",
+            'details' => $found ? 'سرور موجود بازیابی شد.' : 'تنظیمات Egg تأیید شد و سفارش برای ساخت در صف قرار گرفت.',
+            'user_id' => $order['user_id'],
+        ]);
     }
 
     public function portError(int $port, bool $isSsl): ?string
@@ -205,6 +254,7 @@ final class Admin
                             'name'         => $eAttr['name'],
                             'description'  => $eAttr['description'] ?? '',
                             'docker_image' => $eAttr['docker_image'] ?? '',
+                            'docker_images' => array_values(array_filter((array)($eAttr['docker_images'] ?? []), 'is_string')),
                             'startup'      => is_string($startup) && trim($startup) !== '[object Object]' ? $startup : ''
                         ];
                     }
@@ -233,6 +283,10 @@ final class Admin
             ]
         ]);
         $locResp = curl_exec($ch);
+        $locationStatus = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($locationStatus !== 200 || !$locResp) {
+            Router::json(['success' => false, 'message' => "دریافت موقعیت‌ها ناموفق بود (HTTP $locationStatus). دسترسی کلید به Locations را بررسی کنید."], 422);
+        }
 
         $locations = [];
         if (!empty($locResp)) {

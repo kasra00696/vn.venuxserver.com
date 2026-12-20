@@ -235,6 +235,7 @@ if (isset($installed['pterodactyl'])) {
     $node = $db->insert('vn_module_servers', [
         'cpu_model' => 'Game CPU', 'ram_type' => 'DDR5 ECC', 'custom_disk_type' => 'nvme',
         'name' => 'Custom fixture', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
+        'port' => 34928, 'is_ssl' => 0,
         'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
     ]);
     $newerNode = $db->insert('vn_module_servers', [
@@ -379,6 +380,7 @@ if (isset($installed['pterodactyl'])) {
     check(str_contains($gameCheckout, 'name="checkout_key"') && str_contains($gameCheckout, $gamePath)
         && str_contains($gameCheckout, 'تعداد پورت') && str_contains($gameCheckout, '4 عدد') && str_contains($gameCheckout, '40 GB SSD'),
         'Standalone game order reaches checkout');
+    require __DIR__ . '/pterodactyl-delivery.php';
 }
 
 if (isset($installed['virtualizor'])) {
