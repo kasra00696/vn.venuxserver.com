@@ -249,7 +249,7 @@ if (isset($installed['pterodactyl'])) {
     $presetFields = [
         'group_id' => $group, 'module' => 'pterodactyl', 'server_id' => $node, 'is_active' => 1,
         'cpu_model' => 'Preset CPU', 'ram_type' => 'DDR5',
-        'module_config' => '{"location_id":1,"egg_id":2,"nest_id":1,"backups":2}',
+        'module_config' => '{"location_id":1,"egg_id":2,"nest_id":1,"backups":2,"allocations":3}',
     ];
     $preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset', 'server_id' => null] + $presetFields);
     $other = $db->insert('vn_products', ['name' => 'Other plan', 'slug' => 'custom-fixture-other'] + $presetFields);
@@ -291,6 +291,8 @@ if (isset($installed['pterodactyl'])) {
     check(ob_get_clean() === '' && http_response_code() === 302, 'Legacy custom store URL redirects without rendering a builder');
     http_response_code(200);
     $builder = renderPage($customPath, $router->dispatch(...));
+    check(str_contains($builder, 'data-summary-ports>۳</dd>') && !str_contains($builder, '<select name="ips"'),
+        'Game order uses preset port allocations instead of the IP selector');
     check(str_contains($builder, 'name="custom_server_id" value="' . $node . '"') && str_contains($builder, 'Custom preset')
         && !str_contains($builder, 'name="hostname"') && str_contains($builder, 'data-quote-price') && str_contains($builder, 'data-resource-step')
         && !str_contains($builder, 'name="disk_type"')
@@ -335,6 +337,7 @@ if (isset($installed['pterodactyl'])) {
 
     $gameGroup = $db->insert('vn_product_groups', [
         'name' => 'Minecraft', 'slug' => 'minecraft-intel', 'module' => 'pterodactyl',
+        'custom_disk_type' => 'ssd', 'custom_settings' => '{"module_overrides":{"allocations":4}}',
         'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
     ]);
     SalesCatalog::syncGroupProducts($pdo, $gameGroup);
@@ -343,12 +346,17 @@ if (isset($installed['pterodactyl'])) {
     check(str_contains($gamePage, 'data-resource-quote') && !str_contains($gamePage, 'name="hostname"'),
         'Pterodactyl group without a preset renders the custom order form');
     $gameProduct = $catalog->customProducts($gameGroup)[0];
+    check(str_contains($gamePage, 'data-summary-disk>SSD</dd>') && str_contains($gamePage, 'data-summary-ports>۴</dd>')
+        && str_contains($gamePage, 'data-port-count readonly value="۴"') && !str_contains($gamePage, 'تعداد آی‌پی')
+        && $quotes->calculate($gameProduct, $resources)['specs']['disk_type'] === 'ssd',
+        'Standalone group shows the quoted SSD and configured port count');
     check(!$catalog->isReady($gameProduct) && !$catalog->customProduct($gameProduct, $newerNode),
         'Standalone game product stays custom-only and pinned to the group server');
     $gameCheckout = renderPage('/order/checkout?' . http_build_query([
         'product' => $gameProduct['slug'], 'custom_server_id' => $node,
     ] + $resources), $router->dispatch(...));
-    check(str_contains($gameCheckout, 'name="checkout_key"') && str_contains($gameCheckout, $gamePath),
+    check(str_contains($gameCheckout, 'name="checkout_key"') && str_contains($gameCheckout, $gamePath)
+        && str_contains($gameCheckout, 'تعداد پورت') && str_contains($gameCheckout, '4 عدد') && str_contains($gameCheckout, '40 GB SSD'),
         'Standalone game order reaches checkout');
 }
 
@@ -372,6 +380,8 @@ if (isset($installed['virtualizor'])) {
         && $standaloneProducts[0]['server_id'] === $standaloneNode, 'Direct custom identity is stable and cannot be sold as a fixed plan');
     $standalonePath = SalesCatalog::customUrl('standalone-fixture', $standaloneNode);
     $standalonePage = renderPage($standalonePath, $router->dispatch(...));
+    check(str_contains($standalonePage, '<select name="ips"') && !str_contains($standalonePage, 'data-summary-ports'),
+        'Virtualizor keeps its IP selector');
     check(str_contains($standalonePage, 'data-resource-quote') && str_contains($standalonePage, 'name="hostname"') && !str_contains($standalonePage, 'پلن پایه'),
         'Existing group without products renders a standalone resource form');
     $standalone = $standaloneProducts[0];

@@ -54,6 +54,7 @@ final class OrderPlacement
             }
             if (!empty($specs['is_custom']) && ($specs['disk_type'] ?? null) !== CustomBuild::diskType([
                 'group_disk_type' => $group['custom_disk_type'],
+                'group_ram_type' => $group['ram_type'],
                 'custom_disk_type' => $lockedTarget['custom_disk_type'],
                 'disk_type' => $lockedProduct['disk_type'],
             ])) {
@@ -91,7 +92,7 @@ final class OrderPlacement
             // Delivery copies the order specs to the service, preserving the hardware labels sold at checkout.
             $hardware = $group ?? $lockedProduct;
             $specs['cpu_model'] = $hardware['cpu_model'];
-            $specs['ram_type'] = $hardware['ram_type'];
+            $specs['ram_type'] = $group && CustomBuild::diskFromMemoryLabel($hardware['ram_type']) ? null : $hardware['ram_type'];
             $id = $this->db->insert('vn_orders', [
                 'order_number' => 'ORD-' . bin2hex(random_bytes(16)),
                 'checkout_key' => $key,

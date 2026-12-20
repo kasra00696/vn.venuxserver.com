@@ -112,8 +112,8 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
               <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['disk_gb'] ?> GB <?= strtoupper($specs['disk_type']) ?></span>
             </div>
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-              <span class="text-[var(--text-muted)] block mb-1">آدرس اختصاصی IPv4:</span>
-              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['ips'] ?> عدد</span>
+              <span class="text-[var(--text-muted)] block mb-1"><?= $portCount !== null ? 'تعداد پورت' : 'آدرس اختصاصی IPv4' ?>:</span>
+              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)($portCount ?? $specs['ips']) ?> عدد</span>
             </div>
           </div>
         </div>

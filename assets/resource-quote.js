@@ -112,6 +112,13 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                     throw new Error(data.message || 'استعلام قیمت در دسترس نیست.');
                 }
                 if (request !== version) return;
+                const disk = form.querySelector('[data-summary-disk]');
+                if (disk) disk.textContent = data.specs.disk_type === 'ssd' ? 'SSD' : 'NVMe';
+                const ports = form.querySelector('[data-port-count]');
+                if (ports && data.port_count != null) {
+                    ports.value = number.format(data.port_count);
+                    form.querySelector('[data-summary-ports]').textContent = ports.value;
+                }
                 os.replaceChildren(...data.operating_systems.map(option => new Option(option.name, option.slug)));
                 os.value = data.selected_os;
                 os.disabled = osField.hidden = os.options.length === 0;

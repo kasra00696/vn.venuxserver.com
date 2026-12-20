@@ -130,7 +130,9 @@ final class StoreController extends ClientController
             $baseProduct = $product;
             $fields = $options;
         }
-        $needsHostname = $baseProduct && \VnServer\Core\ModuleCheckout::for($baseProduct['module'], $this->db)::NEEDS_HOSTNAME;
+        $checkout = $baseProduct ? \VnServer\Core\ModuleCheckout::for($baseProduct['module'], $this->db) : null;
+        $needsHostname = $checkout && $checkout::NEEDS_HOSTNAME;
+        $portCount = $checkout?->portCount($baseProduct, true);
         if (!$baseProduct) {
             http_response_code(404);
         }

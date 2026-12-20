@@ -51,6 +51,12 @@ $resources = [
     </div>
     <p data-quote-adjustments role="status" class="custom-order-adjustments" hidden></p>
     <div class="custom-order-options">
+      <?php if ($portCount !== null): ?>
+      <input type="hidden" name="ips" value="1">
+      <label>تعداد پورت
+        <input class="panel-field" data-port-count readonly value="<?= PersianDate::digits((string)$portCount) ?>">
+      </label>
+      <?php else: ?>
       <label>
         تعداد آی‌پی
         <select name="ips" class="panel-field">
@@ -59,6 +65,7 @@ $resources = [
           <?php endforeach; ?>
         </select>
       </label>
+      <?php endif; ?>
     </div>
     <section class="custom-order-delivery" aria-labelledby="custom-delivery-title">
       <h2 id="custom-delivery-title">تنظیمات تحویل</h2>
@@ -90,8 +97,12 @@ $resources = [
         <?php [$label, $unit] = $resources[$name]; ?>
         <div><dt><?= $label ?></dt><dd data-summary-resource="<?= $name ?>" data-unit="<?= $unit ?>"><?= PersianDate::digits((string)$field['value']) ?> <?= $unit ?></dd></div>
       <?php endforeach; ?>
-      <div><dt>نوع دیسک</dt><dd><?= $diskType === 'nvme' ? 'NVMe' : 'SSD' ?></dd></div>
+      <div><dt>نوع دیسک</dt><dd data-summary-disk><?= $diskType === 'nvme' ? 'NVMe' : 'SSD' ?></dd></div>
+      <?php if ($portCount !== null): ?>
+      <div><dt>تعداد پورت</dt><dd data-summary-ports><?= PersianDate::digits((string)$portCount) ?></dd></div>
+      <?php else: ?>
       <div><dt>تعداد آی‌پی</dt><dd data-summary-option="ips"><?= PersianDate::digits((string)$selectedIps) ?></dd></div>
+      <?php endif; ?>
     </dl>
     <label class="custom-order-cycle">
       دورهٔ پرداخت
@@ -122,4 +133,4 @@ $resources = [
     <button type="submit" class="custom-order-submit" disabled>خرید</button>
   </div>
 </form>
-<script src="/assets/resource-quote.js?v=6" defer></script>
+<script src="/assets/resource-quote.js?v=7" defer></script>

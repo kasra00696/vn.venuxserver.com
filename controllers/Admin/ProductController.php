@@ -372,6 +372,7 @@ final class ProductController extends AdminController
         $target = $registry->target(['module' => $module, 'server_id' => ($preset['server_id'] ?? null) ?: $serverId]);
         $product['custom_disk_type'] = $target['custom_disk_type'] ?? null;
         $product['group_disk_type'] = $diskType;
+        $product['group_ram_type'] = is_string($_POST['ram_type'] ?? null) ? $_POST['ram_type'] : null;
         $product['custom_settings'] = json_encode($settings, JSON_THROW_ON_ERROR);
         $product['custom_preset_id'] = $presetId;
         $product['group_module'] = $module;

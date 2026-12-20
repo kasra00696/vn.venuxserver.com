@@ -248,6 +248,11 @@ class PterodactylModule extends BaseServiceModule
         return parent::customBuildConfig($preset, $overrides, $diskType);
     }
 
+    public static function allocationCount(array $config): int
+    {
+        return max(1, (int)($config['allocations'] ?? self::productFields()['allocations']['default']));
+    }
+
     public static function resourceLabels(): array
     {
         return ['cpu' => 'سهم CPU (معادل هسته)', 'disk_gb' => 'سقف فضای دیسک (گیگابایت)'];
@@ -372,7 +377,7 @@ class PterodactylModule extends BaseServiceModule
         $locationId  = (int)($productConfig['location_id'] ?? 1);
 
         // پورت‌ها، شبکه و قابلیت‌ها
-        $allocationsCount = max(1, (int)($productConfig['allocations'] ?? 1));
+        $allocationsCount = self::allocationCount($productConfig);
         $dedicatedIp      = !empty($productConfig['dedicated_ip']);
         $portRangeMode    = $productConfig['port_range_mode'] ?? 'random';
         $portRangesRaw    = trim($productConfig['port_ranges'] ?? '');

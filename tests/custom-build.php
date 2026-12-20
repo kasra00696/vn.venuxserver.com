@@ -66,6 +66,9 @@ if (isset($modules['pterodactyl'])) {
 }
 equal(ModuleRegistry::component('invalid', 'Checkout'), null, 'Unknown module has no checkout component');
 equal(CustomBuild::diskType(['custom_disk_type' => 'nvme'] + $product), 'nvme', 'Server disk overrides preset disk');
+equal(CustomBuild::diskType(['group_ram_type' => ' SSD ', 'disk_type' => 'nvme']), 'ssd', 'Recognize legacy storage label');
+equal(CustomBuild::diskType(['group_ram_type' => 'DDR4', 'disk_type' => 'nvme']), 'nvme', 'RAM model is not a disk');
+equal(CustomBuild::diskType(['group_disk_type' => 'nvme', 'group_ram_type' => 'SSD']), 'nvme', 'Explicit disk wins');
 if (isset($modules['virtualizor'])) {
     equal(CustomBuild::ipOptions($product, $rates), [1, 3, 5, 7], 'Extra IP increments');
     equal(json_decode(CustomBuild::moduleConfig($product, 'nvme'), true), [
