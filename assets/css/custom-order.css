@@ -230,7 +230,7 @@
 
 .custom-order-submit {
     background: var(--accent-vivid);
-    color: #fff;
+    color: var(--button-ink);
 }
 
 [data-theme="navy"] .custom-order-submit {

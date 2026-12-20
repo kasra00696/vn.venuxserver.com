@@ -92,7 +92,7 @@
 .invoice-muted { color: var(--text-secondary); font-size: .8rem; }
 .invoice-date time { display: block; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .invoice-payment { grid-area: pay; margin-block-start: .5rem; }
-.invoice-pay-button { min-height: 2.75rem; color: white; background: var(--accent-vivid); }
+.invoice-pay-button { min-height: 2.75rem; color: var(--button-ink); background: var(--accent-vivid); }
 .invoice-pay-button:hover { filter: brightness(.9); }
 .invoice-details summary {
   width: fit-content;

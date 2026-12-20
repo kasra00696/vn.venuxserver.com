@@ -21,10 +21,6 @@ try {
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <style>
-    html { color-scheme: light; background-color: #EFE7DB; }
-    html[data-theme="navy"] { color-scheme: dark; background-color: #070B16; }
-  </style>
   <?php require dirname(__DIR__, 2) . '/layout/theme-init.php'; ?>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= htmlspecialchars($pageTitle) ?></title>
@@ -81,7 +77,7 @@ try {
     }
     .btn-primary {
       background: var(--accent-vivid);
-      color: #fff;
+      color: var(--button-ink);
       border: none;
     }
     .btn-outline {
@@ -117,9 +113,9 @@ try {
       border: 1px solid rgba(239, 68, 68, 0.2);
     }
   </style>
-  <link rel="stylesheet" href="/assets/panel-forms.css?v=2">
+  <link rel="stylesheet" href="/assets/panel-forms.css?v=20261220-1">
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
-  <link rel="stylesheet" href="/assets/venux-controls.css?v=1">
+  <link rel="stylesheet" href="/assets/venux-controls.css?v=20261220-1">
   <link rel="stylesheet" href="/assets/panel-type-radius.css?v=4">
   <?php if (!empty($serviceWorkspace)): ?><link rel="stylesheet" href="/assets/admin-services.css?v=3"><?php endif; ?>
   <?php if (isset($customPresets)): ?><link rel="stylesheet" href="/assets/css/group-builder.css?v=1"><?php endif; ?>

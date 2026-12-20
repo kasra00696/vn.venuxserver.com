@@ -11,7 +11,7 @@
 .vn-finder label,.vn-finder form a,.vn-offer a{font-size:.84rem;font-weight:600}
 .vn-finder form a{grid-column:1/-1;justify-self:start}
 .vn-finder :is(input,select,button),.vn-offer a{display:block;width:100%;min-height:44px;padding:.55rem .75rem;border-radius:.75rem;border:1px solid var(--border-subtle);background:var(--bg-surface);color:inherit;margin-top:.4rem}
-.vn-finder button,.vn-offer a{background:var(--accent-vivid,#2556ce);color:white;text-align:center;font-weight:700}
+.vn-finder button,.vn-offer a{background:var(--accent-vivid,#2556ce);color:var(--button-ink);text-align:center;font-weight:700}
 .vn-offers{border:1px solid var(--border-subtle);border-radius:1.25rem;overflow:hidden;background:var(--bg-card);margin-block-end:1rem}
 .vn-offer{grid-template-columns:1.5fr 2fr 1fr 7rem}
 .vn-offer+.vn-offer{border-top:1px solid var(--border-subtle)}
@@ -24,3 +24,6 @@
 :where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--accent-vivid,#2563eb);outline-offset:3px}
 @media(max-width:900px){.vn-finder form,.vn-offer{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.vn-offer>div,.vn-offer dl,.vn-finder form label:first-child{grid-column:1/-1}.vn-finder form a{grid-column:auto;align-self:center;justify-self:center}.vn-offer a{margin:0}.vn-offer strong{font-size:.9rem}}
 @media(prefers-reduced-motion:reduce){html:focus-within,html{scroll-behavior:auto!important}*,*::before,*::after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* Filled Tailwind actions and active navigation links. */
+[class~="bg-[var(--accent-vivid)]"].text-white { color: var(--button-ink); }

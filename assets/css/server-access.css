@@ -32,7 +32,7 @@
     padding: 8px 12px;
     border-radius: 10px;
     background: var(--accent-vivid);
-    color: #fff;
+    color: var(--button-ink);
     font-size: .85rem;
     font-weight: 800;
     cursor: pointer;
