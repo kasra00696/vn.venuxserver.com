@@ -468,6 +468,8 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 .vn-custom-build p { margin:4px 0 0; color:var(--text-secondary); }
 .vn-custom-build .vn-icon-chip { width:48px; height:48px; }
 .vn-enamad { display:inline-flex; align-items:center; gap:8px; font-weight:700; }
+[data-landing-offers-status][hidden], [data-landing-enamad][hidden], [data-landing-offers-retry][hidden] { display:none; }
+[data-landing-offers] > [data-landing-fragment]:not(:empty) { margin-block-end:1rem; }
 .vn-enamad img { object-fit:contain; background:#fff; border-radius:7px; }
 @media (min-width:1000px) {
     .vn-guide-copy { padding-inline:44px; }

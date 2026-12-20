@@ -74,20 +74,6 @@ if ($home) {
         'itemListElement' => array_map(static fn($index, $crumb) => ['@type' => 'ListItem', 'position' => $index + 1] + $crumb, array_keys($crumbs), $crumbs),
     ];
 }
-if ($plans) {
-    $items = [];
-    foreach ($plans as $plan) {
-        if (empty($plan['url'])) {
-            continue;
-        }
-        $items[] = ['@type'=>'ListItem', 'position'=>count($items) + 1, 'name'=>$plan['name'],
-            'url'=>str_starts_with($plan['url'], '/') ? $siteUrl . $plan['url'] : $plan['url']];
-    }
-    if ($items) {
-        $schema = [$schema, ['@context'=>'https://schema.org', '@type'=>'ItemList',
-            'name'=>$landingOffers['group']['name'] ?? $displayName, 'itemListElement'=>$items]];
-    }
-}
 ?>
 <script type="application/ld+json"><?= json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php require dirname(__DIR__, 2) . '/layout/footer.php'; ?>

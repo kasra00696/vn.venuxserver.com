@@ -16,6 +16,7 @@ final class SalesCatalog
         WHERE p.is_active = 1 AND (p.group_id IS NULL OR g.is_active = 1)';
 
     private array $available = [];
+    private array $checkouts = [];
 
     public function __construct(private Database $db) {}
 
@@ -68,22 +69,11 @@ final class SalesCatalog
 
     public function isReady(array $product, bool $custom = false): bool
     {
-        $standalone = !empty($product['custom_only']);
-        $module = ModuleRegistry::classes()[$product['module']] ?? null;
-        if ($standalone && (!$custom || !$module || !$module::supportsStandaloneCustomBuild())) {
+        $checkout = $this->checkoutIfAvailable($product, $custom);
+        if (!$checkout) {
             return false;
         }
-        $registry = new ModuleRegistry($this->db);
-        $target = $registry->target($product);
-        $checkout = ModuleCheckout::for($product['module'], $this->db);
-        if (!$target || !$registry->driver($target) || !($this->available[$target['id']] ??= Capacity::remaining($this->db, $target))) {
-            return false;
-        }
-        if (!$checkout->ready()) {
-            return false;
-        }
-        if ($standalone) {
-            // Group identity and delivery settings were already checked by customProduct().
+        if (!empty($product['custom_only'])) {
             return true;
         }
         try {
@@ -93,6 +83,26 @@ final class SalesCatalog
         } catch (\DomainException) {
             return false;
         }
+    }
+
+    public function checkoutIfAvailable(array $product, bool $custom = false): ?ModuleCheckout
+    {
+        $standalone = !empty($product['custom_only']);
+        $slug = $product['module'];
+        $module = ModuleRegistry::classes()[$slug] ?? null;
+        if ($standalone && (!$custom || !$module || !$module::supportsStandaloneCustomBuild())) {
+            return null;
+        }
+        $registry = new ModuleRegistry($this->db);
+        $target = $registry->target($product);
+        if (!$target || !$registry->driver($target) || !($this->available[$target['id']] ??= Capacity::remaining($this->db, $target))) {
+            return null;
+        }
+        $checkout = $this->checkouts[$slug] ?? ModuleCheckout::for($slug, $this->db);
+        if (!$checkout->ready()) {
+            return null;
+        }
+        return $this->checkouts[$slug] = $checkout;
     }
 
     public function customProduct(array $product, mixed $server = null): ?array

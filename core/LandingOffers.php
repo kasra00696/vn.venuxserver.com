@@ -52,8 +52,9 @@ final class LandingOffers
         foreach ($catalog->groupProducts($groupId) as $product) {
             $monthly = $pricing->calculatePrice($product);
             $card = $this->card($product, $monthly['specs']);
-            if ($catalog->isReady($product) && PricingEngine::payable($monthly['total_irr'], $monthly['is_free'])) {
-                $checkout = ModuleCheckout::for($product['module'], $this->db);
+            $checkout = PricingEngine::payable($monthly['total_irr'], $monthly['is_free'])
+                ? $catalog->checkoutIfAvailable($product) : null;
+            if ($checkout) {
                 try {
                     $checkout->quote($product, $monthly);
                     if (PricingEngine::payable($monthly['total_irr'], $monthly['is_free'])) {

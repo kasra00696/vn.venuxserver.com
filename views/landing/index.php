@@ -27,15 +27,10 @@ $serviceSummaries = [
 ];
 $productImageSizes = '(max-width: 360px) calc(100vw - 34px), (max-width: 700px) calc(50vw - 27px), '
     . '(max-width: 920px) calc(50vw - 47px), (max-width: 1352px) calc(25vw - 33.5px), 304.5px';
-$orderableServices = [];
-$inquiryServices = [];
+$services = [];
 foreach ($catalog as $familyKey => $group) {
     foreach ($group[3] as $path => $entry) {
-        if (empty($allPlans[$path]) && !isset($landingAssignments['/' . $path])) {
-            $inquiryServices[$path] = [$familyKey, $entry];
-        } else {
-            $orderableServices[$path] = [$familyKey, $entry];
-        }
+        $services[$path] = [$familyKey, $entry];
     }
 }
 ?>
@@ -60,8 +55,8 @@ foreach ($catalog as $familyKey => $group) {
   </section>
 </div>
 
-<?php if ($landingOffers !== null) require __DIR__ . '/partials/choices.php'; ?>
-<section class="vn-section" id="<?= $landingOffers !== null ? 'categories' : 'choices' ?>" aria-labelledby="home-categories-title">
+<section class="vn-section" id="choices" aria-labelledby="home-categories-title">
+  <?php require __DIR__ . '/partials/offer-slot.php'; ?>
   <h2 id="home-categories-title">صفحات اصلی سرویس‌ها</h2>
   <nav class="vn-home-categories" aria-labelledby="home-categories-title">
     <?php foreach ($catalog as $path => $group): ?>
@@ -80,7 +75,7 @@ foreach ($catalog as $familyKey => $group) {
     <h2 id="products-title">تمام محصولات ونوکس سرور</h2>
   </div>
   <div class="vn-card-grid vn-home-products">
-    <?php foreach ($orderableServices + $inquiryServices as $path => [$familyKey, $entry]):
+    <?php foreach ($services as $path => [$familyKey, $entry]):
         $imageBase = '/assets/services/product-cards/' . $escape($path);
     ?>
       <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>"
@@ -93,7 +88,7 @@ foreach ($catalog as $familyKey => $group) {
         <div class="vn-card-body">
           <h3 id="product-<?= $escape($path) ?>"><?= $escape($entry[0]) ?></h3>
           <p id="product-summary-<?= $escape($path) ?>"><?= $escape($serviceSummaries[$path] ?? $entry[1]) ?></p>
-          <span class="vn-card-link" id="product-action-<?= $escape($path) ?>"><?= isset($orderableServices[$path]) ? 'مشاهدهٔ پلن‌ها' : 'استعلام عرضه' ?> <?= $icon('arrow') ?></span>
+          <span class="vn-card-link" id="product-action-<?= $escape($path) ?>">مشاهدهٔ سرویس <?= $icon('arrow') ?></span>
         </div>
       </a>
     <?php endforeach; ?>

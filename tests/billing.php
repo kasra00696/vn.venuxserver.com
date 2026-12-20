@@ -290,7 +290,11 @@ if (isset($installed['pterodactyl'])) {
         'features' => '["Landing feature <safe>"]',
     ], 'id = ?', [$preset]);
     $db->update('vn_products', ['is_free' => 1], 'id = ?', [$other]);
-    $landingPage = renderPage('/minecraft', $router->dispatch(...));
+    $landingShell = renderPage('/minecraft', $router->dispatch(...));
+    check(str_contains($landingShell, 'data-landing-offers="/api/landing/offers/minecraft"')
+        && !str_contains($landingShell, 'custom-fixture-preset') && str_contains($landingShell, '/client/store'),
+        'Landing shell loads independently and links to the shop while plans load');
+    $landingPage = renderPage('/api/landing/offers/minecraft', $router->dispatch(...));
     check(str_contains($landingPage, '۱٬۳۵۰٬۰۰۰') && str_contains($landingPage, '۳٬۶۰۰٬۰۰۰')
         && str_contains($landingPage, 'Landing feature &lt;safe&gt;')
         && str_contains($landingPage, '/order/checkout?product=custom-fixture-preset')
@@ -301,16 +305,19 @@ if (isset($installed['pterodactyl'])) {
         'Mapped landing renders live group prices, free product and custom order CTA');
     foreach (['/vps', '/'] as $path) {
         $page = renderPage($path, $router->dispatch(...));
-        check(str_contains($page, '/order/checkout?product=custom-fixture-preset') && substr_count($page, 'id="choices"') === 1,
-            "Landing cards and navigation coexist at $path");
+        $offersPath = rtrim('/api/landing/offers' . $path, '/');
+        $cards = renderPage($offersPath, $router->dispatch(...));
+        check(str_contains($cards, '/order/checkout?product=custom-fixture-preset')
+            && str_contains($page, 'data-landing-offers="' . $offersPath . '"') && substr_count($page, 'id="choices"') === 1,
+            "Landing cards load separately from navigation at $path");
     }
     $db->update('vn_products', ['price_monthly_irr' => 17400000], 'id = ?', [$preset]);
     $db->update('vn_products', ['is_active' => 0], 'id = ?', [$other]);
-    $landingPage = renderPage('/minecraft', $router->dispatch(...));
+    $landingPage = renderPage('/api/landing/offers/minecraft', $router->dispatch(...));
     check(str_contains($landingPage, '۱٬۷۴۰٬۰۰۰') && !str_contains($landingPage, 'Other plan'),
         'Landing immediately tracks price edits and product deactivation');
     $db->update('vn_settings', ['setting_value' => json_encode(['/minecraft' => $otherGroup])], 'setting_key = ?', [\VnServer\Core\LandingOffers::SETTING_KEY]);
-    $landingPage = renderPage('/minecraft', $router->dispatch(...));
+    $landingPage = renderPage('/api/landing/offers/minecraft', $router->dispatch(...));
     check(str_contains($landingPage, 'Another group preset') && !str_contains($landingPage, 'custom-fixture-preset')
         && !str_contains($landingPage, 'id="landing-custom-title"'), 'Changing the group swaps the cards and removes the custom CTA');
     $db->query('DELETE FROM vn_settings WHERE setting_key = ?', [\VnServer\Core\LandingOffers::SETTING_KEY]);

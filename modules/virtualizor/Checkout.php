@@ -4,6 +4,7 @@ namespace VnServer\Modules\Virtualizor;
 final class Checkout extends \VnServer\Core\ModuleCheckout
 {
     public const NEEDS_EMAIL = true;
+    private ?array $osCatalog = null;
 
     public function ready(): bool
     {
@@ -12,7 +13,7 @@ final class Checkout extends \VnServer\Core\ModuleCheckout
 
     public function quote(array $product, array &$priceData, string $selectedOs = ''): array
     {
-        $osTemplates = $this->db->fetchAll("SELECT * FROM `vn_os_templates` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC");
+        $osTemplates = $this->osCatalog ??= $this->db->fetchAll("SELECT * FROM `vn_os_templates` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC");
         $config = json_decode($product['module_config'] ?? '{}', true) ?: [];
         $osTemplates = array_values(array_filter($osTemplates, static fn(array $os) => !empty($config['os_map'][$os['slug']])));
         $osTemplates = array_merge($osTemplates, array_values($config['virtualizor_os_templates'] ?? []));

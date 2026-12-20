@@ -36,7 +36,7 @@
         </ul>
       </div>
     </div>
-    <?php $enamad = \VnServer\Core\PublicSite::enamadUrl(); ?>
+    <?php $enamad = empty($publicLandingShell) ? \VnServer\Core\PublicSite::enamadUrl() : null; ?>
     <div class="vn-footer-base">
       <small>© حقوق این وب‌سایت متعلق به ونوکس سرور است.</small>
       <nav class="vn-footer-socials" aria-label="شبکه‌های اجتماعی">
@@ -45,6 +45,7 @@
         <a href="https://www.youtube.com/" aria-label="یوتیوب"><?= $icon('play') ?></a>
       </nav>
       <?php if ($enamad): ?><a class="vn-enamad" href="<?= $escape($enamad) ?>" target="_blank" rel="noopener noreferrer"><img src="/assets/images/enamad.png" alt="" width="42" height="42" loading="lazy">استعلام اینماد</a><?php endif; ?>
+      <?php if (!empty($publicLandingShell)): ?><a class="vn-enamad" data-landing-enamad target="_blank" rel="noopener noreferrer" hidden><img src="/assets/images/enamad.png" alt="" width="42" height="42" loading="lazy">استعلام اینماد</a><?php endif; ?>
     </div>
   </div>
 </footer>

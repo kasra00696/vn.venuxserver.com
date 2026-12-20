@@ -27,30 +27,51 @@ class LandingController
 
     public static function show(string $slug): void
     {
-        $landingAssignments = [];
-        $landingOffers = null;
-        $landingOffersUnavailable = false;
-        try {
-            $offers = new LandingOffers(Database::getInstance(false));
-            $landingAssignments = $offers->assignments();
-            if (isset($landingAssignments['/' . $slug])) {
-                $landingOffers = $offers->forGroup((int)$landingAssignments['/' . $slug]);
-            }
-        } catch (\Exception $error) {
-            $landingOffersUnavailable = true;
-            error_log('Landing offers unavailable: ' . get_class($error));
-        }
+        $publicLandingShell = true;
         $page = $slug === '' ? 'index' : $slug;
         require dirname(__DIR__) . '/views/landing/' . $page . '.php';
 
         header('Vary: Cookie', false);
         header('Vary: Accept-Encoding', false);
-        if (!$landingOffers && !$landingOffersUnavailable
-            && session_status() === PHP_SESSION_NONE && !isset($_COOKIE[session_name()]) && empty($_SESSION)) {
+        if (session_status() === PHP_SESSION_NONE && !isset($_COOKIE[session_name()]) && empty($_SESSION)) {
             header('Cache-Control: private, max-age=60');
         } else {
             header('Cache-Control: private, no-store');
         }
+    }
+
+    public static function offers(array $params): void
+    {
+        $slug = $params['slug'] ?? '';
+        $path = '/' . $slug;
+        if (!in_array($path, \VnServer\Core\PublicSite::paths(), true)) {
+            http_response_code(404);
+            return;
+        }
+        header('Cache-Control: no-store');
+        header('Content-Type: text/html; charset=UTF-8');
+        $level = ob_get_level();
+        ob_start();
+        try {
+            $offers = new LandingOffers(Database::getInstance(false, 2));
+            $assignments = $offers->assignments();
+            $landingOffers = isset($assignments[$path]) ? $offers->forGroup($assignments[$path]) : null;
+            $plans = $landingOffers === null
+                ? (json_decode(file_get_contents(dirname(__DIR__) . '/catalog/plans.json'), true)[$slug] ?? [])
+                : $landingOffers['plans'];
+            $customOrderUrl = $landingOffers['custom_url'] ?? null;
+            require dirname(__DIR__) . '/views/landing/partials/live-offers.php';
+        } catch (\Throwable $error) {
+            if (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+            http_response_code(503);
+            error_log('Landing offers unavailable: ' . get_class($error));
+            return;
+        }
+        $html = ob_get_clean();
+        header('Vary: Accept-Encoding', false);
+        echo ini_get('zlib.output_compression') ? $html : \VnServer\Core\PublicSite::compressLanding($html);
     }
 
     public function calculateLivePrice(): void

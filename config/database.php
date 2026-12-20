@@ -28,7 +28,7 @@ if (!defined('DB_PREFIX')) define('DB_PREFIX', 'vn_');
  *
  * @return PDO
  */
-function getVnDatabaseConnection(bool $redirectOnFailure = true): PDO
+function getVnDatabaseConnection(bool $redirectOnFailure = true, ?int $connectTimeout = null): PDO
 {
     static $pdo = null;
 
@@ -61,6 +61,9 @@ function getVnDatabaseConnection(bool $redirectOnFailure = true): PDO
 
     if (defined('PDO::MYSQL_ATTR_MULTI_STATEMENTS')) {
         $options[PDO::MYSQL_ATTR_MULTI_STATEMENTS] = true;
+    }
+    if ($connectTimeout !== null) {
+        $options[PDO::ATTR_TIMEOUT] = $connectTimeout;
     }
 
     try {

@@ -15,6 +15,8 @@ $redirectHosting = static function (): void {
 $router->get('/hosting', $redirectHosting)->head('/hosting', $redirectHosting);
 $router->get('/sitemap.xml', [PublicSite::class, 'sitemap']);
 $router->get('/robots.txt', [PublicSite::class, 'robots']);
+$router->get('/api/landing/offers', static fn() => LandingController::offers([]));
+$router->get('/api/landing/offers/{slug}', [LandingController::class, 'offers']);
 $router->post('/api/pricing/calculate', [LandingController::class, 'calculateLivePrice']);
 
 // مسیر مستقیم ویزارد نصب پایگاه داده

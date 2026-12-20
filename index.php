@@ -30,11 +30,14 @@ use VnServer\Core\ClientSessions;
 
 $publicLanding = false;
 try {
+    $requestPath = Router::requestPath();
     $publicLanding = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
-        && in_array(Router::requestPath(), PublicSite::paths(), true);
+        && in_array($requestPath, PublicSite::paths(), true);
+    $landingOffersRequest = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+        && ($requestPath === '/api/landing/offers' || str_starts_with($requestPath, '/api/landing/offers/'));
     $hasSessionCookie = isset($_COOKIE[session_name()]);
 
-    if (session_status() === PHP_SESSION_NONE && (!$publicLanding || $hasSessionCookie)) {
+    if (!$landingOffersRequest && session_status() === PHP_SESSION_NONE && (!$publicLanding || $hasSessionCookie)) {
         session_start([
             'use_strict_mode' => 1, 'use_only_cookies' => 1, 'cookie_httponly' => 1,
             'cookie_secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -44,16 +47,26 @@ try {
     }
 
     if (session_status() === PHP_SESSION_ACTIVE) {
-        ClientSessions::refreshCurrent();
         if ($publicLanding) {
-            session_write_close();
+            try {
+                if (!empty($_SESSION['venux_user'])) {
+                    \VnServer\Core\Database::getInstance(false, 2);
+                    ClientSessions::refreshCurrent();
+                }
+                session_write_close();
+            } catch (\Exception $error) {
+                session_abort();
+                $_SESSION = [];
+            }
+        } elseif (!$landingOffersRequest) {
+            ClientSessions::refreshCurrent();
         }
     }
 
     $router = new Router();
 
     require __DIR__ . '/routes/public.php';
-    if (!$publicLanding) {
+    if (!$publicLanding && !$landingOffersRequest) {
         require __DIR__ . '/routes/orders.php';
         require __DIR__ . '/routes/auth.php';
         require __DIR__ . '/routes/client.php';
