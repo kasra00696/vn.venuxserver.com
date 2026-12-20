@@ -397,9 +397,11 @@ async function loadPteroEggVariables() {
   }
 }
 
-server?.addEventListener('change', loadPteroEggVariables);
+if (isCustom) server?.addEventListener('change', loadPteroEggVariables);
 field('ptero_egg_id')?.addEventListener('change', loadPteroEggVariables);
 field('ptero_nest_id')?.addEventListener('change', loadPteroEggVariables);
+
+let liveLookup;
 
 function fetchLivePterodactylData() {
   const serverId = server?.value || '';
@@ -413,6 +415,10 @@ function fetchLivePterodactylData() {
     statusBox.textContent = 'ابتدا سرور مقصد را انتخاب کنید.';
     return;
   }
+  liveLookup?.abort();
+  const request = new AbortController();
+  liveLookup = request;
+
   if (btn) btn.disabled = true;
   if (txt) txt.innerText = 'در حال استعلام از سرور پتروداکتیل...';
   if (icon) icon.classList.add('animate-spin');
@@ -420,14 +426,10 @@ function fetchLivePterodactylData() {
   const adminSlug = '<?= !empty($adminSlug) ? $adminSlug : (defined("ADMIN_SLUG") ? ADMIN_SLUG : "vx-manage-x79") ?>';
   const url = `/${adminSlug}/modules/${pteroModuleSlug}/${pteroModuleEndpoint}?server_id=${serverId}`;
 
-  fetch(url, { headers: { 'Accept': 'application/json' } })
+  fetch(url, {signal: request.signal, headers: { 'Accept': 'application/json' } })
     .then(r => r.json())
     .then(res => {
-      if (btn) btn.disabled = false;
-      if (txt) txt.innerText = 'استعلام مجدد زنده';
-      if (icon) icon.classList.remove('animate-spin');
-
-      if (serverId !== (server?.value || '')) return;
+      if (request.signal.aborted || serverId !== (server?.value || '') || root.closest('fieldset')?.disabled) return;
       if (!res.success) {
         if (statusBox) {
           statusBox.className = 'p-2.5 rounded-xl text-[11px] bg-rose-500/10 border border-rose-500/20 text-rose-300 block';
@@ -478,14 +480,50 @@ function fetchLivePterodactylData() {
       }
     })
     .catch(err => {
-      if (btn) btn.disabled = false;
-      if (txt) txt.innerText = 'استعلام مجدد زنده';
-      if (icon) icon.classList.remove('animate-spin');
+      if (request.signal.aborted || serverId !== (server?.value || '') || root.closest('fieldset')?.disabled) return;
       if (statusBox) {
         statusBox.className = 'p-2.5 rounded-xl text-[11px] bg-rose-500/10 border border-rose-500/20 text-rose-300 block';
         statusBox.innerText = 'خطای شبکه در برقراری ارتباط با پتروداکتیل: ' + err.message;
       }
+    })
+    .finally(() => {
+      if (liveLookup !== request) return;
+      liveLookup = null;
+      btn.disabled = false;
+      txt.textContent = 'استعلام مجدد زنده';
+      icon.classList.remove('animate-spin');
     });
+}
+
+if (!prefix && server) {
+  const menus = [field('ptero_nest_select'), field('ptero_egg_select'), field('ptero_location_id')];
+  const defaults = menus.map(menu => [...menu.options].map(option => option.cloneNode(true)));
+  const button = field('btn-fetch-ptero-live');
+  const text = field('text-ptero-sync');
+  const initialText = text.textContent;
+
+  function resetProductLookup() {
+    liveLookup?.abort();
+    liveLookup = null;
+    button.disabled = false;
+    text.textContent = initialText;
+    field('icon-ptero-sync').classList.remove('animate-spin');
+    field('ptero-live-status-box').classList.add('hidden');
+    pteroNestsData = [];
+    for (const [index, menu] of menus.entries()) {
+      menu.replaceChildren(...defaults[index].map(option => option.cloneNode(true)));
+    }
+    ++eggVariablesRequest;
+    field('ptero-egg-variables').replaceChildren();
+    field('ptero_docker_images').replaceChildren();
+  }
+
+  server.addEventListener('change', () => {
+    resetProductLookup();
+    if (server.value && !root.closest('[data-module-config]')?.disabled) fetchLivePterodactylData();
+  });
+  root.closest('form')?.addEventListener('reset', resetProductLookup);
+  root.addEventListener('module-config', resetProductLookup);
 }
 
 root.addEventListener('module-config', event => loadPterodactylConfig(event.detail));
