@@ -1,6 +1,6 @@
   <?php if ($hasVpsDashboard): ?>
     <nav aria-label="مدیریت سرور مجازی" class="flex flex-wrap items-center gap-2 text-sm font-bold">
-      <?php foreach (['' => 'نمای کلی', 'settings' => 'تنظیمات سرور', 'virtualizor' => 'پنل اصلی Virtualizor'] as $tab => $label): ?>
+      <?php foreach (['' => 'نمای کلی', 'settings' => 'تنظیمات سرور', 'virtualizor' => 'پنل Virtualizor'] as $tab => $label): ?>
         <a href="<?= $servicePath . ($tab !== '' ? '?tab=' . $tab : '') ?>"
            <?= $vpsTab === $tab ? 'aria-current="page"' : '' ?>
            class="rounded-xl border border-[var(--border-subtle)] px-4 py-3 <?= $vpsTab === $tab ? 'bg-cyan-400/15 text-[var(--accent-vivid)]' : 'bg-[var(--bg-card)]' ?>"><?= $label ?></a>
@@ -11,10 +11,13 @@
   <?php if ($vpsTab === 'virtualizor'): ?>
     <section class="space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-base font-bold">پنل اصلی Virtualizor</h2>
+        <h2 class="text-base font-bold"><?= $vpsPanelUrl ? 'پنل اصلی Virtualizor' : 'مدیریت سرور با Virtualizor' ?></h2>
         <?php if ($vpsPanelUrl): ?>
           <a href="<?= htmlspecialchars($vpsPanelUrl, ENT_QUOTES) ?>" target="_blank" rel="noopener noreferrer"
              class="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-bold">باز کردن در تب جدید</a>
+        <?php else: ?>
+          <a href="<?= $servicePath ?>?tab=settings"
+             class="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-bold">تنظیمات سرور</a>
         <?php endif; ?>
       </div>
       <?php if ($vpsPanelUrl): ?>
@@ -22,7 +25,19 @@
           sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads"
           class="min-h-[75vh] w-full rounded-xl border border-[var(--border-subtle)]"></iframe>
       <?php else: ?>
-        <p class="text-sm text-[var(--text-secondary)]">نشانی HTTPS پنل کاربری Virtualizor برای این نود تنظیم نشده است.</p>
+        <?php require __DIR__ . '/service_metrics.php'; ?>
+        <div class="flex flex-wrap gap-2.5">
+          <?php foreach ($clientActions as $act): ?>
+            <?php if (!in_array($act['action'] ?? '', ['start', 'poweroff', 'reboot'], true)) continue; ?>
+            <form method="post" action="<?= $servicePath ?>/action/<?= htmlspecialchars($act['action']) ?>?tab=virtualizor"
+                  onsubmit="return confirm(<?= htmlspecialchars(json_encode($act['confirm'] ?? 'فرمان برای این سرور ارسال شود؟', JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>);">
+              <?= \VnServer\Core\Csrf::field() ?>
+              <button type="submit" class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-bold hover:border-[var(--accent-vivid)]">
+                <?= htmlspecialchars($act['label']) ?>
+              </button>
+            </form>
+          <?php endforeach; ?>
+        </div>
       <?php endif; ?>
     </section>
   <?php elseif ($vpsTab === 'settings'): ?>

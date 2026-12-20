@@ -11,7 +11,7 @@ final class ServicePage extends \VnServer\Core\ServicePage
         $hasVpsDashboard = $moduleInstance instanceof VirtualizorModule
             && $service['status'] === 'active' && (int)($service['server_identifier'] ?? 0) > 0;
         $vpsTab = $hasVpsDashboard ? ($_GET['tab'] ?? '') : '';
-        $vpsPanelUrl = $hasVpsDashboard ? $moduleInstance->enduserPanelUrl($service) : null;
+        $vpsPanelUrl = $vpsTab === 'virtualizor' ? $moduleInstance->enduserPanelUrl($service) : null;
         $vpsConfig = $vpsTab === 'settings' ? $this->vpsConfig($service) : [];
         $reinstallAllowed = !empty($vpsConfig['allow_reinstall']);
         $osTemplates = $vpsTab === 'settings' && $reinstallAllowed
