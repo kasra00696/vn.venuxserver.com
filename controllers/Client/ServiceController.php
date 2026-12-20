@@ -39,12 +39,12 @@ final class ServiceController extends ClientController
         $serviceId = (int)($params['id'] ?? 0);
 
         $service = $this->db->fetchOne("
-            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.disk_type, p.module_config,
-                p.cpu_model, p.ram_type, cancellation_group.cpu_model AS group_cpu_model,
-                cancellation_group.ram_type AS group_ram_type, cancellation_group.custom_disk_type AS group_disk_type,
+            SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.module_config,
+                node.cpu_model, node.ram_type, node.custom_disk_type,
                 p.is_onetime AS product_is_onetime, " . ServiceCancellation::POLICY_COLUMN . "
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id
+            LEFT JOIN vn_module_servers node ON node.id = s.module_server_id AND node.module = s.module
             " . ServiceCancellation::POLICY_JOINS . "
             WHERE s.id = ? AND s.user_id = ? AND s.status <> 'terminated'
         ", [$serviceId, $userId]);
@@ -56,12 +56,7 @@ final class ServiceController extends ClientController
         }
 
         $specs = json_decode($service['specs'] ?? '{}', true) ?: [];
-        $custom = !empty($specs['is_custom']);
-        $specs += [
-            'cpu_model' => $custom ? $service['group_cpu_model'] : $service['cpu_model'],
-            'ram_type' => $custom ? $service['group_ram_type'] : $service['ram_type'],
-            'disk_type' => ($custom ? $service['group_disk_type'] : null) ?? $service['disk_type'],
-        ];
+        $specs = \VnServer\Core\ModuleRegistry::hardware($service) + $specs;
         if ($service['module'] !== 'manual' && !\VnServer\Core\ModuleRegistry::supportsResourceResize($service['module'])) {
             $displaySpecs = json_decode($service['display_specs'] ?? '', true);
             if (is_array($displaySpecs)) {
@@ -136,7 +131,7 @@ final class ServiceController extends ClientController
         $page = \VnServer\Core\ServicePage::for($service['module'], $this->db);
         header('Cache-Control: no-store');
         extract($page->context($moduleInstance, $service, $userId), EXTR_SKIP);
-        require_once dirname(__DIR__, 2) . '/views/client/service_detail.php';
+        require dirname(__DIR__, 2) . '/views/client/service_detail.php';
     }
 
     public function cancelService(array $params): void

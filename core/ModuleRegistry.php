@@ -113,6 +113,22 @@ final class ModuleRegistry
         return $driver !== null && $driver::supportsResourceResize();
     }
 
+    // Same destination as target() for fixed plans, including automatic selection.
+    public const PRODUCT_SERVER_JOIN = " LEFT JOIN vn_module_servers node ON node.module = p.module
+        AND node.id = COALESCE(p.server_id, (SELECT MAX(n.id) FROM vn_module_servers n
+            WHERE n.module = p.module AND n.status = 'active')) ";
+
+    public const HARDWARE_COLUMNS = 'node.cpu_model, node.ram_type, node.custom_disk_type AS disk_type';
+
+    public static function hardware(?array $server): array
+    {
+        return [
+            'cpu_model' => $server['cpu_model'] ?? null,
+            'ram_type' => $server['ram_type'] ?? null,
+            'disk_type' => $server['custom_disk_type'] ?? null,
+        ];
+    }
+
     public function target(array $product): ?array
     {
         $id = (int)($product['server_id'] ?? 0);

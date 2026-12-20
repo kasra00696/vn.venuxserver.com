@@ -72,7 +72,7 @@ final class PricingController extends AdminController
             $this->db->update('vn_pricing_templates', $data, 'id = ?', [$id]);
 
             // همگام‌سازی فوری قیمت محصولات متصل به این تمپلیت بر اساس فرمول نرخ منابع
-            $connectedProducts = $this->db->fetchAll("SELECT id, default_cpu, default_ram_gb, default_disk_gb, default_ips, disk_type FROM `vn_products` WHERE `pricing_template_id` = ? AND `pricing_type` = 'template'", [$id]);
+            $connectedProducts = $this->db->fetchAll("SELECT p.id, default_cpu, default_ram_gb, default_disk_gb, default_ips, node.custom_disk_type AS disk_type FROM vn_products p " . \VnServer\Core\ModuleRegistry::PRODUCT_SERVER_JOIN . " WHERE `pricing_template_id` = ? AND `pricing_type` = 'template'", [$id]);
             foreach ($connectedProducts as $p) {
                 if ($isFree) {
                     $this->db->update('vn_products', [

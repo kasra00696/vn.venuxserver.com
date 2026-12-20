@@ -154,7 +154,7 @@ final class ServiceController extends AdminController
         $id = filter_var($params['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $service = $id ? $this->db->fetchOne(
             'SELECT s.*, p.name AS product_name, u.username, u.display_name,
-                    t.name AS target_name, t.hostname AS target_host, t.port AS target_port, t.is_ssl AS target_ssl
+                    t.cpu_model, t.ram_type, t.custom_disk_type, t.name AS target_name, t.hostname AS target_host, t.port AS target_port, t.is_ssl AS target_ssl
              FROM vn_services s JOIN vn_products p ON p.id = s.product_id LEFT JOIN vn_users u ON u.id = s.user_id
              LEFT JOIN vn_module_servers t ON t.id = s.module_server_id AND t.module = s.module WHERE s.id = ?', [$id]
         ) : null;

@@ -298,6 +298,8 @@ CREATE TABLE IF NOT EXISTS `vn_module_servers` (
   `api_secret` TEXT NULL,
   `max_accounts` INT UNSIGNED NOT NULL DEFAULT 100,
   `custom_disk_type` ENUM('ssd', 'nvme') NULL,
+  `cpu_model` VARCHAR(100) NULL,
+  `ram_type` VARCHAR(100) NULL,
   `current_accounts` INT UNSIGNED NOT NULL DEFAULT 0,
   `status` ENUM('active', 'disabled', 'error') NOT NULL DEFAULT 'active',
   `last_ping_ms` INT NULL,

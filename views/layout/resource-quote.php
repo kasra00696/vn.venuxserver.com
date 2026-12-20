@@ -3,7 +3,7 @@ use VnServer\Core\CustomBuild;
 use VnServer\Core\PersianDate;
 use VnServer\Core\PricingEngine;
 
-$diskType = CustomBuild::diskType($baseProduct);
+$diskType = $baseProduct['disk_type'];
 $ipOptions = CustomBuild::ipOptions($baseProduct, $rates);
 $defaultIps = (int)$baseProduct['default_ips'];
 $selectedIps = in_array($defaultIps, $ipOptions, true) ? $defaultIps : $ipOptions[0];
@@ -97,7 +97,10 @@ $resources = [
         <?php [$label, $unit] = $resources[$name]; ?>
         <div><dt><?= $label ?></dt><dd data-summary-resource="<?= $name ?>" data-unit="<?= $unit ?>"><?= PersianDate::digits((string)$field['value']) ?> <?= $unit ?></dd></div>
       <?php endforeach; ?>
-      <div><dt>نوع دیسک</dt><dd data-summary-disk><?= $diskType === 'nvme' ? 'NVMe' : 'SSD' ?></dd></div>
+      <?php foreach (['cpu_model' => 'مدل پردازنده', 'ram_type' => 'نوع رم'] as $key => $title): ?>
+        <div><dt><?= $title ?></dt><dd dir="auto" data-hardware="<?= $key ?>"><?= htmlspecialchars($baseProduct[$key] ?? '—') ?></dd></div>
+      <?php endforeach; ?>
+      <div><dt>نوع دیسک</dt><dd data-summary-disk><?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$diskType] ?? '—' ?></dd></div>
       <?php if ($portCount !== null): ?>
       <div><dt>تعداد پورت</dt><dd data-summary-ports><?= PersianDate::digits((string)$portCount) ?></dd></div>
       <?php else: ?>
@@ -133,4 +136,4 @@ $resources = [
     <button type="submit" class="custom-order-submit" disabled>خرید</button>
   </div>
 </form>
-<script src="/assets/resource-quote.js?v=7" defer></script>
+<script src="/assets/resource-quote.js?v=8" defer></script>

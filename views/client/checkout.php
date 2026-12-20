@@ -76,7 +76,6 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
     <input type="hidden" name="cpu" value="<?= (int)$specs['cpu'] ?>">
     <input type="hidden" name="ram_gb" value="<?= (int)$specs['ram_gb'] ?>">
     <input type="hidden" name="disk_gb" value="<?= (int)$specs['disk_gb'] ?>">
-    <input type="hidden" name="disk_type" value="<?= htmlspecialchars($specs['disk_type']) ?>">
     <input type="hidden" name="ips" value="<?= (int)$specs['ips'] ?>">
     <input type="hidden" name="is_custom" value="<?= $isCustom ? '1' : '0' ?>">
     <input type="hidden" name="billing_cycle" id="input-billing-cycle" value="<?= htmlspecialchars($currentCycle) ?>">
@@ -100,16 +99,16 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
 
           <div class="grid grid-cols-2 gap-3 text-xs">
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-              <span class="text-[var(--text-muted)] block mb-1">پردازنده اختصاصی:</span>
+              <span class="text-[var(--text-muted)] block mb-1">پردازنده <bdi><?= htmlspecialchars($product['cpu_model'] ?? '') ?></bdi></span>
               <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['cpu'] ?> هسته</span>
             </div>
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-              <span class="text-[var(--text-muted)] block mb-1">حافظه رم DDR5:</span>
+              <span class="text-[var(--text-muted)] block mb-1">حافظه رم <bdi><?= htmlspecialchars($product['ram_type'] ?? '') ?></bdi></span>
               <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['ram_gb'] ?> گیگابایت</span>
             </div>
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
               <span class="text-[var(--text-muted)] block mb-1">دیسک پرسرعت:</span>
-              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['disk_gb'] ?> GB <?= strtoupper($specs['disk_type']) ?></span>
+              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['disk_gb'] ?> GB <?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$product['disk_type']] ?? '' ?></span>
             </div>
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
               <span class="text-[var(--text-muted)] block mb-1"><?= $portCount !== null ? 'تعداد پورت' : 'آدرس اختصاصی IPv4' ?>:</span>

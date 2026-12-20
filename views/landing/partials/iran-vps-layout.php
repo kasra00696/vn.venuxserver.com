@@ -13,7 +13,7 @@ require __DIR__ . '/page-start.php';
   </li>
   <li>
     <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
-    <p class="vn-iran-intro-title"><strong><?= $escape($processorModel) ?></strong></p>
+    <p class="vn-iran-intro-title"><strong>منابع هر پلن</strong></p>
     <p>تعداد هسته، رم و فضای دیسک هر پلن را کنار هم مقایسه کنید.</p>
   </li>
   <li>
@@ -39,7 +39,7 @@ require __DIR__ . '/choices.php';
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
-      <h3><?= $escape($processorModel) ?></h3>
+      <h3>انتخاب پردازنده</h3>
       <p><?= $escape($processorBenefit) ?></p>
     </div>
     <div class="vn-guide-tile">

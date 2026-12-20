@@ -204,7 +204,7 @@ function syncVirtResourcesFromPlan() {
   const statusBox = document.getElementById('virt-live-status-box');
   if (statusBox) {
     statusBox.className = 'p-2.5 rounded-xl text-[11px] bg-amber-500/10 border border-amber-500/20 text-amber-300 block';
-    statusBox.innerText = `✓ مقادیر سرور ابری KVM با منابع پلن همگام شدند (${cpu} هسته، ${ram * 1024}MB رم، ${disk}GB دیسک NVMe).`;
+    statusBox.innerText = `✓ مقادیر سرور ابری KVM با منابع پلن همگام شدند (${cpu} هسته، ${ram * 1024}MB رم، ${disk}GB دیسک).`;
   }
 }
 

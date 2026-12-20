@@ -268,7 +268,7 @@ class VirtualizorModule extends BaseServiceModule
         $config = json_decode($product['module_config'] ?? '', true) ?: [];
         $defaults = parent::customBuildDefaults($product);
         if (!empty($config['storage'])) {
-            $defaults['storage_' . $product['disk_type']] = $config['storage'];
+            $defaults['storage_' . ($product['disk_type'] ?? 'nvme')] = $config['storage'];
         }
         return $defaults + ['cpu_percent' => 100, 'swap_mb' => 0, 'bandwidth_gb' => 0, 'speed_mbps' => 0];
     }

@@ -305,9 +305,9 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
                 </td>
 
                 <td role="cell" data-label="مشخصات سخت‌افزار" class="py-3.5 font-mono text-[var(--text-secondary)]">
-                  <span><?= (int)$p['default_cpu'] ?> Core</span> / 
-                  <span><?= (int)$p['default_ram_gb'] ?>G RAM</span> / 
-                  <span><?= (int)$p['default_disk_gb'] ?>G <?= strtoupper($p['disk_type'] ?? 'NVME') ?></span>
+                  <span><?= (int)$p['default_cpu'] ?> Core <bdi><?= htmlspecialchars($p['cpu_model'] ?? '') ?></bdi></span> /
+                  <span><?= (int)$p['default_ram_gb'] ?>G RAM <bdi><?= htmlspecialchars($p['ram_type'] ?? '') ?></bdi></span> /
+                  <span><?= (int)$p['default_disk_gb'] ?>G <?= strtoupper($p['disk_type'] ?? '') ?></span>
                 </td>
 
                 <td role="cell" data-label="وضعیت" class="py-3.5">
@@ -348,6 +348,6 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=9"></script>
+<script src="/assets/js/admin-products.js?v=10"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

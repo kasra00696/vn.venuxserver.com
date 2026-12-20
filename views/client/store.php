@@ -123,18 +123,18 @@ $customOrderUrl = $customOrderUrl ?? null;
                   
                   <div class="flex items-center justify-between py-1 text-[var(--text-secondary)] border-b border-[var(--border-subtle)]/50">
                     <span class="text-[var(--text-muted)]">قدرت پردازنده:</span>
-                    <span class="font-bold text-[var(--text-primary)] font-mono"><?= (int)($p['default_cpu'] ?? 2) ?> هسته</span>
+                    <span class="font-bold text-[var(--text-primary)] font-mono"><?= (int)($p['default_cpu'] ?? 2) ?> هسته <bdi><?= htmlspecialchars($p['cpu_model'] ?? '') ?></bdi></span>
                   </div>
 
                   <div class="flex items-center justify-between py-1 text-[var(--text-secondary)] border-b border-[var(--border-subtle)]/50">
                     <span class="text-[var(--text-muted)]">میزان حافظه رم:</span>
-                    <span class="font-bold text-[var(--text-primary)] font-mono"><?= (int)($p['default_ram_gb'] ?? 4) ?> گیگابایت</span>
+                    <span class="font-bold text-[var(--text-primary)] font-mono"><?= (int)($p['default_ram_gb'] ?? 4) ?> گیگابایت <bdi><?= htmlspecialchars($p['ram_type'] ?? '') ?></bdi></span>
                   </div>
 
                   <div class="flex items-center justify-between py-1 text-[var(--text-secondary)] border-b border-[var(--border-subtle)]/50">
                     <span class="text-[var(--text-muted)]">فضای هارد:</span>
                     <span class="font-bold text-[var(--text-primary)] font-mono">
-                      <?= (int)($p['default_disk_gb'] ?? 40) ?> گیگ <?= strtoupper($p['disk_type'] ?? 'NVMe') ?>
+                      <?= (int)($p['default_disk_gb'] ?? 40) ?> گیگ <?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$p['disk_type']] ?? '' ?>
                     </span>
                   </div>
 

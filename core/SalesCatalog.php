@@ -5,9 +5,9 @@ namespace VnServer\Core;
 final class SalesCatalog
 {
     private const PRODUCT_QUERY = 'SELECT p.*, g.slug AS group_slug, g.name AS group_name, g.module AS group_module,
-            g.server_id AS custom_group_server_id, g.custom_preset_id, g.custom_settings, g.custom_disk_type AS group_disk_type,
-            g.ram_type AS group_ram_type, t.id AS custom_template_id
-        FROM vn_products p
+            g.server_id AS custom_group_server_id, g.custom_preset_id, g.custom_settings,
+            t.id AS custom_template_id, ' . ModuleRegistry::HARDWARE_COLUMNS . '
+        FROM vn_products p ' . ModuleRegistry::PRODUCT_SERVER_JOIN . '
         LEFT JOIN vn_product_groups g ON g.id = p.group_id
         LEFT JOIN vn_pricing_templates t ON t.id = g.custom_pricing_template_id
             AND t.is_active = 1 AND g.allow_custom_specs = 1 AND p.is_onetime = 0 AND p.is_free = 0
@@ -99,7 +99,7 @@ final class SalesCatalog
             return null;
         }
         $product['server_id'] = (int)$target['id'];
-        $product['custom_disk_type'] = $target['custom_disk_type'] ?? null;
+        $product = ModuleRegistry::hardware($target) + $product;
         return $this->isReady($product, true) ? $product : null;
     }
 

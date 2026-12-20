@@ -197,7 +197,7 @@ class OrderController
         $checkouts = array_filter($_SESSION['order_checkouts'] ?? [], static fn(array $quote) => $quote['expires'] >= $now);
         $checkouts[$key] = [
             'expires' => $expires, 'user' => $userId, 'product' => (int)$product['id'], 'module' => $product['module'],
-            'amount' => $price['total_irr'], 'custom' => $custom, 'specs' => $price['specs'],
+            'amount' => $price['total_irr'], 'custom' => $custom, 'specs' => $price['specs'], 'hardware' => $price['hardware'],
             'cycle' => $price['billing_cycle'], 'coupon' => $price['coupon_code'],
             'os' => $os, 'custom_server_id' => $custom ? (string)$product['server_id'] : null,
             'custom_module_config' => $custom ? hash('sha256', CustomBuild::moduleConfig($product, $price['specs']['disk_type'])) : null,
@@ -302,7 +302,7 @@ class OrderController
         if ($coupon !== '' && empty($calc['coupon_valid'])) {
             $this->result(false, $calc['coupon_message'] ?? 'کوپن معتبر نیست.', $returnUrl, 400);
         }
-        if ($calc['specs'] !== $quote['specs'] || $cycle !== $quote['cycle']
+        if ($calc['hardware'] !== ($quote['hardware'] ?? null) || $calc['specs'] !== $quote['specs'] || $cycle !== $quote['cycle']
             || $calc['coupon_code'] !== $quote['coupon'] || ($os['slug'] ?? '') !== $quote['os']) {
             $this->result(false, 'جزئیات سفارش تغییر کرده است. پیش‌فاکتور جدید بگیرید.', $returnUrl, 409);
         }

@@ -36,7 +36,6 @@ final class OrderPlacement
                 $group = $this->db->fetchOne('SELECT * FROM vn_product_groups WHERE id = ? FOR UPDATE', [$lockedProduct['group_id']]);
                 if (!$group || !$group['is_active'] || !$group['allow_custom_specs'] || $lockedProduct['is_free'] || $lockedProduct['is_onetime']
                     || (int)$group['id'] !== (int)$product['group_id']
-                    || (!empty($lockedProduct['server_id']) && (int)$lockedProduct['server_id'] !== (int)$product['server_id'])
                     || $lockedProduct['module_config'] !== ($calc['custom_preset_source'] ?? null)
                     || $group['module'] !== $product['group_module'] || $group['custom_settings'] !== $product['custom_settings']
                     || (int)$group['server_id'] !== (int)$product['custom_group_server_id']
@@ -52,13 +51,11 @@ final class OrderPlacement
             if (!$lockedTarget || $lockedTarget['status'] !== 'active' || $lockedTarget['module'] !== $lockedProduct['module'] || !Capacity::remaining($this->db, $lockedTarget)) {
                 throw new \DomainException('ظرفیت پنل برای سفارش جدید کافی نیست.');
             }
-            if (!empty($specs['is_custom']) && ($specs['disk_type'] ?? null) !== CustomBuild::diskType([
-                'group_disk_type' => $group['custom_disk_type'],
-                'group_ram_type' => $group['ram_type'],
-                'custom_disk_type' => $lockedTarget['custom_disk_type'],
-                'disk_type' => $lockedProduct['disk_type'],
-            ])) {
-                throw new \DomainException('نوع دیسک سفارش تغییر کرده است. پیش‌فاکتور جدید بگیرید.');
+            $hardware = ModuleRegistry::hardware($lockedTarget);
+            if (($calc['specs']['disk_type'] ?? null) !== CustomBuild::diskType($hardware)
+                || (!empty($lockedProduct['server_id']) && (int)$lockedProduct['server_id'] !== (int)$lockedTarget['id'])
+                || (isset($calc['hardware']) && $calc['hardware'] !== $hardware)) {
+                throw new \DomainException('مشخصات سرور تغییر کرده است. پیش‌فاکتور جدید بگیرید.');
             }
             if ($hostname !== '' && ($this->db->fetchOne(
                 "SELECT id FROM vn_services WHERE hostname = ? AND status <> 'terminated' LIMIT 1", [$hostname]
@@ -90,9 +87,8 @@ final class OrderPlacement
                 }
             }
             // Delivery copies the order specs to the service, preserving the hardware labels sold at checkout.
-            $hardware = $group ?? $lockedProduct;
-            $specs['cpu_model'] = $hardware['cpu_model'];
-            $specs['ram_type'] = $group && CustomBuild::diskFromMemoryLabel($hardware['ram_type']) ? null : $hardware['ram_type'];
+            $specs = $hardware + $specs;
+            $product = $hardware + $product;
             $id = $this->db->insert('vn_orders', [
                 'order_number' => 'ORD-' . bin2hex(random_bytes(16)),
                 'checkout_key' => $key,

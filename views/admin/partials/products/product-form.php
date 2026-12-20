@@ -62,10 +62,10 @@
 
           <div class="space-y-1">
             <label class="font-bold text-[var(--text-primary)] block">سرور یا نود مقصد:</label>
-            <select name="server_id" id="prod_server_id" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
+            <select name="server_id" id="prod_server_id" onchange="updateLivePricePreview()" class="w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
               <option value="">-- انتخاب سرور مقصد --</option>
               <?php foreach ($servers as $srv): ?>
-                <option value="<?= $srv['id'] ?>" data-module="<?= htmlspecialchars($srv['module']) ?>">
+                <option value="<?= $srv['id'] ?>" data-disk="<?= htmlspecialchars($srv['custom_disk_type'] ?? '') ?>" data-active="<?= (int)($srv['status'] === 'active') ?>" data-module="<?= htmlspecialchars($srv['module']) ?>">
                   <?= htmlspecialchars($srv['name']) ?> (<?= htmlspecialchars($srv['module']) ?>)
                 </option>
               <?php endforeach; ?>
@@ -196,7 +196,7 @@
           <span>۳. مشخصات سخت‌افزاری پلن:</span>
         </h4>
 
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="space-y-1">
             <label class="font-bold text-[var(--text-primary)] block">هسته‌های CPU:</label>
             <input type="number" name="default_cpu" id="prod_cpu" value="2" min="1" max="64" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" oninput="updateLivePricePreview()">
@@ -212,13 +212,6 @@
             <input type="number" name="default_disk_gb" id="prod_disk" value="40" min="5" max="2000" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" oninput="updateLivePricePreview()">
           </div>
 
-          <div class="space-y-1">
-            <label class="font-bold text-[var(--text-primary)] block">نوع دیسک:</label>
-            <select name="disk_type" id="prod_disk_type" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="updateLivePricePreview()">
-              <option value="nvme">NVMe</option>
-              <option value="ssd">SSD</option>
-            </select>
-          </div>
 
           <div class="space-y-1">
             <label class="font-bold text-[var(--text-primary)] block">تعداد آی‌پی:</label>
@@ -226,16 +219,6 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label for="prod_cpu_model" class="space-y-1 font-bold">
-            <span class="block">مدل پردازنده</span>
-            <input type="text" name="cpu_model" id="prod_cpu_model" dir="auto" maxlength="100" class="panel-field w-full" placeholder="AMD Ryzen 9 7950X">
-          </label>
-          <label for="prod_ram_type" class="space-y-1 font-bold">
-            <span class="block">نوع حافظهٔ رم</span>
-            <input type="text" name="ram_type" id="prod_ram_type" dir="auto" maxlength="100" class="panel-field w-full" placeholder="DDR5 ECC">
-          </label>
-        </div>
 
         <div class="space-y-1 pt-1">
           <label for="prod_cancel_policy" class="font-bold block">لغو سرویس</label>

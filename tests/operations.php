@@ -95,6 +95,8 @@ check(!str_contains($products, $productName) && str_contains($products, 'Replace
     'archive hides product in admin and releases its slug');
 check(str_contains($products, 'id="modal-group"') && str_contains($products, 'id="modal-product"')
     && str_contains($products, '/assets/js/admin-products.js'), 'product forms and script rendered');
+check(!preg_match('/name="(?:disk_type|custom_disk_type|cpu_model|ram_type)"/', $products),
+    'Hardware model inputs are absent from both product forms');
 $mainGroup = $db->insert('vn_product_groups', ['name' => 'Main group', 'slug' => 'main-group']);
 $otherGroup = $db->insert('vn_product_groups', ['name' => 'Other group', 'slug' => 'other-group']);
 $db->insert('vn_products', ['name' => 'Main offering', 'slug' => 'main-offering', 'group_id' => $mainGroup]);
@@ -251,6 +253,8 @@ $_SERVER['REQUEST_METHOD'] = 'GET';
 foreach (['accounts', 'config', 'servers', 'rates', 'customers', 'departments', 'os-templates', 'news'] as $section) {
     $adminPage = renderPage("/admin/$section", $router->dispatch(...));
     if ($section === 'servers') {
+        check(str_contains($adminPage, 'name="custom_disk_type"') && str_contains($adminPage, 'name="cpu_model"')
+            && str_contains($adminPage, 'name="ram_type"'), 'Server form owns all three hardware fields');
         check(!str_contains($adminPage, '"api_key":') && !str_contains($adminPage, '"api_secret":'),
             'server edit payload excludes stored credentials');
     }

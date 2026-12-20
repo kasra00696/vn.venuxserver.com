@@ -62,7 +62,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 18) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 19) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -101,7 +101,7 @@ $product = ['module' => 'retired_fixture', 'name' => 'demo', 'slug' => 'demo', '
     'cpu_model' => 'Plan CPU', 'ram_type' => 'DDR5'];
 $product['id'] = $db->insert('vn_products', $product);
 $product['server_id'] = $db->insert('vn_module_servers', ['name' => 'test', 'module' => $product['module'],
-    'hostname' => '127.0.0.1', 'api_key' => 'fixture', 'max_accounts' => 1]);
+    'hostname' => '127.0.0.1', 'api_key' => 'fixture', 'max_accounts' => 1, 'cpu_model' => 'Node CPU', 'ram_type' => 'DDR4']);
 check(!(new SalesCatalog($db))->isReady($product), 'removed module cannot be sold through another provider');
 $db->insert('vn_discounts', ['code' => 'SAVE', 'value' => 7, 'usage_limit' => 1]);
 foreach ([100000,100010,100100,1000000] as $base) {
@@ -124,7 +124,7 @@ $place = fn() => (new OrderPlacement($db, $engine))->place(bin2hex(random_bytes(
 $delivery = new OrderDelivery($db, $bridge);
 $id = $place();
 $fixedSpecs = json_decode($db->fetchColumn('SELECT specs FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
-check($fixedSpecs['cpu_model'] === 'Plan CPU' && $fixedSpecs['ram_type'] === 'DDR5', 'Fixed order records hardware from its product');
+check($fixedSpecs['cpu_model'] === 'Node CPU' && $fixedSpecs['ram_type'] === 'DDR4', 'Fixed order records hardware from its server');
 check($delivery->beginIssuance($id) && $delivery->beginIssuance($id) && rejected($place), 'retry shares reservation');
 $db->query("UPDATE vn_orders SET reservation_until = NOW() WHERE id = ?", [$id]);
 $delivery->expireReservations();
@@ -233,11 +233,13 @@ $quotes = new OrderQuote($engine);
 
 if (isset($installed['pterodactyl'])) {
     $node = $db->insert('vn_module_servers', [
+        'cpu_model' => 'Game CPU', 'ram_type' => 'DDR5 ECC', 'custom_disk_type' => 'nvme',
         'name' => 'Custom fixture', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
         'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
     ]);
     $newerNode = $db->insert('vn_module_servers', [
         'name' => 'Other active server', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
+        'cpu_model' => 'Auto CPU', 'ram_type' => 'DDR4', 'custom_disk_type' => 'ssd',
         'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
     ]);
     $group = $db->insert('vn_product_groups', [
@@ -253,6 +255,9 @@ if (isset($installed['pterodactyl'])) {
     ];
     $preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset', 'server_id' => null] + $presetFields);
     $other = $db->insert('vn_products', ['name' => 'Other plan', 'slug' => 'custom-fixture-other'] + $presetFields);
+    check($catalog->find($preset)['cpu_model'] === 'Auto CPU' && $catalog->find($other)['cpu_model'] === 'Game CPU'
+        && $engine->calculatePrice($preset)['specs']['disk_type'] === 'ssd',
+        'Fixed products use their explicit or automatically resolved destination');
     $db->update('vn_product_groups', ['custom_preset_id' => $preset], 'id = ?', [$group]);
     $selected = $catalog->customProduct($catalog->find($preset), $node);
     check($selected && $selected['server_id'] === $node && count($catalog->customProducts('custom-fixtures')) === 1
@@ -320,24 +325,39 @@ if (isset($installed['pterodactyl'])) {
     check($snapshot['server_id'] === $node && json_decode($snapshot['module_config'], true)['backups'] === 4,
         'Custom order retains selected server and applied module configuration');
     $orderedSpecs = json_decode($db->fetchColumn('SELECT specs FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
-    check($orderedSpecs['cpu_model'] === 'Group CPU' && $orderedSpecs['ram_type'] === 'DDR4 ECC',
-        'Custom order records hardware from the group instead of the preset');
+    check($orderedSpecs['cpu_model'] === 'Game CPU' && $orderedSpecs['ram_type'] === 'DDR5 ECC',
+        'Custom order uses the selected server rather than group or preset labels');
+    $db->update('vn_module_servers', ['cpu_model' => 'Changed CPU'], 'id = ?', [$node]);
+    check(rejected($customOrder), 'A changed server model invalidates the previous hardware quote');
+    $db->update('vn_module_servers', ['cpu_model' => 'Game CPU'], 'id = ?', [$node]);
     $db->update('vn_module_servers', ['custom_disk_type' => 'ssd'], 'id = ?', [$node]);
+    $db->update('vn_module_servers', ['custom_disk_type' => 'nvme'], 'id = ?', [$newerNode]);
+    $boundService = $db->insert('vn_services', [
+        'module' => 'pterodactyl', 'module_server_id' => $node, 'product_id' => $preset,
+        'hostname' => 'hardware.test', 'status' => 'suspended',
+        'specs' => '{"cpu_model":"Old CPU","ram_type":"Old RAM","disk_type":"nvme"}',
+    ] + $baseService);
+    $detail = renderPage('/client/services/' . $boundService, $router->dispatch(...));
+    check(str_contains($detail, 'Game CPU') && str_contains($detail, 'DDR5 ECC') && str_contains($detail, 'SSD')
+        && !str_contains($detail, 'Old CPU') && !str_contains($detail, 'Auto CPU')
+        && $engine->calculateRenewalPrice($boundService)['specs']['disk_type'] === 'ssd',
+        'Service details and renewal use the bound server even when the product targets a different node');
     $ssdProduct = (new SalesCatalog($db))->customProduct($catalog->find($selected['id']), $node);
     check($quotes->calculate($ssdProduct, $resources)['specs']['disk_type'] === 'ssd'
         && rejected(fn() => $quotes->calculate($ssdProduct, ['disk_type' => 'nvme'] + $resources))
         && rejected($customOrder), 'Server disk setting controls new quotes and invalidates a conflicting checkout');
     $db->update('vn_product_groups', ['custom_disk_type' => 'nvme'], 'id = ?', [$group]);
     $groupDiskProduct = $catalog->customProduct($catalog->find($selected['id']), $node);
-    check($quotes->calculate($groupDiskProduct, $resources)['specs']['disk_type'] === 'nvme'
-        && !rejected($customOrder), 'Group disk takes precedence during quoting and reservation');
-    $db->update('vn_module_servers', ['custom_disk_type' => null], 'id = ?', [$node]);
+    check($quotes->calculate($groupDiskProduct, $resources)['specs']['disk_type'] === 'ssd'
+        && rejected($customOrder), 'Legacy group disk cannot override the server disk');
+    $db->update('vn_module_servers', ['custom_disk_type' => 'nvme'], 'id = ?', [$node]);
     $db->update('vn_product_groups', ['custom_settings' => '{"module_overrides":{"backups":5}}'], 'id = ?', [$group]);
     check(rejected($customOrder), 'Custom order rejects group changes before reservation');
+    $db->update('vn_module_servers', ['custom_disk_type' => 'ssd'], 'id = ?', [$node]);
 
     $gameGroup = $db->insert('vn_product_groups', [
         'name' => 'Minecraft', 'slug' => 'minecraft-intel', 'module' => 'pterodactyl',
-        'custom_disk_type' => 'ssd', 'custom_settings' => '{"module_overrides":{"allocations":4}}',
+        'custom_disk_type' => 'nvme', 'custom_settings' => '{"module_overrides":{"allocations":4}}',
         'server_id' => $node, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
     ]);
     SalesCatalog::syncGroupProducts($pdo, $gameGroup);
@@ -346,7 +366,8 @@ if (isset($installed['pterodactyl'])) {
     check(str_contains($gamePage, 'data-resource-quote') && !str_contains($gamePage, 'name="hostname"'),
         'Pterodactyl group without a preset renders the custom order form');
     $gameProduct = $catalog->customProducts($gameGroup)[0];
-    check(str_contains($gamePage, 'data-summary-disk>SSD</dd>') && str_contains($gamePage, 'data-summary-ports>۴</dd>')
+    check(str_contains($gamePage, 'Game CPU') && str_contains($gamePage, 'DDR5 ECC')
+        && str_contains($gamePage, 'data-summary-disk>SSD</dd>') && str_contains($gamePage, 'data-summary-ports>۴</dd>')
         && str_contains($gamePage, 'data-port-count readonly value="۴"') && !str_contains($gamePage, 'تعداد آی‌پی')
         && $quotes->calculate($gameProduct, $resources)['specs']['disk_type'] === 'ssd',
         'Standalone group shows the quoted SSD and configured port count');

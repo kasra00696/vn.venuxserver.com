@@ -110,12 +110,20 @@ unset($_SESSION['flash_error']);
           <input type="number" name="max_accounts" id="srv-max-accounts" value="100" class="w-full py-2 px-3 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono">
         </div>
         <div class="space-y-1.5">
-          <label for="srv-custom-disk-type" class="font-bold text-[var(--text-primary)] block">نوع دیسک پیش‌فرض سفارش سفارشی</label>
+          <label for="srv-custom-disk-type" class="font-bold text-[var(--text-primary)] block">نوع دیسک</label>
           <select name="custom_disk_type" id="srv-custom-disk-type" class="panel-field w-full" required>
             <option value="" disabled selected>نوع دیسک را انتخاب کنید</option>
             <option value="ssd">SSD</option>
             <option value="nvme">NVMe</option>
           </select>
+        </div>
+        <div class="space-y-1.5">
+          <label for="srv-cpu_model" class="font-bold text-[var(--text-primary)] block">مدل پردازنده (CPU)</label>
+          <input type="text" name="cpu_model" id="srv-cpu_model" maxlength="100" dir="auto" class="panel-field w-full" placeholder="AMD Ryzen 9 7950X">
+        </div>
+        <div class="space-y-1.5">
+          <label for="srv-ram_type" class="font-bold text-[var(--text-primary)] block">نوع حافظهٔ رم (RAM)</label>
+          <input type="text" name="ram_type" id="srv-ram_type" maxlength="100" dir="auto" class="panel-field w-full" placeholder="DDR4 ECC">
         </div>
       </div>
 
@@ -210,6 +218,10 @@ unset($_SESSION['flash_error']);
                       </span>
                     <?php endif; ?>
                   </div>
+                  <?php $models = array_filter([$srv['cpu_model'], $srv['ram_type'], ['ssd' => 'SSD', 'nvme' => 'NVMe'][$srv['custom_disk_type']] ?? null]); ?>
+                  <?php if ($models): ?>
+                    <bdi class="text-xs text-[var(--text-secondary)] block mt-1 break-words"><?= htmlspecialchars(implode(' · ', $models)) ?></bdi>
+                  <?php endif; ?>
                   <span class="text-[10px] text-[var(--text-muted)] font-mono block mt-0.5">ثبت: <?= PersianDate::display($srv['created_at'], 'H:i:s') ?></span>
                 </td>
 
@@ -303,6 +315,8 @@ function openNewServerModal() {
   document.getElementById('srv-ssl').value = '1';
   document.getElementById('srv-max-accounts').value = '100';
   document.getElementById('srv-custom-disk-type').value = '';
+  document.getElementById('srv-cpu_model').value = '';
+  document.getElementById('srv-ram_type').value = '';
   document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
   adjustDefaultPorts();
@@ -326,6 +340,8 @@ function editServer(srv) {
   document.getElementById('srv-ssl').value = (srv.is_ssl == 1) ? '1' : '0';
   document.getElementById('srv-max-accounts').value = srv.max_accounts || '100';
   document.getElementById('srv-custom-disk-type').value = srv.custom_disk_type || '';
+  document.getElementById('srv-cpu_model').value = srv.cpu_model || '';
+  document.getElementById('srv-ram_type').value = srv.ram_type || '';
   document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
   document.getElementById('srv-api-secret').required = false;

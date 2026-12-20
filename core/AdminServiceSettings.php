@@ -163,13 +163,7 @@ final class AdminServiceSettings
                 $requested[$key] = $value;
             }
         }
-        if ($manual) {
-            $disk = $input['disk_type'] ?? '';
-            if (!in_array($disk, ['ssd', 'nvme'], true)) {
-                throw new DomainException('نوع دیسک را انتخاب کنید.');
-            }
-            $requested['disk_type'] = $disk;
-        } elseif (!$requested || ($input['confirm_resize'] ?? '') !== '1') {
+        if (!$manual && (!$requested || ($input['confirm_resize'] ?? '') !== '1')) {
             throw new DomainException('حداقل یک مقدار جدید وارد کنید و تغییر منابع را تأیید کنید.');
         }
         $updated = array_replace($specs, $requested);

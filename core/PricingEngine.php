@@ -86,7 +86,7 @@ class PricingEngine
     public function calculatePrice($product, array $specs = [], string $billingCycle = 'monthly', ?string $couponCode = null, ?int $userId = null): array
     {
         if (is_numeric($product)) {
-            $product = $this->db->fetchOne("SELECT * FROM `vn_products` WHERE `id` = ?", [$product]);
+            $product = $this->db->fetchOne("SELECT p.*, " . ModuleRegistry::HARDWARE_COLUMNS . " FROM vn_products p " . ModuleRegistry::PRODUCT_SERVER_JOIN . " WHERE p.id = ?", [$product]);
         }
 
         if (!$product) {
@@ -340,7 +340,14 @@ class PricingEngine
         $specs = json_decode($service['specs'] ?? '[]', true) ?: [];
         $cycle = $service['billing_cycle'] ?: 'monthly';
         if ($service['renewal_override_irr'] === null) {
-            return $this->calculatePrice($service['product_id'], $specs, $cycle, null, (int)$service['user_id']);
+            $product = $this->db->fetchOne('SELECT * FROM vn_products WHERE id = ?', [$service['product_id']]);
+            if (!$product) {
+                throw new \InvalidArgumentException('محصول سرویس یافت نشد.');
+            }
+            $server = $this->db->fetchOne('SELECT custom_disk_type FROM vn_module_servers WHERE id = ? AND module = ?',
+                [$service['module_server_id'] ?? null, $service['module'] ?? null]);
+            $product['disk_type'] = $specs['disk_type'] = $server['custom_disk_type'] ?? 'nvme';
+            return $this->calculatePrice($product, $specs, $cycle, null, (int)$service['user_id']);
         }
 
         $total = (int)$service['renewal_override_irr'];

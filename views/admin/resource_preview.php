@@ -18,12 +18,12 @@ require __DIR__ . '/layout/header.php';
   <form method="post" action="<?= $path ?>/settings" class="service-form-grid">
     <?= \VnServer\Core\Csrf::field() ?>
     <input type="hidden" name="quote_signature" value="<?= $preview['signature'] ?>">
-    <?php foreach (['section','version','confirm_resize','cpu','ram_gb','disk_gb','ips','disk_type'] as $field): ?>
+    <?php foreach (['section','version','confirm_resize','cpu','ram_gb','disk_gb','ips'] as $field): ?>
       <?php if (isset($_POST[$field]) && is_string($_POST[$field])): ?>
         <input type="hidden" name="<?= $field ?>" value="<?= $escape($_POST[$field]) ?>">
       <?php endif; ?>
     <?php endforeach; ?>
-    <?php foreach (['cpu'=>'پردازنده','ram_gb'=>'حافظه (GB)','disk_gb'=>'دیسک (GB)','ips'=>'تعداد IP','disk_type'=>'نوع دیسک'] as $key=>$label): ?>
+    <?php foreach (['cpu'=>'پردازنده','ram_gb'=>'حافظه (GB)','disk_gb'=>'دیسک (GB)','ips'=>'تعداد IP'] as $key=>$label): ?>
       <?php if (isset($preview['updated'][$key])): ?><p><?= $label ?> · <bdi><?= $escape($preview['updated'][$key]) ?></bdi></p><?php endif; ?>
     <?php endforeach; ?>
     <div class="service-wide service-actions">

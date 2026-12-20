@@ -48,6 +48,9 @@ final class SchemaMigrations
                     $this->ensureColumns('vn_products', $hardware);
                     $this->ensureColumns('vn_product_groups', $hardware + ['custom_disk_type' => "ENUM('ssd','nvme') NULL"]);
                 },
+                19 => fn() => $this->ensureColumns('vn_module_servers', [
+                    'cpu_model' => 'VARCHAR(100) NULL', 'ram_type' => 'VARCHAR(100) NULL',
+                ]),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

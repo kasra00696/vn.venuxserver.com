@@ -26,10 +26,10 @@ final class SystemController extends AdminController
             ORDER BY g.sort_order ASC, g.id ASC
         ");
         $products  = $this->db->fetchAll("
-            SELECT p.*, g.name as group_name, g.slug as group_slug, s.name as server_name, t.name as template_name
+            SELECT p.*, g.name as group_name, g.slug as group_slug, node.name as server_name, t.name as template_name, " . \VnServer\Core\ModuleRegistry::HARDWARE_COLUMNS . "
             FROM `vn_products` p
             LEFT JOIN `vn_product_groups` g ON p.group_id = g.id
-            LEFT JOIN `vn_module_servers` s ON p.server_id = s.id
+            " . \VnServer\Core\ModuleRegistry::PRODUCT_SERVER_JOIN . "
             LEFT JOIN `vn_pricing_templates` t ON p.pricing_template_id = t.id
             WHERE p.archived_at IS NULL AND p.custom_only = 0
             ORDER BY p.sort_order ASC, p.id ASC

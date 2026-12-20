@@ -113,7 +113,10 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                 }
                 if (request !== version) return;
                 const disk = form.querySelector('[data-summary-disk]');
-                if (disk) disk.textContent = data.specs.disk_type === 'ssd' ? 'SSD' : 'NVMe';
+                if (disk) disk.textContent = ({ssd: 'SSD', nvme: 'NVMe'})[data.hardware.disk_type] ?? '—';
+                for (const field of form.querySelectorAll('[data-hardware]')) {
+                    field.textContent = data.hardware[field.dataset.hardware] ?? '—';
+                }
                 const ports = form.querySelector('[data-port-count]');
                 if (ports && data.port_count != null) {
                     ports.value = number.format(data.port_count);

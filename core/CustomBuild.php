@@ -84,16 +84,7 @@ final class CustomBuild
 
     public static function diskType(array $product): string
     {
-        return $product['group_disk_type'] ?? $product['custom_disk_type']
-            ?? self::diskFromMemoryLabel($product['group_ram_type'] ?? null)
-            ?? $product['disk_type'] ?? 'nvme';
-    }
-
-    // Older groups may have a storage type in the free-text memory field.
-    public static function diskFromMemoryLabel(?string $label): ?string
-    {
-        $type = strtolower(trim($label ?? ''));
-        return in_array($type, ['ssd', 'nvme'], true) ? $type : null;
+        return $product['disk_type'] ?? 'nvme';
     }
 
     public static function limits(array $product, array $rates, string $diskType): array

@@ -18,7 +18,7 @@ $actionPath = $escape($servicePath . '/action/');
 $settingsFields = static fn(string $section): string => Csrf::field()
     . '<input type="hidden" name="section" value="' . $section . '">'
     . '<input type="hidden" name="version" value="' . AdminServiceSettings::version($service, $section) . '">';
-$specs = json_decode($service['specs'] ?? '', true) ?: [];
+$specs = \VnServer\Core\ModuleRegistry::hardware($service) + (json_decode($service['specs'] ?? '', true) ?: []);
 $displaySpecs = $canEditDisplayResources ? (json_decode($service['display_specs'] ?? '', true) ?: []) : [];
 $access = $isManual && $editable ? (json_decode($service['module_data'] ?? '', true) ?: []) : [];
 $owner = $service['display_name'] ?: $service['username'] ?: '#' . (int)$service['user_id'];
@@ -218,6 +218,8 @@ require __DIR__ . '/layout/header.php';
         <?php foreach ($resourceFields as $key => [$title]): ?>
           <div><dt><?= $title ?></dt><dd><bdi><?= $escape($specs[$key] ?? '—') ?></bdi></dd></div>
         <?php endforeach; ?>
+        <div><dt>مدل پردازنده</dt><dd><bdi><?= $escape($specs['cpu_model'] ?? '—') ?></bdi></dd></div>
+        <div><dt>نوع رم</dt><dd><bdi><?= $escape($specs['ram_type'] ?? '—') ?></bdi></dd></div>
         <div><dt>نوع دیسک</dt><dd><bdi><?= $escape(strtoupper($specs['disk_type'] ?? '—')) ?></bdi></dd></div>
       </dl>
       <?php if ($isManual && $editable): ?>
@@ -229,12 +231,6 @@ require __DIR__ . '/layout/header.php';
             <?php foreach (AdminServiceSettings::RESOURCE_FIELDS as $key => [$title, $min, $max]): ?>
               <label><?= $title ?><input class="panel-field" name="<?= $key ?>" type="number" dir="ltr" min="<?= $min ?>" max="<?= $max ?>" value="<?= $escape($specs[$key] ?? '') ?>" required></label>
             <?php endforeach; ?>
-            <label>نوع دیسک<select class="panel-field" name="disk_type" required>
-              <option value="">انتخاب کنید</option>
-              <?php foreach (['ssd', 'nvme'] as $disk): ?>
-                <option value="<?= $disk ?>"<?= ($specs['disk_type'] ?? '') === $disk ? ' selected' : '' ?>><?= strtoupper($disk) ?></option>
-              <?php endforeach; ?>
-            </select></label>
             <div class="service-wide"><button class="panel-button" type="submit">بررسی مبلغ و تغییرات</button></div>
           </form>
         </details>

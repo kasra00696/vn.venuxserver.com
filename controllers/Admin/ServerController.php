@@ -102,8 +102,18 @@ final class ServerController extends AdminController
         $maxAccounts = (int)($_POST['max_accounts'] ?? 100);
         $diskType = $_POST['custom_disk_type'] ?? null;
 
+        $hardware = [];
+        foreach (['cpu_model', 'ram_type'] as $field) {
+            $value = $_POST[$field] ?? '';
+            if (!is_string($value) || !preg_match('/\A[^\x00-\x1f\x7f]{0,100}\z/u', $value)) {
+                $_SESSION['flash_error'] = 'مدل پردازنده و نوع رم باید تک‌خطی و حداکثر ۱۰۰ نویسه باشند.';
+                header('Location: /' . $this->adminSlug . '/servers', true, 303);
+                exit;
+            }
+            $hardware[$field] = trim($value) === '' ? null : trim($value);
+        }
         if (!in_array($diskType, ['ssd', 'nvme'], true)) {
-            $_SESSION['flash_error'] = 'نوع دیسک سفارش سفارشی سرور را انتخاب کنید.';
+            $_SESSION['flash_error'] = 'نوع دیسک سرور را انتخاب کنید.';
             header('Location: /' . $this->adminSlug . '/servers', true, 303);
             exit;
         }
@@ -144,6 +154,7 @@ final class ServerController extends AdminController
                 'is_ssl'       => $isSsl,
                 'max_accounts' => $maxAccounts,
                 'custom_disk_type' => $diskType,
+                ...$hardware,
             ];
             if ($apiKey !== '') {
                 $updateData['api_key'] = $apiKey;
@@ -165,6 +176,7 @@ final class ServerController extends AdminController
                 'api_secret'   => $apiSecret,
                 'max_accounts' => $maxAccounts,
                 'custom_disk_type' => $diskType,
+                ...$hardware,
                 'status'       => 'active',
                 'created_at'   => date('Y-m-d H:i:s')
             ]);
