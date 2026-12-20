@@ -271,9 +271,7 @@ final class ServiceController extends ClientController
             } else {
                 $_SESSION['flash_error'] = $result['message'];
             }
-            $returnTab = $service['module'] === 'virtualizor' && ($_GET['tab'] ?? '') === 'virtualizor'
-                && in_array($action, ['start', 'poweroff', 'reboot'], true) ? '?tab=virtualizor' : '';
-            header('Location: /client/services/' . $serviceId . $returnTab, true, 303);
+            header('Location: /client/services/' . $serviceId);
             exit;
         }
     }

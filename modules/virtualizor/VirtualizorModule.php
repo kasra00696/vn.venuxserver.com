@@ -803,9 +803,6 @@ class VirtualizorModule extends BaseServiceModule
             && !preg_match('/[\x00-\x20\x7f\\\\]/', $configured)) {
             return rtrim($configured, '/') . '/';
         }
-        if (parse_url($this->panelUrl, PHP_URL_SCHEME) !== 'https') {
-            return null;
-        }
         $host = parse_url($this->panelUrl, PHP_URL_HOST);
         if (!is_string($host) || !str_contains($host, '.') || filter_var($host, FILTER_VALIDATE_IP)) {
             return null;
