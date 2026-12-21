@@ -566,3 +566,63 @@ function onModuleChange(mod) {
     target.style.display = 'block';
   }
 }
+
+const productReorderForm = document.getElementById('product-reorder-form');
+if (productReorderForm) {
+  const rows = document.getElementById('product-reorder-rows');
+  const dropInput = productReorderForm.querySelector('[data-product-drop]');
+  let draggedRow;
+  let markedRow;
+
+  function clearDropMark() {
+    if (markedRow) markedRow.style.boxShadow = '';
+    markedRow = null;
+  }
+
+  function dropPosition(event, row) {
+    const bounds = row.getBoundingClientRect();
+    return event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+  }
+
+  rows.addEventListener('dragstart', event => {
+    const grip = event.target.closest('[data-product-grip]');
+    if (!grip) return;
+    draggedRow = grip.closest('[data-product-id]');
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', draggedRow.dataset.productId);
+    draggedRow.style.opacity = '0.55';
+  });
+
+  rows.addEventListener('dragover', event => {
+    const target = event.target.closest('[data-product-id]');
+    if (!draggedRow || !target || target === draggedRow) {
+      clearDropMark();
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (markedRow !== target) clearDropMark();
+    markedRow = target;
+    const offset = dropPosition(event, target) === 'before' ? '2px' : '-2px';
+    target.style.boxShadow = `inset 0 ${offset} var(--accent-vivid)`;
+  });
+
+  rows.addEventListener('dragleave', event => {
+    if (!rows.contains(event.relatedTarget)) clearDropMark();
+  });
+
+  rows.addEventListener('drop', event => {
+    const target = event.target.closest('[data-product-id]');
+    if (!draggedRow || !target || target === draggedRow) return;
+    event.preventDefault();
+    dropInput.disabled = false;
+    dropInput.value = `${draggedRow.dataset.productId}:${target.dataset.productId}:${dropPosition(event, target)}`;
+    productReorderForm.requestSubmit();
+  });
+
+  rows.addEventListener('dragend', () => {
+    if (draggedRow) draggedRow.style.opacity = '';
+    draggedRow = null;
+    clearDropMark();
+  });
+}

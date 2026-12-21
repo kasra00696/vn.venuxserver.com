@@ -99,8 +99,9 @@ check(!preg_match('/name="(?:disk_type|custom_disk_type|cpu_model|ram_type)"/', 
     'Hardware model inputs are absent from both product forms');
 $mainGroup = $db->insert('vn_product_groups', ['name' => 'Main group', 'slug' => 'main-group']);
 $otherGroup = $db->insert('vn_product_groups', ['name' => 'Other group', 'slug' => 'other-group']);
-$db->insert('vn_products', ['name' => 'Main offering', 'slug' => 'main-offering', 'group_id' => $mainGroup]);
+$mainOffering = $db->insert('vn_products', ['name' => 'Main offering', 'slug' => 'main-offering', 'group_id' => $mainGroup]);
 $db->insert('vn_products', ['name' => 'Inactive offering', 'slug' => 'inactive-offering', 'group_id' => $mainGroup, 'is_active' => 0]);
+$secondOffering = $db->insert('vn_products', ['name' => 'Second offering', 'slug' => 'second-offering', 'group_id' => $mainGroup]);
 $db->insert('vn_products', ['name' => 'Other offering', 'slug' => 'other-offering', 'group_id' => $otherGroup]);
 $renderProducts = (new Admin\ProductController())->products(...);
 $groupProducts = renderPage('/admin/products?group=' . $mainGroup, $renderProducts);
@@ -248,6 +249,25 @@ require dirname(__DIR__) . '/routes/auth.php';
 require dirname(__DIR__) . '/routes/client.php';
 require dirname(__DIR__) . '/routes/admin.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
+check(str_contains($groupProducts, '/products/reorder?page=1&amp;group=' . $mainGroup)
+    && str_contains($groupProducts, 'data-product-grip'), 'product order controls are available on a filtered list');
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['REQUEST_URI'] = '/admin/products/reorder?group=' . $mainGroup;
+$_GET = ['group' => (string)$mainGroup];
+$_POST = ['csrf' => $_SESSION['csrf'], 'move' => "$secondOffering:$mainOffering:before"];
+$router->dispatch();
+check(http_response_code() === 303 && isset($_SESSION['flash_success']), 'product reorder saves through the admin POST route');
+$_POST['move'] = "$mainOffering:$retiredProductId:before";
+unset($_SESSION['flash_success']);
+$router->dispatch();
+check(isset($_SESSION['flash_error']), 'product reorder rejects an archived drop target');
+$_POST = [];
+$_SERVER['REQUEST_METHOD'] = 'GET';
+http_response_code(200);
+$reorderedProducts = renderPage('/admin/products?group=' . $mainGroup, $router->dispatch(...));
+check(strpos($reorderedProducts, '/order/second-offering') < strpos($reorderedProducts, '/order/main-offering')
+    && array_column((new SalesCatalog($db))->groupProducts($mainGroup), 'id') === [$secondOffering, $mainOffering],
+    'product order persists on reload and uses the same sort column as the sales catalog');
 \VnServer\Core\ClientSessions::refreshCurrent();
 $_SERVER['REQUEST_METHOD'] = 'GET';
 foreach (['accounts', 'config', 'servers', 'rates', 'customers', 'departments', 'os-templates', 'news'] as $section) {

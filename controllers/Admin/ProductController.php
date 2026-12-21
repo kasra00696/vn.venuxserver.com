@@ -297,6 +297,60 @@ final class ProductController extends AdminController
         exit;
     }
 
+    public function reorderProducts(): void
+    {
+        $this->requireAdminAuth();
+        $move = $_POST['move'] ?? '';
+        $query = http_build_query(['page' => (new PageWindow($_GET['page'] ?? null))->number] + $this->productFilters());
+        $redirect = '/' . $this->adminSlug . '/products?' . $query . '#product-list';
+
+        if (!is_string($move) || !preg_match('/\A([1-9][0-9]{0,9}):([1-9][0-9]{0,9}):(before|after)\z/', $move, $parts)
+            || $parts[1] === $parts[2]) {
+            $_SESSION['flash_error'] = 'جابه‌جایی محصول معتبر نیست.';
+            header('Location: ' . $redirect, true, 303);
+            return;
+        }
+
+        try {
+            $this->db->beginTransaction();
+            $rows = $this->db->fetchAll('SELECT id, sort_order FROM vn_products
+                WHERE archived_at IS NULL AND custom_only = 0 ORDER BY sort_order, id FOR UPDATE');
+            $current = array_map('intval', array_column($rows, 'id'));
+            $id = (int)$parts[1];
+            $anchor = (int)$parts[2];
+            $from = array_search($id, $current, true);
+            if ($from === false || !in_array($anchor, $current, true)) {
+                throw new \DomainException('یکی از محصولات دیگر در فهرست نیست. صفحه را دوباره بررسی کنید.');
+            }
+
+            $ordered = $current;
+            array_splice($ordered, $from, 1);
+            $to = array_search($anchor, $ordered, true) + (int)($parts[3] === 'after');
+            array_splice($ordered, $to, 0, [$id]);
+            if ($ordered !== $current) {
+                $ranks = array_column($rows, 'sort_order', 'id');
+                foreach ($ordered as $rank => $productId) {
+                    if ((int)$ranks[$productId] !== $rank) {
+                        $this->db->update('vn_products', ['sort_order' => $rank], 'id = ?', [$productId]);
+                    }
+                }
+            }
+            $this->db->commit();
+            $_SESSION['flash_success'] = 'ترتیب محصولات ذخیره شد.';
+        } catch (\DomainException $error) {
+            $this->db->rollBack();
+            $_SESSION['flash_error'] = $error->getMessage();
+        } catch (\PDOException $error) {
+            if ($this->db->getPdo()->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('Product reorder failed: SQLSTATE ' . $error->getCode());
+            $_SESSION['flash_error'] = 'ذخیرهٔ ترتیب محصولات انجام نشد. دوباره تلاش کنید.';
+        }
+
+        header('Location: ' . $redirect, true, 303);
+    }
+
     public function deleteProduct(): void
     {
         $this->requireAdminAuth();

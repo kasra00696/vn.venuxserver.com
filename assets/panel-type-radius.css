@@ -141,3 +141,23 @@
 
     .panel-card-table .panel-card-actions form { min-width: 0; max-width: 100%; }
 }
+.products-table [data-product-grip] {
+    display: none;
+    cursor: grab;
+    user-select: none;
+}
+
+.products-table [data-product-grip]:active {
+    cursor: grabbing;
+}
+
+.products-table button[form="product-reorder-form"]:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+@media (any-pointer: fine) {
+    .products-table [data-product-grip] {
+        display: inline-flex;
+    }
+}

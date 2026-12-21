@@ -25,6 +25,7 @@ $router->post('/admin/pricing-templates/save', [Admin\PricingController::class, 
 $router->post('/admin/pricing-templates/delete', [Admin\PricingController::class, 'deletePricingTemplate']);
 $router->get('/admin/products', [Admin\ProductController::class, 'products']);
 $router->post('/admin/products/save', [Admin\ProductController::class, 'saveProduct']);
+$router->post('/admin/products/reorder', [Admin\ProductController::class, 'reorderProducts']);
 $router->post('/admin/products/delete', [Admin\ProductController::class, 'deleteProduct']);
 $router->post('/admin/products/groups/save', [Admin\ProductController::class, 'saveGroup']);
 $router->post('/admin/products/groups/preview', [Admin\ProductController::class, 'previewGroup']);

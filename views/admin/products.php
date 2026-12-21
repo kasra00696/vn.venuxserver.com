@@ -226,6 +226,12 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
         <?= $resultCount ? 'در این صفحه محصولی وجود ندارد.' : ($filters ? 'محصولی با فیلترهای انتخاب‌شده پیدا نشد.' : 'هنوز هیچ محصولی ثبت نشده است.') ?>
       </p>
     <?php else: ?>
+    <?php if (count($products) > 1): ?>
+      <form id="product-reorder-form" method="post" action="<?= $escape($productsPath . '/reorder?' . http_build_query(['page' => $page->number] + $filters)) ?>">
+        <?= \VnServer\Core\Csrf::field() ?>
+        <input type="hidden" name="move" data-product-drop disabled>
+      </form>
+    <?php endif; ?>
     <div class="overflow-x-auto">
       <table role="table" class="panel-card-table products-table w-full text-right text-xs">
         <thead role="rowgroup">
@@ -241,10 +247,25 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
             <th role="columnheader" scope="col" class="pb-3 pl-2 text-left">عملیات</th>
           </tr>
         </thead>
-        <tbody role="rowgroup" class="divide-y divide-[var(--border-subtle)]">
-            <?php foreach ($products as $p): ?>
-              <tr role="row" class="hover:bg-[var(--bg-surface)]/60 transition-colors">
-                <td role="cell" data-label="شناسه" class="py-3.5 pr-2 font-mono text-[var(--text-muted)] text-[11px]">#<?= $p['id'] ?></td>
+        <tbody id="product-reorder-rows" role="rowgroup" class="divide-y divide-[var(--border-subtle)]">
+            <?php foreach ($products as $index => $p): ?>
+              <tr role="row" data-product-id="<?= (int)$p['id'] ?>" class="hover:bg-[var(--bg-surface)]/60 transition-colors">
+                <td role="cell" data-label="شناسه" class="py-3.5 pr-2 font-mono text-[var(--text-muted)] text-[11px]">
+                  <div class="flex items-center gap-1">
+                    <?php if (count($products) > 1): ?>
+                      <span draggable="true" data-product-grip title="برای تغییر ترتیب، این دستگیره را بکشید" class="items-center justify-center w-7 h-8 rounded-lg border border-[var(--border-subtle)]" aria-hidden="true">⠿</span>
+                      <?php foreach ([-1 => ['↑', 'before', 'بالا'], 1 => ['↓', 'after', 'پایین']] as $offset => [$symbol, $position, $direction]): ?>
+                        <?php $neighbor = $products[$index + $offset]['id'] ?? null; ?>
+                        <button type="submit" form="product-reorder-form" name="move" value="<?= (int)$p['id'] ?>:<?= (int)$neighbor ?>:<?= $position ?>"
+                                <?= $neighbor === null ? 'disabled' : '' ?>
+                                aria-label="<?= $escape('انتقال ' . $p['name'] . ' به ' . $direction) ?>"
+                                title="<?= $escape('انتقال به ' . $direction) ?>"
+                                class="w-7 h-8 rounded-lg border border-[var(--border-subtle)] hover:text-[var(--accent-vivid)]"><?= $symbol ?></button>
+                      <?php endforeach; ?>
+                    <?php endif; ?>
+                    <span>#<?= (int)$p['id'] ?></span>
+                  </div>
+                </td>
                 
                 <td role="cell" data-label="" class="py-3.5 font-bold text-[var(--text-primary)]">
                   <div><?= htmlspecialchars($p['name']) ?></div>
@@ -351,6 +372,6 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=13"></script>
+<script src="/assets/js/admin-products.js?v=14"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>
