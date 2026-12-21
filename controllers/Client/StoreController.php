@@ -42,6 +42,7 @@ final class StoreController extends ClientController
         $offers = $activeGroup ? (new LandingOffers($this->db))->forGroup((int)$activeGroup['id']) : [];
         $planCards = array_filter($offers['plans'] ?? [], static fn(array $plan): bool => isset($plan['url']));
         $customOrderUrl = $offers['custom_url'] ?? null;
+        $storeGroupSlug = $activeGroup['slug'] ?? '';
 
         $pageTitle = 'خرید سرویس جدید' . ($activeGroup ? ' | ' . $activeGroup['name'] : '') . ' | پرتال ونوکس';
         require_once dirname(__DIR__, 2) . '/views/client/store.php';

@@ -47,11 +47,7 @@ $isBillingSectionActive = isset($billingLinks[$billingPath]);
       </button>
 
       <div id="<?= $menuId ?>-categories-menu" class="pr-3 mr-2 border-r border-[var(--border-subtle)] space-y-1 pt-1 mt-1 <?= $isStoreActive ? '' : 'hidden' ?>">
-        <span class="text-[9px] font-bold text-[var(--text-muted)] block pr-1"><?= $desktopMenu ? 'دسته‌بندی‌های سرور:' : 'دسته‌بندی‌های محصولات:' ?></span>
-
-        <a href="/client/store" class="flex items-center justify-between <?= $desktopMenu ? 'px-2.5 py-1.5' : 'p-2' ?> rounded-lg text-[11px] <?= ($isStoreActive && empty($currentGroupParam)) ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]' ?> transition-colors truncate">
-          <span>همه محصولات و خدمات</span>
-        </a>
+        <span class="text-[9px] font-bold text-[var(--text-muted)] block pr-1">دسته‌بندی‌ها</span>
 
         <?php foreach ($sidebarProductGroups as $grp): ?>
           <?php $isGrpActive = ($isStoreActive && ($currentGroupParam === $grp['slug'] || $currentGroupParam === (string)$grp['id'])); ?>
