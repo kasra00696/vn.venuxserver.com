@@ -113,6 +113,12 @@ class PricingEngine
         $diskType = $specs['disk_type'] ?? ($product['disk_type'] ?? 'nvme');
 
         // محدودسازی به حداقل و حداکثر تعریف‌شده برای محصول
+        if ($custom && !empty($specs['resized'])) {
+            // Fixed plans can have narrower bounds than the group's validated custom range.
+            foreach (CustomBuild::RESOURCES as $field => [, , $suffix]) {
+                $product['min_' . $suffix] = $product['max_' . $suffix] = (int)$specs[$field];
+            }
+        }
         $minCpu = (int)($product['min_cpu'] ?? 1);
         $maxCpu = (int)($product['max_cpu'] ?? 32);
         $minRam = (int)($product['min_ram_gb'] ?? 1);

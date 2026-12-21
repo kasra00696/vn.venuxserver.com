@@ -83,6 +83,7 @@ require __DIR__ . '/layout/header.php';
     <p>سرویس #<?= (int)$service['id'] ?> · <?= $escape($service['product_name']) ?> · <bdi><?= $escape($module) ?></bdi></p>
   </header>
 
+  <?php require dirname(__DIR__) . '/layout/resize-history.php'; ?>
   <?php if ($op = json_decode($service['pending_operation'] ?? '', true)): ?>
     <?php
     $operationLabel = match ($op['action']) {
@@ -226,6 +227,16 @@ require __DIR__ . '/layout/header.php';
         <div><dt>نوع رم</dt><dd><bdi><?= $escape($specs['ram_type'] ?? '—') ?></bdi></dd></div>
         <div><dt>نوع دیسک</dt><dd><bdi><?= $escape(strtoupper($specs['disk_type'] ?? '—')) ?></bdi></dd></div>
       </dl>
+      <?php if ($canResize): ?>
+        <form method="post" action="<?= $settingsPath ?>" class="service-form-grid">
+          <?= $settingsFields('resize_access') ?>
+          <label class="service-check service-wide">
+            <input type="checkbox" name="block_customer_resize" value="1" <?= $service['block_customer_resize'] ? 'checked' : '' ?>>
+            تغییر منابع توسط مشتری برای این سرویس غیرفعال شود
+          </label>
+          <button type="submit" class="panel-button">ذخیرهٔ دسترسی</button>
+        </form>
+      <?php endif; ?>
       <?php if ($isManual && $editable): ?>
         <details class="service-disclosure">
           <summary>ویرایش منابع ثبت‌شده</summary>

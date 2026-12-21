@@ -57,7 +57,8 @@ function openNewGroupModal() {
   document.getElementById('group_custom_pricing_template_id').value = '';
   document.getElementById('group_module').value = productDefaultModule;
   document.getElementById('group_server_id').value = '';
-  document.getElementById('group_custom_cancel_policy').value = '';
+  document.getElementById('group_custom_cancel_policy').value = 'admin';
+  document.getElementById('group_allow_resize').checked = false;
   loadGroupCustomSettings({});
   refreshGroupCustomFields();
   document.getElementById('group_is_active').checked = true;
@@ -90,7 +91,8 @@ function editGroup(g) {
   document.getElementById('group_module').value = g.module || productDefaultModule;
   refreshGroupCustomFields();
   document.getElementById('group_server_id').value = g.server_id || '';
-  document.getElementById('group_custom_cancel_policy').value = g.custom_cancel_policy || '';
+  document.getElementById('group_custom_cancel_policy').value = g.custom_cancel_policy || 'admin';
+  document.getElementById('group_allow_resize').checked = Number(g.allow_resize) === 1;
   loadGroupCustomSettings(typeof g.custom_settings === 'string' ? JSON.parse(g.custom_settings) : (g.custom_settings || {}));
   refreshGroupCustomFields();
   const config = typeof g.custom_delivery_config === 'string' ? JSON.parse(g.custom_delivery_config) : (g.custom_delivery_config || {});
@@ -103,6 +105,7 @@ function editGroup(g) {
 
 function toggleGroupCustomSpecs(allowed) {
   const sales = document.getElementById('group-custom-template-box');
+  document.getElementById('group_allow_resize').disabled = !allowed;
   sales.hidden = sales.disabled = !allowed;
   document.getElementById('group-delivery-empty').hidden = allowed;
   refreshGroupCustomFields();
@@ -405,7 +408,6 @@ function editProduct(p) {
   document.getElementById('prod_disk').value = p.default_disk_gb || 40;
   document.getElementById('prod_ips').value = p.default_ips || 1;
   document.getElementById('prod_is_active').checked = !!parseInt(p.is_active);
-  document.getElementById('prod_cancel_policy').value = p.cancel_policy || 'admin';
 
   // سوئیچ پلن رایگان
   const isFree = !!parseInt(p.is_free);

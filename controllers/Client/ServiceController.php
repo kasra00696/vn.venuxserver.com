@@ -10,6 +10,8 @@ use VnServer\Core\RenewalPayment;
 use VnServer\Core\Router;
 use VnServer\Core\ServiceCancellation;
 
+use VnServer\Core\{Csrf, ResizeQuote, ServiceResize};
+
 final class ServiceController extends ClientController
 {
     public function services(): void
@@ -128,10 +130,61 @@ final class ServiceController extends ClientController
         $canEnableAutoRenew = RenewalPayment::eligible(['service_status' => $service['status'],
             'due_date' => $service['next_due_date']] + $service)
             && !empty($service['next_due_date']) && PricingEngine::payable($autoRenewOffer, false);
+        $resize = null;
+        $resizeHistory = ServiceResize::history($this->db, $serviceId, $userId);
+        try {
+            $resize = (new ResizeQuote($this->db, $this->coreBridge))->context($serviceId, $userId);
+        } catch (\DomainException) {
+            // Previous requests remain visible after a group stops offering changes.
+        }
+        $hasResize = $resize || $resizeHistory;
+        $resizeTab = $hasResize && ($_GET['tab'] ?? '') === 'resize';
+        $customStorePage = $resizeTab;
+        $resizeBusy = ServiceResize::busy($this->db, $serviceId);
+        $canCancel = $canCancel && !$resizeBusy;
         $page = \VnServer\Core\ServicePage::for($service['module'], $this->db);
         header('Cache-Control: no-store');
         extract($page->context($moduleInstance, $service, $userId), EXTR_SKIP);
         require dirname(__DIR__, 2) . '/views/client/service_detail.php';
+    }
+
+    public function resizeQuote(array $params): void
+    {
+        $user = $this->requireAuth();
+        Csrf::check();
+        $id = (int)$params['id'];
+        $input = json_decode(file_get_contents('php://input'), true);
+        $pricing = new ResizeQuote($this->db, $this->coreBridge);
+        try {
+            $quote = $pricing->calculate($pricing->context($id, $user), is_array($input) ? $input : []);
+            $key = ServiceResize::signature($id, $quote);
+            $_SESSION['resize_quotes'][$id] = [$key, time() + 600];
+            Router::json(['success' => true, 'checkout_key' => $key, 'specs' => $quote['new'],
+                'changed' => $quote['old'] !== $quote['new'], 'amount' => $quote['amount'],
+                'current' => $quote['current'], 'after' => $quote['after'], 'days' => $quote['days']]);
+        } catch (\DomainException $error) {
+            Router::json(['success' => false, 'message' => $error->getMessage()], 422);
+        }
+    }
+
+    public function resizeService(array $params): void
+    {
+        $user = $this->requireAuth();
+        Csrf::check();
+        $id = (int)$params['id'];
+        $target = "/client/services/$id?tab=resize";
+        try {
+            [$key, $expiry] = $_SESSION['resize_quotes'][$id] ?? ['', 0];
+            unset($_SESSION['resize_quotes'][$id]);
+            if (time() > $expiry || $key !== ($_POST['checkout_key'] ?? '') || ($_POST['confirmed'] ?? '') !== '1') {
+                throw new \DomainException('قیمت را دوباره بررسی و تغییر را تأیید کنید.');
+            }
+            $url = (new ServiceResize($this->db, $this->coreBridge))->submit($id, $user, $_POST, $key, $_SESSION['venux_token'] ?? '');
+            if ($url) $target = $url;
+        } catch (\DomainException $error) {
+            $_SESSION['resize_error'][$id] = $error->getMessage();
+        }
+        header('Location: ' . $target, true, 303);
     }
 
     public function cancelService(array $params): void

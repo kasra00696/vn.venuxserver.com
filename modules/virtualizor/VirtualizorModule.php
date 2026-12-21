@@ -390,7 +390,17 @@ class VirtualizorModule extends BaseServiceModule
             && filter_var($service['server_identifier'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
     }
 
+    public function validateResourceResize(array $service, array $resources): void
+    {
+        $this->resize($service, $resources, true);
+    }
+
     public function resizeResources(array $service, array $resources): void
+    {
+        $this->resize($service, $resources, false);
+    }
+
+    private function resize(array $service, array $resources, bool $checkOnly): void
     {
         $id = (int)$service['server_identifier'];
         $data = json_decode($service['module_data'] ?? '', true) ?: [];
@@ -411,6 +421,20 @@ class VirtualizorModule extends BaseServiceModule
         }
 
         $disk = $this->resizeDiskSize($current);
+        if ($checkOnly) {
+            $saved = json_decode($service['specs'], true);
+            if ((int)($current['cores'] ?? 0) !== (int)$saved['cpu']
+                || (int)($current['ram'] ?? 0) !== (int)$saved['ram_gb'] * 1024
+                || (isset($resources['disk_gb']) && $disk !== (float)$saved['disk_gb'])) {
+                throw new \DomainException('منابع فعلی پنل مجازی‌سازی با سرویس یکسان نیست. با پشتیبانی تماس بگیرید.');
+            }
+            if (isset($resources['ram_gb']) && $resources['ram_gb'] < $saved['ram_gb']) {
+                $metrics = $this->clientMetrics($service);
+                if (($metrics['used_ram'] ?? 0) > $resources['ram_gb'] * 1024) {
+                    throw new \DomainException('ابتدا مصرف رم سرور را کاهش دهید.');
+                }
+            }
+        }
         $desired = [];
         if (isset($resources['cpu'])) {
             $desired['cores'] = $resources['cpu'];
@@ -460,6 +484,7 @@ class VirtualizorModule extends BaseServiceModule
                 throw new \DomainException('افزایش فضای VPS چنددیسکی را از پنل Virtualizor انجام دهید.');
             }
         }
+        if ($checkOnly) return;
         if (!empty($current['uuid'])) {
             $url .= '&vps_uuid=' . rawurlencode($current['uuid']);
         }

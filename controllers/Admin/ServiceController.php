@@ -183,6 +183,7 @@ final class ServiceController extends AdminController
         $adminSlug = $this->adminSlug;
         $refund = $service['status'] !== 'terminated'
             ? (new \VnServer\Core\ServiceCancellation($this->db, $this->coreBridge))->quote($service)['amount'] : 0;
+        $resizeHistory = \VnServer\Core\ServiceResize::history($this->db, $id, (int)$service['user_id']);
         require dirname(__DIR__, 2) . '/views/admin/service_detail.php';
     }
 

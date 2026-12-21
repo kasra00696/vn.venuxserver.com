@@ -84,9 +84,17 @@ require_once __DIR__ . '/layout/header.php';
     </div>
   </div>
 
+  <?php if (isset($_SESSION['resize_error'][$serviceId])): ?>
+    <p role="alert" class="rounded-xl border p-4"><?= htmlspecialchars($_SESSION['resize_error'][$serviceId]) ?></p>
+    <?php unset($_SESSION['resize_error'][$serviceId]); ?>
+  <?php endif; ?>
   <?php
   if (isset($moduleView)) require $moduleView;
-  if ($showOverview ?? true):
+  if ($resizeTab) {
+      require __DIR__ . '/partials/resize.php';
+  }
+  if (!$resizeTab && ($showOverview ?? true)):
+
   ?>
   <!-- Server Action Toolbar -->
   <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4" id="server-overview">
@@ -284,9 +292,7 @@ require_once __DIR__ . '/layout/header.php';
 
   </div>
 
-</div>
-
 <script src="/assets/js/server-access.js?v=2" defer></script>
-
 <?php endif; ?>
+</div>
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

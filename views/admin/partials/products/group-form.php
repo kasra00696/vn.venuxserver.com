@@ -74,14 +74,6 @@ $activeRates = array_column(array_filter($rates, static fn($rate) => !empty($rat
                   <?php endforeach; ?>
                 </select>
               </label>
-              <label for="group_custom_cancel_policy">سیاست لغو سرویس
-                <select name="custom_cancel_policy" id="group_custom_cancel_policy" class="panel-field">
-                  <option value="">طبق تنظیم محصول</option>
-                  <option value="admin">فقط مدیر</option>
-                  <option value="cancel">لغو توسط مشتری بدون بازپرداخت</option>
-                  <option value="refund">لغو توسط مشتری با بازپرداخت روزشمار</option>
-                </select>
-              </label>
               <div class="group-wide">
                 <label for="group-custom-url">آدرس سفارش سفارشی</label>
                 <div class="group-order-link">
@@ -145,6 +137,19 @@ $activeRates = array_column(array_filter($rates, static fn($rate) => !empty($rat
             <?php endforeach; ?>
           </details>
         </fieldset>
+        <div class="group-card group-grid">
+          <label for="group_custom_cancel_policy">لغو همهٔ سرویس‌های گروه
+            <select name="custom_cancel_policy" id="group_custom_cancel_policy" class="panel-field">
+              <option value="admin">فقط مدیر</option>
+              <option value="cancel">لغو توسط مشتری بدون بازپرداخت</option>
+              <option value="refund">لغو توسط مشتری با بازپرداخت روزشمار</option>
+            </select>
+          </label>
+          <label class="group-toggle">
+            <input id="group_allow_resize" name="allow_resize" type="checkbox" value="1">
+            <span><strong>تغییر منابع پس از خرید</strong><small>نیازمند فروش سفارشی است. کاهش پردازنده و رم فقط با لغو همراه بازپرداخت مجاز است. دیسک فقط افزایش می‌یابد.</small></span>
+          </label>
+        </div>
       </section>
 
       <section id="group-panel-delivery" role="tabpanel" aria-labelledby="group-tab-delivery" class="group-pane" hidden>

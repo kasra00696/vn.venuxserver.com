@@ -54,6 +54,7 @@ final class SchemaMigrations
                 20 => $this->independentCustomGroups(...),
                 21 => fn() => $this->ensureColumns('vn_module_servers', ['port_speed_mbps' => 'INT UNSIGNED NULL']),
                 22 => fn() => $this->ensureColumns('vn_module_servers', ['anti_ddos' => 'TINYINT(1) NULL']),
+                23 => $this->serviceResizes(...),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {
@@ -180,6 +181,31 @@ final class SchemaMigrations
             INDEX (user_id, expires_at),
             INDEX (expires_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    }
+
+    private function serviceResizes(): void
+    {
+        $this->ensureColumns('vn_product_groups', ['allow_resize' => 'TINYINT(1) NOT NULL DEFAULT 0']);
+        $this->ensureColumns('vn_services', ['block_customer_resize' => 'TINYINT(1) NOT NULL DEFAULT 0']);
+        // Where legacy products disagree, never expand refund permissions automatically.
+        $this->pdo->exec("UPDATE vn_product_groups g LEFT JOIN (
+            SELECT group_id, MIN(cancel_policy) policy, COUNT(DISTINCT cancel_policy) policies
+            FROM vn_products WHERE custom_only = 0 GROUP BY group_id
+        ) p ON p.group_id = g.id SET g.custom_cancel_policy = IF(p.policies = 1, p.policy, 'admin')
+            WHERE g.custom_cancel_policy IS NULL");
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS vn_service_resizes (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            operation_key CHAR(32) NOT NULL UNIQUE,
+            service_id INT UNSIGNED NOT NULL,
+            user_id BIGINT UNSIGNED NOT NULL,
+            invoice_id INT UNSIGNED NULL UNIQUE,
+            quote JSON NOT NULL,
+            amount_irr BIGINT NOT NULL,
+            status VARCHAR(24) NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX (service_id, status), INDEX (status, updated_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
 
     private function cancellation(): void

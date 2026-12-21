@@ -414,6 +414,19 @@ class OrderController
         if (!is_string($number) || !is_string($invoice) || $invoice === '') {
             $this->result(false, 'شناسه پرداخت معتبر نیست.', '/client/invoices', 400);
         }
+        if (str_starts_with($number, 'INV-RSZ-')) {
+            $request = $this->db->fetchOne("SELECT r.id, r.service_id FROM vn_service_resizes r
+                JOIN vn_invoices i ON i.id = r.invoice_id WHERE i.invoice_number = ? AND i.core_invoice_num = ?",
+                [$number, $invoice]);
+            if (!$request) $this->result(false, 'فاکتور پیدا نشد.', '/client/invoices', 404);
+            try {
+                (new \VnServer\Core\ServiceResize($this->db, $this->coreBridge))->process((int)$request['id']);
+            } catch (\Throwable $error) {
+                error_log('Resize callback requires review: ' . $request['id']);
+            }
+            header('Location: /client/services/' . $request['service_id'] . '?tab=resize', true, 303);
+            return;
+        }
         if (str_starts_with($number, 'INV-REN-')) {
             (new Client\BillingController())->confirmRenewal($number, $invoice);
         }

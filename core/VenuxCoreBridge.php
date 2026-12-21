@@ -246,6 +246,17 @@ class VenuxCoreBridge
             && ($response['amount_irr'] ?? null) === $amount && ($response['user_id'] ?? null) === $user;
     }
 
+    public function resizeRefund(string $number, int $user, int $amount, string $key, bool $preview): bool
+    {
+        $action = $preview ? 'resize_refund_preview' : 'resize_refund';
+        $expected = ['invoice_num' => $number, 'user_id' => $user, 'amount_irr' => $amount, 'resize_key' => $key];
+        $response = $this->callApi('POST', '/api/invoices.php?action=' . $action, $expected);
+        foreach ($expected as $field => $value) {
+            if (($response[$field] ?? null) !== $value) return false;
+        }
+        return ($response['success'] ?? false) === true && ($response['preview'] ?? false) === $preview;
+    }
+
     public function verifyInvoice(string $reference): array
     {
         $response = $this->callApi('POST', '/api/invoices.php?action=verify', ['invoice_num' => $reference]);

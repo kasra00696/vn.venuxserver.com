@@ -35,6 +35,16 @@ echo "[{$nowTime}] === شروع پردازش کران‌جاب زمان‌بند
 
 $delivery = new \VnServer\Core\OrderDelivery($db, $coreBridge);
 $errors = 0;
+$resizes = new \VnServer\Core\ServiceResize($db, $coreBridge);
+foreach ($db->fetchAll("SELECT id FROM vn_service_resizes WHERE status IN ('awaiting','credit','reverse')
+    AND updated_at < NOW() - INTERVAL 1 MINUTE ORDER BY updated_at, id LIMIT 20") as $resize) {
+    try {
+        $resizes->process((int)$resize['id']);
+    } catch (Throwable $error) {
+        error_log('Resize requires review: ' . $resize['id']);
+        $errors++;
+    }
+}
 $cancellations = new \VnServer\Core\ServiceCancellation($db, $coreBridge);
 foreach ($db->fetchAll("SELECT id FROM vn_orders WHERE status = 'cancelled'
     AND delivery_state = 'refund_pending' AND updated_at < NOW() - INTERVAL 5 MINUTE

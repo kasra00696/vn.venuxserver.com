@@ -62,7 +62,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 22) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 23) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -554,4 +554,5 @@ if (($argv[2] ?? '') === 'empty') {
 if (($argv[2] ?? '') === 'replacement') {
     require __DIR__ . '/replacement.php';
 }
+require __DIR__ . '/service-resize.php';
 $completed = true;

@@ -12,7 +12,7 @@ final class ServiceOperation
     }
 
     // Caller owns the service row lock on entry and commits the final transaction.
-    public static function run(Database $db, array $service, string $action, array $patch, callable $send, int $staff = 0): void
+    public static function run(Database $db, array $service, string $action, array $patch, callable $send, int $staff = 0, ?int $resizeId = null): void
     {
         self::guard($service);
         $id = (int)$service['id'];
@@ -20,6 +20,7 @@ final class ServiceOperation
             'key' => bin2hex(random_bytes(16)), 'action' => $action, 'patch' => $patch,
             'started' => time(), 'staff' => $staff, 'version' => self::version($service),
         ];
+        if ($resizeId !== null) $op['resize_id'] = $resizeId;
         if (!$db->getPdo()->inTransaction() || $db->update('vn_services', [
             'pending_operation' => json_encode($op, JSON_THROW_ON_ERROR),
         ], 'id = ? AND pending_operation IS NULL', [$id]) !== 1) {
@@ -67,6 +68,9 @@ final class ServiceOperation
         }
         if ($manual && time() - $op['started'] < self::REVIEW_WAIT_SECONDS) {
             throw new \DomainException('پس از گذشت پنج دقیقه از شروع عملیات، نتیجه را ثبت کنید.');
+        }
+        if (isset($op['resize_id'])) {
+            ServiceResize::resolved($db, $id, $op['resize_id'], $applied);
         }
         $patch = $applied ? $op['patch'] : [];
         if ($service['status'] === 'pending' && $service['order_id'] && isset($op['patch']['cancellation'])) {

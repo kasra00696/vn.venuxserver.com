@@ -6,11 +6,11 @@ final class ServiceCancellation
     // Use the group recorded at checkout even if an admin moves the base plan.
     public const POLICY_JOINS = "LEFT JOIN vn_orders cancellation_order ON cancellation_order.id = s.order_id
         LEFT JOIN vn_product_groups cancellation_group
-            ON JSON_UNQUOTE(JSON_EXTRACT(s.specs, '$.is_custom')) IN ('true', '1')
-            AND cancellation_group.id = COALESCE(
+            ON cancellation_group.id = COALESCE(
                 NULLIF(JSON_UNQUOTE(JSON_EXTRACT(cancellation_order.product_snapshot, '$.group_id')), 'null'), p.group_id
             )";
-    public const POLICY_COLUMN = 'COALESCE(cancellation_group.custom_cancel_policy, p.cancel_policy) AS cancel_policy';
+    public const POLICY_COLUMN = "COALESCE(cancellation_group.custom_cancel_policy,
+        IF(cancellation_group.id IS NULL, p.cancel_policy, 'admin')) AS cancel_policy";
 
     public function __construct(private Database $db, private VenuxCoreBridge $bridge) {}
 
@@ -59,8 +59,12 @@ final class ServiceCancellation
                 $credit = self::remaining($amount, $start, $end, $today);
             }
             if ($credit > 0) {
-                $parts[] = ['invoice' => $invoice['id'], 'reference' => $invoice['core_invoice_num'], 'amount' => $credit];
+                $parts[] = ['invoice' => $invoice['id'], 'reference' => $invoice['core_invoice_num'], 'amount' => $credit,
+                    'start' => $pending ? null : $start, 'end' => $pending ? null : $end];
             }
+        }
+        if (!$pending) {
+            $parts = ServiceResize::refundableParts($this->db, $service, $parts, $today);
         }
         return ['amount' => array_sum(array_column($parts, 'amount')), 'parts' => $parts];
     }
@@ -165,6 +169,9 @@ final class ServiceCancellation
             throw new \DomainException('سرویس قابل لغو نیست یا لغو را تأیید نکرده‌اید.');
         }
         ServiceOperation::guard($service);
+        if (ServiceResize::busy($this->db, $id)) {
+            throw new \DomainException('ابتدا تسویهٔ تغییر منابع را کامل کنید.');
+        }
         $pending = $service['status'] === 'pending';
         $mode = $input['mode'] ?? '';
         if (!in_array($mode, ['cancel', 'refund'], true)) {

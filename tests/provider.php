@@ -134,16 +134,23 @@ if ($path === '/index.php') {
         exit;
     }
     if (isset($_POST['cores'])) $_SESSION['cpu'] = (int)$_POST['cores'];
+    if (isset($_POST['ram'])) $_SESSION['ram'] = (int)$_POST['ram'];
+    if (isset($_POST['space'])) $_SESSION['space'] = (int)$_POST['space'];
     $vps = ['vpsid' => 42, 'hostname' => 'example.test', 'uid' => 1, 'virt' => 'kvm',
-        'suspended' => (int)$_SESSION['suspended'], 'cores' => $_SESSION['cpu'], 'ram' => 1024, 'space' => 20, 'bandwidth' => 100];
+        'suspended' => (int)$_SESSION['suspended'], 'cores' => $_SESSION['cpu'], 'ram' => $_SESSION['ram'] ?? 1024, 'space' => $_SESSION['space'] ?? 20, 'bandwidth' => 100];
     echo json_encode(['done' => true, 'vs' => $_SESSION['deleted'] ? [] : [$vps], 'vps' => $vps]);
 } elseif ($_SESSION['deleted'] && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
     http_response_code(404);
     echo '{}';
 } else {
-    if ($action === 'build') $_SESSION['cpu'] = json_decode(file_get_contents('php://input'), true)['cpu'] / 100;
+    if ($action === 'build') {
+        $build = json_decode(file_get_contents('php://input'), true);
+        $_SESSION['cpu'] = $build['cpu'] / 100;
+        $_SESSION['ram'] = $build['memory'];
+        $_SESSION['disk'] = $build['disk'];
+    }
     echo json_encode(['attributes' => ['identifier' => 'demo', 'id' => 42, 'allocation' => 1,
         ...(str_contains($path, '/external/') ? ['external_id' => basename($path)] : []), 'suspended' => $_SESSION['suspended'],
-        'limits' => ['cpu' => $_SESSION['cpu'] * 100, 'memory' => 1024, 'disk' => 20480, 'swap' => 0, 'io' => 500],
+        'limits' => ['cpu' => $_SESSION['cpu'] * 100, 'memory' => $_SESSION['ram'] ?? 1024, 'disk' => $_SESSION['disk'] ?? 20480, 'swap' => 0, 'io' => 500],
         'feature_limits' => ['backups' => 0, 'allocations' => 1, 'databases' => 0]]]);
 }

@@ -1,4 +1,5 @@
 document.querySelectorAll('[data-resource-quote]').forEach(form => {
+    const resize = form.dataset.resizeQuote;
     const prices = form.querySelectorAll('[data-quote-price]');
     const status = form.querySelector('[data-quote-status]');
     const retry = form.querySelector('[data-quote-retry]');
@@ -70,7 +71,13 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
         const input = button.parentElement.querySelector('input');
         button.hidden = false;
         button.addEventListener('click', () => {
-            if (button.dataset.resourceStep === '1') input.stepUp();
+            if (input.dataset.allowed) {
+                const choices = input.dataset.allowed.split(',').map(Number);
+                const next = button.dataset.resourceStep === '1'
+                    ? choices.find(value => value > Number(input.value))
+                    : choices.reverse().find(value => value < Number(input.value));
+                if (next !== undefined) input.value = next;
+            } else if (button.dataset.resourceStep === '1') input.stepUp();
             else input.stepDown();
             input.dispatchEvent(new Event('input', {bubbles: true}));
         });
@@ -83,12 +90,16 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
         clearTimeout(timer);
         key.value = '';
         payment.hidden = true;
-        discount.hidden = true;
+        if (discount) discount.hidden = true;
         setQuote('—');
         retry.hidden = true;
         adjustments.hidden = true;
         adjustments.textContent = '';
-        period.textContent = cycle.selectedOptions[0].textContent.trim();
+        if (cycle) period.textContent = cycle.selectedOptions[0].textContent.trim();
+        if (resize) {
+            form.elements.confirmed.checked = false;
+            form.querySelector('[data-next-price]').textContent = '—';
+        }
         updateResources();
         if (sliders.some(({input}) => !input.validity.valid)) {
             showStatus('مقدار منابع را در بازهٔ مجاز وارد کنید.');
@@ -99,12 +110,13 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
             try {
                 const selection = Object.fromEntries(
                     ['product_id', 'custom_server_id', 'cpu', 'ram_gb', 'disk_gb', 'ips', 'billing_cycle', 'coupon_code', 'os_template']
+                        .filter(name => form.elements[name])
                         .map(name => [name, form.elements[name].value])
                 );
                 const network = form.dataset.networkField;
                 if (network) selection[network] = form.elements[network].value;
                 if (resource) selection.adjust_resource = resource;
-                const response = await fetch('/order/custom-quote', {
+                const response = await fetch(resize || '/order/custom-quote', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': form.elements.csrf.value},
                     body: JSON.stringify(selection),
@@ -120,10 +132,12 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                 for (const field of form.querySelectorAll('[data-hardware]')) {
                     field.textContent = data.hardware[field.dataset.hardware] ?? '—';
                 }
-                os.replaceChildren(...data.operating_systems.map(option => new Option(option.name, option.slug)));
-                os.value = data.selected_os;
-                os.disabled = osField.hidden = os.options.length === 0;
-                os.required = !os.disabled;
+                if (os) {
+                    os.replaceChildren(...data.operating_systems.map(option => new Option(option.name, option.slug)));
+                    os.value = data.selected_os;
+                    os.disabled = osField.hidden = os.options.length === 0;
+                    os.required = !os.disabled;
+                }
                 if (resource) {
                     const changed = [];
                     for (const [key, label] of Object.entries(labels)) {
@@ -143,6 +157,19 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
                 showStatus('');
                 updateResources();
                 key.value = data.checkout_key;
+                if (resize) {
+                    const money = amount => number.format(Math.abs(amount) / 10) + ' تومان';
+                    const label = data.amount < 0 ? 'واریز به کیف پول' : 'پرداخت امروز';
+                    form.querySelector('[data-next-price]').textContent = money(data.changed ? data.after : data.current);
+                    form.querySelector('[data-current-price]').textContent = money(data.current);
+                    form.querySelector('[data-resize-label]').textContent = period.textContent = label;
+                    payment.textContent = number.format(data.days) + ' روز تا سررسید';
+                    payment.hidden = false;
+                    for (const submit of submits) submit.textContent = data.amount > 0 ? 'تأیید و پرداخت' : 'تأیید تغییر منابع';
+                    setQuote(money(data.amount), data.changed);
+                    if (!data.changed) showStatus('برای تغییر، مقدار جدید را انتخاب کنید.');
+                    return;
+                }
                 payment.textContent = data.is_free ? 'سفارش بدون پرداخت ثبت می‌شود.' : 'پرداخت از درگاه بانکی';
                 payment.hidden = false;
                 if (data.coupon_discount_irr > 0) {
@@ -163,15 +190,25 @@ document.querySelectorAll('[data-resource-quote]').forEach(form => {
     form.addEventListener('input', event => {
         if (event.target.hasAttribute('data-resource-slider')) return;
         const name = event.target.name;
+        if (name === 'confirmed') return;
         if (name === 'server_name' || name === 'hostname') return;
         calculate(name in labels ? name : '');
     });
     for (const {slider, input} of sliders) {
         slider.addEventListener('input', () => {
-            input.value = slider.value;
+            if (input.dataset.allowed) {
+                const target = Number(slider.value);
+                input.value = input.dataset.allowed.split(',').map(Number).reduce((a, b) =>
+                    Math.abs(a - target) < Math.abs(b - target) ? a : b);
+            } else input.value = slider.value;
             input.dispatchEvent(new Event('input', {bubbles: true}));
         });
     }
+    form.querySelector('[data-restore]')?.addEventListener('click', () => {
+        for (const {input} of sliders) input.value = input.defaultValue;
+        pendingAdjustment = '';
+        calculate();
+    });
     retry.addEventListener('click', () => calculate());
     form.addEventListener('submit', event => {
         if (!key.value || submitting) {

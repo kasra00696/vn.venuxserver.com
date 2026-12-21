@@ -532,7 +532,17 @@ class PterodactylModule extends BaseServiceModule
         return true;
     }
 
+    public function validateResourceResize(array $service, array $resources): void
+    {
+        $this->resize($service, $resources, true);
+    }
+
     public function resizeResources(array $service, array $resources): void
+    {
+        $this->resize($service, $resources, false);
+    }
+
+    private function resize(array $service, array $resources, bool $checkOnly): void
     {
         $data = json_decode($service['module_data'] ?? '', true) ?: [];
         $id = (int)($data['pterodactyl_server_id'] ?? 0);
@@ -551,6 +561,29 @@ class PterodactylModule extends BaseServiceModule
         }
 
         $fields = ['cpu' => ['cpu', 100], 'ram_gb' => ['memory', 1024], 'disk_gb' => ['disk', 1024]];
+        if ($checkOnly) {
+            $saved = json_decode($service['specs'], true);
+            foreach ($fields as $key => [$field, $factor]) {
+                if ((int)($server['limits'][$field] ?? 0) !== (int)$saved[$key] * $factor) {
+                    throw new \DomainException('منابع فعلی پنل بازی با سرویس یکسان نیست. با پشتیبانی تماس بگیرید.');
+                }
+            }
+            if (isset($resources['ram_gb']) && ($server['resources']['memory_bytes'] ?? 0) > $resources['ram_gb'] * 1073741824) {
+                throw new \DomainException('ابتدا مصرف رم بازی را کاهش دهید.');
+            }
+            if (!empty($server['node']) && (isset($resources['disk_gb']) || isset($resources['ram_gb']))) {
+                $node = $this->callPanelApi('GET', $this->panelUrl . '/api/application/nodes/' . (int)$server['node'],
+                    $headers, null, 8)['attributes'] ?? [];
+                foreach (['memory' => 'ram_gb', 'disk' => 'disk_gb'] as $field => $key) {
+                    $extra = (($resources[$key] ?? $saved[$key]) - $saved[$key]) * 1024;
+                    $over = $node[$field . '_overallocate'] ?? -1;
+                    if ($extra > 0 && $over >= 0 && isset($node[$field], $node['allocated_resources'][$field])
+                        && $node['allocated_resources'][$field] + $extra > $node[$field] * (1 + $over / 100)) {
+                        throw new \DomainException('ظرفیت آزاد نود بازی برای این تغییر کافی نیست.');
+                    }
+                }
+            }
+        }
         $desired = [];
         foreach ($resources as $key => $value) {
             [$field, $factor] = $fields[$key];
@@ -576,6 +609,7 @@ class PterodactylModule extends BaseServiceModule
             || count($features) !== 3) {
             throw new \DomainException('Pterodactyl اطلاعات کامل ساخت سرور را برنگرداند.');
         }
+        if ($checkOnly) return;
         $endpoint = $api . (int)$server['id'];
         $payload = array_replace($limits, $desired) + ['allocation' => $allocation, 'feature_limits' => $features];
         $updated = $this->callPanelApi('PATCH', $endpoint . '/build', $headers, $payload, 15)['attributes'] ?? [];

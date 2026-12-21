@@ -235,17 +235,11 @@ final class ProductController extends AdminController
 
         $featuresRaw = $_POST['features_raw'] ?? '';
         $features = array_filter(array_map('trim', explode("\n", $featuresRaw)));
-        $policy = $_POST['cancel_policy'] ?? 'admin';
-        if (!in_array($policy, ['admin', 'cancel', 'refund'], true)) {
-            $fail('روش لغو سرویس نامعتبر است.');
-        }
-
         $data = [
             'name'                 => $name,
             'slug'                 => $slug,
             'group_id'             => $groupId,
             'pricing_template_id'  => $pricingTemplateId,
-            'cancel_policy'        => $policy,
             'is_free'              => $isFree,
             'category'             => $category,
             'module'               => $module,
@@ -460,7 +454,7 @@ final class ProductController extends AdminController
         $icon        = trim($_POST['icon'] ?? 'server');
         $isActive    = isset($_POST['is_active']) ? 1 : 0;
         $allowCustom = !empty($_POST['allow_custom_specs']);
-        $customCancelPolicy = $_POST['custom_cancel_policy'] ?? '';
+        $customCancelPolicy = $_POST['custom_cancel_policy'] ?? 'admin';
         $module      = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         $serverId    = (int)($_POST['server_id'] ?? 0) ?: null;
         $templateId  = (int)($_POST['custom_pricing_template_id'] ?? 0) ?: null;
@@ -481,8 +475,8 @@ final class ProductController extends AdminController
             ))) {
                 throw new \DomainException('برای سفارش اختصاصی، ماژول و الگوی نرخ فعال انتخاب کنید.');
             }
-            if ($allowCustom && !in_array($customCancelPolicy, ['', 'admin', 'cancel', 'refund'], true)) {
-                throw new \DomainException('روش لغو سرویس سفارشی نامعتبر است.');
+            if (!in_array($customCancelPolicy, ['admin', 'cancel', 'refund'], true)) {
+                throw new \DomainException('روش لغو سرویس گروه نامعتبر است.');
             }
             $settings = $allowCustom ? CustomBuild::fromForm($_POST) : [];
             $delivery = null;
@@ -523,9 +517,8 @@ final class ProductController extends AdminController
         ];
 
         $editing = (bool)$id;
-        if ($allowCustom) {
-            $data['custom_cancel_policy'] = $customCancelPolicy === '' ? null : $customCancelPolicy;
-        }
+        $data['custom_cancel_policy'] = $customCancelPolicy;
+        $data['allow_resize'] = (int)($allowCustom && !empty($_POST['allow_resize']));
         $this->db->beginTransaction();
         try {
             if ($editing) {

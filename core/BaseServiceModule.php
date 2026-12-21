@@ -158,6 +158,11 @@ abstract class BaseServiceModule
         return static::supportsResourceResize() && $service['status'] === 'active' && !empty($service['server_identifier']);
     }
 
+    public function validateResourceResize(array $service, array $resources): void
+    {
+        throw new \DomainException('بررسی منابع این ماژول در دسترس نیست.');
+    }
+
     /** Apply and verify the requested subset of cpu, ram_gb and disk_gb. */
     public function resizeResources(array $service, array $resources): void
     {

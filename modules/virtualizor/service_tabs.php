@@ -1,6 +1,7 @@
-  <?php if ($hasVpsDashboard): ?>
+  <?php $hasResize ??= false; ?>
+  <?php if ($hasVpsDashboard || $hasResize): ?>
     <nav aria-label="مدیریت سرور مجازی" class="flex flex-wrap items-center gap-2 text-sm font-bold">
-      <?php foreach (['' => 'نمای کلی', 'settings' => 'تنظیمات سرور', 'virtualizor' => 'پنل اصلی Virtualizor'] as $tab => $label): ?>
+      <?php foreach (['' => 'نمای کلی', 'settings' => 'تنظیمات سرور', 'virtualizor' => 'پنل اصلی Virtualizor'] + ($hasResize ? ['resize' => 'تغییر منابع'] : []) as $tab => $label): ?>
         <a href="<?= $servicePath . ($tab !== '' ? '?tab=' . $tab : '') ?>"
            <?= $vpsTab === $tab ? 'aria-current="page"' : '' ?>
            class="rounded-xl border border-[var(--border-subtle)] px-4 py-3 <?= $vpsTab === $tab ? 'bg-cyan-400/15 text-[var(--accent-vivid)]' : 'bg-[var(--bg-card)]' ?>"><?= $label ?></a>
