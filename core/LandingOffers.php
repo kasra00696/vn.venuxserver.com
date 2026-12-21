@@ -51,9 +51,10 @@ final class LandingOffers
         $plans = [];
         foreach ($catalog->groupProducts($groupId) as $product) {
             $monthly = $pricing->calculatePrice($product);
-            $card = $this->card($product, $monthly['specs']);
             $checkout = PricingEngine::payable($monthly['total_irr'], $monthly['is_free'])
                 ? $catalog->checkoutIfAvailable($product) : null;
+            $network = ($checkout ?? ModuleCheckout::for($product['module'], $this->db))->storeNetwork($product);
+            $card = $this->card($product, $monthly['specs'], $network);
             if ($checkout) {
                 try {
                     $checkout->quote($product, $monthly);
@@ -66,7 +67,8 @@ final class LandingOffers
                             if (PricingEngine::payable($quarterly['total_irr'], $quarterly['is_free'])) {
                                 $card['quarterly_toman'] = $quarterly['total_toman'];
                                 $baseline = $monthly['total_toman'] * 3;
-                                $card['quarterly_discount_percent'] = max(0, intdiv(($baseline - $quarterly['total_toman']) * 100, $baseline));
+                                $saving = max(0, $baseline - $quarterly['total_toman']);
+                                $card['quarterly_discount_percent'] = round($saving * 100 / $baseline, 2);
                             }
                         }
                     }
@@ -81,25 +83,36 @@ final class LandingOffers
         return ['group' => $group, 'plans' => $plans, 'custom_url' => $customUrl];
     }
 
-    private function card(array $product, array $resources): array
+    private function card(array $product, array $resources, array $network): array
     {
+        $disk = ['ssd' => 'SSD', 'nvme' => 'NVMe'][$product['disk_type'] ?? ''] ?? '';
         $specs = [
-            'قدرت پردازنده' => $resources['cpu'] . ' هسته',
+            'پردازنده' => $resources['cpu'] . ' هسته',
             'حافظهٔ رم' => $resources['ram_gb'] . ' گیگابایت',
-            'فضای دیسک' => $resources['disk_gb'] . ' گیگابایت',
+            'فضای ذخیره‌سازی' => $resources['disk_gb'] . ' گیگابایت',
         ];
-        foreach ([
-            'مدل پردازنده' => $product['cpu_model'] ?? '',
-            'نوع رم' => $product['ram_type'] ?? '',
-            'نوع دیسک' => ['ssd' => 'SSD', 'nvme' => 'NVMe'][$product['disk_type'] ?? ''] ?? '',
-        ] as $label => $value) {
-            if ($value !== '') {
-                $specs[$label] = $value;
-            }
+        $details = [
+            'پردازنده' => $product['cpu_model'] ?? '',
+            'حافظهٔ رم' => $product['ram_type'] ?? '',
+            'فضای ذخیره‌سازی' => $disk,
+        ];
+        if (isset($network['bandwidth_gb'])) {
+            $specs['ترافیک ماهانه'] = $network['bandwidth_gb'] === 0
+                ? 'نامحدود' : number_format($network['bandwidth_gb'], 0, '.', '٬') . ' گیگابایت';
+        }
+        $specs['محافظت Anti-DDoS'] = ModuleRegistry::antiDdosLabel($product);
+        $speed = ModuleRegistry::PORT_SPEEDS[$network['speed_mbps'] ?? 0] ?? null;
+        if ($speed) {
+            $specs['سرعت پورت شبکه'] = $speed;
+        }
+        if (isset($network['ports'])) {
+            $specs['تعداد پورت'] = $network['ports'] . ' عدد';
+        } else {
+            $specs['آدرس IPv4 اختصاصی'] = $resources['ips'] . ' عدد';
         }
         $features = array_filter((array)json_decode($product['features'] ?? '', true), 'is_string');
         return [
-            'name' => $product['name'], 'specs' => $specs, 'features' => $features,
+            'name' => $product['name'], 'specs' => $specs, 'details' => $details, 'features' => $features,
             'url' => null, 'onetime' => !empty($product['is_onetime']),
         ];
     }

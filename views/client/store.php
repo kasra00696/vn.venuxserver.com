@@ -1,12 +1,6 @@
 <?php
-use VnServer\Core\ModuleRegistry;
-use VnServer\Core\PersianDate;
-use VnServer\Core\SalesCatalog;
-
 $storePage = true;
 require_once __DIR__ . '/layout/header.php';
-$number = static fn(int $value): string => PersianDate::digits(number_format($value, 0, '.', '٬'));
-$diskNames = ['ssd' => 'SSD', 'nvme' => 'NVMe'];
 ?>
 
 <div class="store">
@@ -32,73 +26,13 @@ $diskNames = ['ssd' => 'SSD', 'nvme' => 'NVMe'];
     <?php endif; ?>
   </header>
 
-  <?php if (!$products): ?>
+  <?php if (!$planCards): ?>
     <p class="store-empty">
       در این گروه فعلاً پلن آماده‌ای برای خرید وجود ندارد.
       <?= $customOrderUrl ? 'برای انتخاب منابع دلخواه، «ساخت سرور سفارشی» را بزنید.' : 'گروه دیگری را انتخاب کنید.' ?>
     </p>
   <?php else: ?>
-    <div class="store-plans">
-      <?php foreach ($products as $p):
-          $price = $p['store_price'];
-          $specs = $price['specs'];
-          $network = $p['store_network'];
-          $ports = $network['ports'] ?? null;
-          $speed = ModuleRegistry::PORT_SPEEDS[$network['speed_mbps'] ?? 0] ?? null;
-          $disk = $diskNames[$p['disk_type'] ?? ''] ?? '';
-      ?>
-        <article class="store-plan">
-          <h2><?= htmlspecialchars($p['name']) ?></h2>
-          <div class="store-price">
-            <?php if ($price['is_free']): ?>
-              <strong>رایگان</strong>
-            <?php else: ?>
-              <strong><?= $number($price['total_toman']) ?></strong>
-              <span>تومان <?= $p['is_onetime'] ? '· پرداخت یک‌باره' : 'در ماه' ?></span>
-            <?php endif; ?>
-          </div>
-          <dl>
-            <div>
-              <dt>پردازنده</dt>
-              <dd><?= $number($specs['cpu']) ?> هسته
-                <?php if (!empty($p['cpu_model'])): ?><bdi><?= htmlspecialchars($p['cpu_model']) ?></bdi><?php endif; ?>
-              </dd>
-            </div>
-            <div>
-              <dt>حافظهٔ رم</dt>
-              <dd><?= $number($specs['ram_gb']) ?> گیگابایت
-                <?php if (!empty($p['ram_type'])): ?><bdi><?= htmlspecialchars($p['ram_type']) ?></bdi><?php endif; ?>
-              </dd>
-            </div>
-            <div>
-              <dt>فضای ذخیره‌سازی</dt>
-              <dd><?= $number($specs['disk_gb']) ?> گیگابایت
-                <?php if ($disk): ?><bdi><?= $disk ?></bdi><?php endif; ?>
-              </dd>
-            </div>
-            <?php if (isset($network['bandwidth_gb'])): ?>
-              <div>
-                <dt>ترافیک ماهانه</dt>
-                <dd><?= $network['bandwidth_gb'] === 0 ? 'نامحدود' : $number($network['bandwidth_gb']) . ' گیگابایت' ?></dd>
-              </div>
-            <?php endif; ?>
-            <div><dt>محافظت Anti-DDoS</dt><dd><?= ModuleRegistry::antiDdosLabel($p) ?></dd></div>
-            <?php if ($speed): ?>
-              <div><dt>سرعت پورت شبکه</dt><dd dir="ltr"><?= $speed ?></dd></div>
-            <?php endif; ?>
-            <div>
-              <dt><?= $ports !== null ? 'تعداد پورت' : 'آدرس IPv4 اختصاصی' ?></dt>
-              <dd><?= $number($ports ?? $specs['ips']) ?> عدد</dd>
-            </div>
-          </dl>
-          <a class="store-buy" href="<?= htmlspecialchars(SalesCatalog::checkoutUrl($p)) ?>"
-             aria-label="خرید <?= htmlspecialchars($p['name'], ENT_QUOTES) ?> با <?= $number($specs['ram_gb']) ?> گیگابایت رم">
-            خرید
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
-          </a>
-        </article>
-      <?php endforeach; ?>
-    </div>
+    <?php require dirname(__DIR__) . '/layout/plan-cards.php'; ?>
   <?php endif; ?>
 </div>
 

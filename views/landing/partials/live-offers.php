@@ -1,7 +1,6 @@
 <?php
 require dirname(__DIR__, 2) . '/layout/icons.php';
 $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-$fa = \VnServer\Core\PersianDate::digits(...);
 $catalog = \VnServer\Core\PublicSite::catalog();
 $entry = null;
 foreach ($catalog as $family) {
@@ -16,7 +15,17 @@ $enamad = \VnServer\Core\PublicSite::enamadUrl();
 <div data-landing-fragment data-enamad-url="<?= $escape($enamad) ?>">
   <?php if ($plans): ?>
     <div class="vn-section-head"><h2>پلن‌های <?= $escape($groupName) ?></h2></div>
-    <?php $planCards = $plans; require __DIR__ . '/plan-cards.php'; ?>
+    <?php
+    $planCards = $plans;
+    if ($landingOffers === null) {
+        $upgrade = match ($slug) {
+            'vps-iran' => ['/vps-iran-ryzen#choices', 'مقایسه با سرور مجازی رایزن'],
+            'minecraft' => ['/minecraft-ryzen#choices', 'مقایسه با ماینکرافت رایزن'],
+            default => null,
+        };
+    }
+    require dirname(__DIR__, 2) . '/layout/plan-cards.php';
+    ?>
   <?php elseif (!$customOrderUrl && ($entry || $landingOffers !== null)): ?>
     <div class="vn-notice">
       <strong>فعلاً پلنی برای نمایش وجود ندارد</strong>

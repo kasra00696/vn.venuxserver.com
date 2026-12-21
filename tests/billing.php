@@ -314,11 +314,12 @@ if (isset($installed['pterodactyl'])) {
             && str_contains($page, 'data-landing-offers="' . $offersPath . '"') && substr_count($page, 'id="choices"') === 1,
             "Landing cards load separately from navigation at $path");
     }
-    $db->update('vn_products', ['price_monthly_irr' => 17400000], 'id = ?', [$preset]);
+    $db->update('vn_products', ['price_monthly_irr' => 17400000, 'price_quarterly_irr' => 0], 'id = ?', [$preset]);
     $db->update('vn_products', ['is_active' => 0], 'id = ?', [$other]);
     $landingPage = renderPage('/api/landing/offers/minecraft', $router->dispatch(...));
     check(str_contains($landingPage, '۱٬۷۴۰٬۰۰۰') && !str_contains($landingPage, 'Other plan'),
         'Landing immediately tracks price edits and product deactivation');
+    $quarterlyLanding = $landingPage;
     $db->update('vn_settings', ['setting_value' => json_encode(['/minecraft' => $otherGroup])], 'setting_key = ?', [\VnServer\Core\LandingOffers::SETTING_KEY]);
     $landingPage = renderPage('/api/landing/offers/minecraft', $router->dispatch(...));
     check(str_contains($landingPage, 'Another group preset') && !str_contains($landingPage, 'custom-fixture-preset')
@@ -333,6 +334,11 @@ if (isset($installed['pterodactyl'])) {
         'Editing the old preset no longer changes group delivery');
     $groupPath = SalesCatalog::customUrl('custom-fixtures');
     $store = renderPage('/client/store?group=custom-fixtures', $router->dispatch(...));
+    foreach ([$quarterlyLanding, $store] as $offerPage) {
+        check(str_contains($offerPage, 'class="store-plan"') && str_contains($offerPage, '۴٬۹۵۹٬۰۰۰')
+            && str_contains($offerPage, '۵٪ تخفیف') && str_contains($offerPage, 'تعداد پورت'),
+            'Landing and store show matching quarterly totals, discounts and network specs');
+    }
     check(substr_count($store, 'href="' . $groupPath . '"') === 1
         && str_contains($store, 'ساخت سرور سفارشی') && !str_contains($store, 'طراحی سرور دلخواه'),
         'Group card has a single custom order link and the generic menu entry is gone');

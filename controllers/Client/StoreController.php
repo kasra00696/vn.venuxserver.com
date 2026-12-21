@@ -4,7 +4,7 @@ namespace VnServer\Controllers\Client;
 
 use VnServer\Core\PricingEngine;
 use VnServer\Core\CustomBuild;
-use VnServer\Core\ModuleCheckout;
+use VnServer\Core\LandingOffers;
 use VnServer\Core\SalesCatalog;
 
 final class StoreController extends ClientController
@@ -39,41 +39,9 @@ final class StoreController extends ClientController
             $activeGroup = $groups[0];
         }
 
-        // استخراج محصولات فعال گروه جاری
-        $products = [];
-        if ($activeGroup) {
-            $products = $this->db->fetchAll("
-                SELECT p.*,
-                       pt.name as template_name,
-                       pt.is_free as template_is_free,
-                       pt.rate_cpu_core_irr,
-                       pt.rate_ram_gb_irr,
-                       pt.rate_disk_nvme_irr,
-                       pt.rate_disk_ssd_irr,
-                       pt.rate_extra_ip_irr,
-                       pt.base_fee_irr, " . \VnServer\Core\ModuleRegistry::HARDWARE_COLUMNS . "
-                FROM `vn_products` p " . \VnServer\Core\ModuleRegistry::PRODUCT_SERVER_JOIN . "
-                LEFT JOIN `vn_pricing_templates` pt ON p.pricing_template_id = pt.id
-                WHERE p.group_id = ? AND p.is_active = 1 AND p.custom_only = 0
-                ORDER BY p.sort_order ASC, p.id ASC
-            ", [$activeGroup['id']]);
-        }
-
-        $catalog = new SalesCatalog($this->db);
-        $prices = new PricingEngine();
-        $products = array_values(array_filter($products, $catalog->isReady(...)));
-        foreach ($products as $index => $product) {
-            $price = $prices->calculatePrice($product);
-            if (!PricingEngine::payable($price['total_irr'], $price['is_free'])) {
-                unset($products[$index]);
-                continue;
-            }
-            $products[$index]['store_price'] = $price;
-            $products[$index]['store_network'] = ModuleCheckout::for($product['module'], $this->db)->storeNetwork($product);
-        }
-
-        $customOrderUrl = !empty($activeGroup['allow_custom_specs'])
-            ? $catalog->availableCustomUrl((int)$activeGroup['id'], $prices->getActiveRates()) : null;
+        $offers = $activeGroup ? (new LandingOffers($this->db))->forGroup((int)$activeGroup['id']) : [];
+        $planCards = array_filter($offers['plans'] ?? [], static fn(array $plan): bool => isset($plan['url']));
+        $customOrderUrl = $offers['custom_url'] ?? null;
 
         $pageTitle = 'خرید سرویس جدید' . ($activeGroup ? ' | ' . $activeGroup['name'] : '') . ' | پرتال ونوکس';
         require_once dirname(__DIR__, 2) . '/views/client/store.php';

@@ -5,7 +5,7 @@
     color: var(--text-primary);
     --store-ink: white;
 }
-[data-theme="navy"] .store { --store-ink: #071827; }
+[data-theme="navy"] :is(.store, .store-plans) { --store-ink: #071827; }
 .store-nav, .store-heading, .store-price, .store-plan dl > div {
     display: flex;
     align-items: center;
@@ -35,7 +35,7 @@
     border-radius: .8rem;
     font-weight: 750;
 }
-.store svg {
+.store-custom svg, .store-buy svg {
     width: 1.2rem;
     height: 1.2rem;
     fill: none;
@@ -50,9 +50,9 @@
     border: 1px solid currentColor;
     font-size: .9rem;
 }
-.store-custom:hover, .store-buy {
+.store-custom:hover, .store-plan .store-buy {
     background: var(--accent-vivid);
-    color: var(--store-ink);
+    color: var(--store-ink, white);
 }
 .store-plans {
     display: grid;
@@ -72,7 +72,29 @@
     overflow-wrap: anywhere;
 }
 .store-plan:hover, .store-plan:focus-within { border-color: var(--accent-vivid); }
-.store-plan h2 { font-size: 1.125rem; font-weight: 750; }
+.store-plan h3 { margin: 0; font-size: 1.125rem; font-weight: 750; line-height: 1.5; }
+.store-quarterly {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin: -.55rem 0 1rem;
+    color: var(--text-secondary);
+    font-size: .86rem;
+}
+.store-quarterly strong {
+    padding: .15rem .55rem;
+    border-radius: .5rem;
+    background: #d8f4e3;
+    color: #145336;
+    white-space: nowrap;
+}
+[data-theme="navy"] .store-quarterly strong { background: #173930; color: #94efb5; }
+.store-features { margin-bottom: 1rem; font-size: .9rem; }
+.store-features summary, .store-compare { cursor: pointer; color: var(--accent-vivid); }
+.store-compare { display: inline-block; margin-top: 1rem; }
+.store-unavailable { margin: auto 0 0; text-align: center; color: var(--text-secondary); }
 .store-price {
     align-items: baseline;
     flex-wrap: wrap;
@@ -89,6 +111,7 @@
     font-variant-numeric: tabular-nums;
 }
 .store-plan dl {
+    margin: 0;
     border-top: 1px solid var(--border-subtle);
     padding-block: .65rem 1.2rem;
     font-size: .93rem;
@@ -97,18 +120,19 @@
 .store-plan dl > div { justify-content: space-between; padding-block: .5rem; }
 .store-plan dt { color: var(--text-secondary); }
 .store-plan dd {
+    margin: 0;
     font-weight: 700;
     max-width: 62%;
     text-align: left;
 }
-.store-plan bdi {
+.store-plan .store-model {
     display: inline-block;
     font-size: .83rem;
     font-weight: 600;
     color: var(--text-secondary);
     margin-inline: .2rem;
 }
-.store-buy { margin-top: auto; font-size: 1rem; }
+.store-buy { margin-top: auto; font-size: 1rem; line-height: 1.5; }
 .store-buy:hover { filter: brightness(1.08); }
 .store a:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 4px; }
 @media (max-width: 480px) {
