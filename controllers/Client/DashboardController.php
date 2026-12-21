@@ -9,15 +9,8 @@ final class DashboardController extends ClientController
     public function dashboard(): void
     {
         $userId = $this->requireAuth();
-        $userToken = $_SESSION['venux_token'] ?? '';
-
-        // به‌روزرسانی زنده موجودی کیف پول از هسته
-        if ($userToken) {
-            $vRes = $this->coreBridge->verifyToken($userToken);
-            if (!empty($vRes['success']) && isset($vRes['user']['balance_irr'])) {
-                $_SESSION['venux_user']['balance_irr'] = (int)$vRes['user']['balance_irr'];
-            }
-        }
+        $balance = $this->coreBridge->balance($userId);
+        if ($balance !== null) $_SESSION['venux_user']['balance_irr'] = $balance;
 
         $servicesCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_services` WHERE `user_id` = ? AND `status` = 'active'", [$userId]);
         $ticketsCount  = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `vn_tickets` WHERE `user_id` = ? AND `status` != 'closed'", [$userId]);

@@ -84,43 +84,78 @@ final class OrderDelivery
         return $invoice['status'] ?? null;
     }
 
+    public function walletPayment(int $id): string
+    {
+        $this->db->beginTransaction();
+        try {
+            $order = $this->db->fetchOne("SELECT *, reservation_until > NOW() AS current_reservation
+                FROM vn_orders WHERE id = ? AND status = 'pending_payment' AND payment_method = 'wallet'
+                AND delivery_state = 'issuing' AND core_invoice_num IS NULL FOR UPDATE", [$id]);
+            if (!$order) return 'pending';
+            $receipt = $this->bridge->transfer('withdraw', (int)$order['user_id'], (int)$order['total_amount_irr'],
+                'vns.order.' . $order['order_number'], !$order['current_reservation']);
+            if ($receipt['success'] === true) {
+                $this->db->update('vn_orders', ['core_invoice_num' => 'WALLET-' . $receipt['transaction_id'],
+                    'delivery_state' => $order['current_reservation'] ? null : 'payment_expired'], 'id = ?', [$id]);
+                $this->recordLockedPayment($id);
+                $this->db->commit();
+                return 'paid';
+            }
+            $short = ($receipt['error_code'] ?? '') === 'INSUFFICIENT_BALANCE';
+            if ($short) {
+                $this->db->update('vn_orders', ['payment_method' => 'gateway', 'delivery_state' => null], 'id = ?', [$id]);
+            } else {
+                $this->db->query("UPDATE vn_orders SET check_after = NOW() + INTERVAL 2 MINUTE WHERE id = ?", [$id]);
+            }
+            $this->db->commit();
+            return $short ? 'insufficient' : 'pending';
+        } finally {
+            if ($this->db->getPdo()->inTransaction()) $this->db->rollBack();
+        }
+    }
+
     public function recordPayment(int $id): bool
     {
         $this->db->beginTransaction();
         try {
-            $order = $this->db->fetchOne('SELECT * FROM vn_orders WHERE id = ? FOR UPDATE', [$id]);
-            if (!$order || !($order['status'] === 'pending_payment'
-                || ($order['payment_method'] === 'gateway' && !$order['delivery_state'] && in_array($order['status'], ['failed', 'processing'], true)))) {
-                $this->db->commit();
-                return false;
-            }
-            $this->db->insert('vn_invoices', [
-                'invoice_number' => 'INV-' . $order['order_number'],
-                'user_id' => $order['user_id'],
-                'order_id' => $id,
-                'type' => 'new_service',
-                'description' => 'Order ' . $order['order_number'],
-                'amount_irr' => $order['total_amount_irr'],
-                'status' => 'paid',
-                'payment_method' => $order['payment_method'],
-                'core_invoice_num' => $order['core_invoice_num'],
-                'due_date' => date('Y-m-d'),
-                'paid_at' => date('Y-m-d H:i:s'),
-            ]);
-            if ($order['discount_id'] && $order['product_snapshot']) {
-                $this->db->query('UPDATE vn_discounts SET times_used = times_used + 1 WHERE id = ?', [$order['discount_id']]);
-            }
-            $this->db->update('vn_orders', [
-                'status' => 'processing',
-                'delivery_since' => $this->db->fetchColumn('SELECT NOW()'),
-                'delivery_state' => $order['product_snapshot'] && $order['delivery_state'] !== 'payment_expired' ? 'queued' : 'review',
-            ], 'id = ?', [$id]);
+            $ok = $this->recordLockedPayment($id);
             $this->db->commit();
-            return true;
+            return $ok;
         } catch (\Throwable $error) {
             $this->db->rollBack();
             throw $error;
         }
+    }
+
+    private function recordLockedPayment(int $id): bool
+    {
+        $order = $this->db->fetchOne('SELECT * FROM vn_orders WHERE id = ? FOR UPDATE', [$id]);
+        if (!$order || ($order['payment_method'] === 'wallet' && !$order['core_invoice_num']) || !($order['status'] === 'pending_payment'
+            || ($order['payment_method'] === 'gateway' && !$order['delivery_state'] && in_array($order['status'], ['failed', 'processing'], true)))) {
+            return false;
+        }
+        $this->db->insert('vn_invoices', [
+            'invoice_number' => 'INV-' . $order['order_number'],
+            'user_id' => $order['user_id'],
+            'order_id' => $id,
+            'type' => 'new_service',
+            'description' => 'Order ' . $order['order_number'],
+            'amount_irr' => $order['total_amount_irr'],
+            'status' => 'paid',
+            'payment_method' => $order['payment_method'],
+            'core_invoice_num' => $order['core_invoice_num'],
+            'due_date' => date('Y-m-d'),
+            'paid_at' => date('Y-m-d H:i:s'),
+        ]);
+        if ($order['discount_id'] && $order['product_snapshot']) {
+            $this->db->query('UPDATE vn_discounts SET times_used = times_used + 1 WHERE id = ?', [$order['discount_id']]);
+        }
+        $this->db->update('vn_orders', [
+            'status' => 'processing',
+            'delivery_since' => $this->db->fetchColumn('SELECT NOW()'),
+            'delivery_state' => $order['product_snapshot'] && $order['delivery_state'] !== 'payment_expired' ? 'queued' : 'review',
+        ], 'id = ?', [$id]);
+        return true;
     }
 
     public function deliver(int $id): ?int

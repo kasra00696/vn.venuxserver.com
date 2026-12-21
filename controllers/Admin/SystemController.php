@@ -52,6 +52,14 @@ final class SystemController extends AdminController
         $systemLogs = $this->db->fetchAll("SELECT * FROM `vn_system_logs` ORDER BY `id` DESC LIMIT 50");
         $activeTab  = (!empty($_GET['tab']) && $_GET['tab'] !== 'overview') ? $_GET['tab'] : '';
 
+        if ($activeTab === 'general') {
+            $receipts = $this->db->fetchAll('SELECT * FROM vn_wallet_receipts ORDER BY recorded_at DESC, transaction_id DESC LIMIT 10');
+            $holds = $this->db->fetchAll("SELECT 'سفارش' AS kind, id FROM vn_orders WHERE legacy_refund_hold = 1
+                UNION ALL SELECT 'سرویس', id FROM vn_services WHERE legacy_refund_hold = 1
+                UNION ALL SELECT 'تغییر منابع', id FROM vn_service_resizes WHERE legacy_refund_hold = 1
+                UNION ALL SELECT 'تمدید', id FROM vn_invoices WHERE payment_method = 'wallet_pending'
+                    AND wallet_reference IS NULL AND status = 'unpaid'");
+        }
         require_once dirname(__DIR__, 2) . '/views/admin/config.php';
     }
 
@@ -97,6 +105,15 @@ final class SystemController extends AdminController
                 exit;
             }
             $submitted['enamad_url'] = $url;
+        }
+
+        unset($submitted['system_api_key']);
+        $key = $_POST['system_api_key'] ?? '';
+        if (!is_string($key) || (trim($key) !== '' && (!$this->coreBridge->acceptsSystemKey(trim($key))
+            || !\VnServer\Core\SystemKey::save(trim($key))))) {
+            $_SESSION['flash_error'] = 'استعلام رسید با کلید جدید یا ذخیرهٔ آن انجام نشد. مجوز و اتصال به CORE و دسترسی پوشه را بررسی کنید. کلید قبلی حفظ شد.';
+            header('Location: /admin/config?tab=general', true, 303);
+            exit;
         }
 
         foreach ($submitted as $k => $v) {

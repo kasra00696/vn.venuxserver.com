@@ -282,6 +282,8 @@ $_SERVER['REQUEST_METHOD'] = 'GET';
 foreach (['accounts', 'config', 'servers', 'rates', 'customers', 'departments', 'os-templates', 'news'] as $section) {
     $adminPage = renderPage("/admin/$section" . ($section === 'config' ? '?tab=general' : ''), $router->dispatch(...));
     if ($section === 'config') {
+        check(str_contains($adminPage, 'name="system_api_key"') && !str_contains($adminPage, getenv('VENUX_SYSTEM_API_KEY')),
+            'General settings can rotate the System key without exposing it');
         check(str_contains($adminPage, 'name="landing_groups[/minecraft]"') && str_contains($adminPage, 'name="landing_groups[/]"'),
             'General settings expose a group selector for each public landing address');
     }

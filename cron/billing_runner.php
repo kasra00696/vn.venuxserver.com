@@ -35,8 +35,18 @@ echo "[{$nowTime}] === شروع پردازش کران‌جاب زمان‌بند
 
 $delivery = new \VnServer\Core\OrderDelivery($db, $coreBridge);
 $errors = 0;
+foreach ($db->fetchAll("SELECT id FROM vn_orders WHERE payment_method = 'wallet' AND status = 'pending_payment'
+    AND delivery_state = 'issuing' AND (check_after IS NULL OR check_after <= NOW())
+    ORDER BY check_after, id LIMIT 6") as $pending) {
+    try {
+        $delivery->walletPayment((int)$pending['id']);
+    } catch (Throwable $error) {
+        ++$errors;
+        error_log("Wallet order {$pending['id']} needs reconciliation");
+    }
+}
 $resizes = new \VnServer\Core\ServiceResize($db, $coreBridge);
-foreach ($db->fetchAll("SELECT id FROM vn_service_resizes WHERE status IN ('awaiting','credit','reverse')
+foreach ($db->fetchAll("SELECT id FROM vn_service_resizes WHERE legacy_refund_hold = 0 AND status IN ('awaiting','credit','reverse')
     AND updated_at < NOW() - INTERVAL 1 MINUTE ORDER BY updated_at, id LIMIT 20") as $resize) {
     try {
         $resizes->process((int)$resize['id']);
@@ -46,7 +56,7 @@ foreach ($db->fetchAll("SELECT id FROM vn_service_resizes WHERE status IN ('awai
     }
 }
 $cancellations = new \VnServer\Core\ServiceCancellation($db, $coreBridge);
-foreach ($db->fetchAll("SELECT id FROM vn_orders WHERE status = 'cancelled'
+foreach ($db->fetchAll("SELECT id FROM vn_orders WHERE legacy_refund_hold = 0 AND status = 'cancelled'
     AND delivery_state = 'refund_pending' AND updated_at < NOW() - INTERVAL 5 MINUTE
     ORDER BY updated_at, id LIMIT 10") as $orderRefund) {
     try {
@@ -56,7 +66,7 @@ foreach ($db->fetchAll("SELECT id FROM vn_orders WHERE status = 'cancelled'
         $errors++;
     }
 }
-foreach ($db->fetchAll("SELECT id FROM vn_services WHERE status = 'terminated'
+foreach ($db->fetchAll("SELECT id FROM vn_services WHERE legacy_refund_hold = 0 AND status = 'terminated'
     AND JSON_UNQUOTE(JSON_EXTRACT(cancellation, '$.state')) = 'pending' AND updated_at < NOW() - INTERVAL 5 MINUTE
     ORDER BY updated_at, id LIMIT 10") as $refund) {
     try {
@@ -214,8 +224,8 @@ foreach ($db->fetchAll("SELECT i.id, i.service_id FROM vn_invoices i JOIN vn_ser
       AND i.due_date = s.next_due_date AND s.is_recurring = 1 AND s.pending_operation IS NULL
       AND (s.status = 'active' OR (s.status = 'suspended' AND s.suspend_reason = 'billing_overdue'))
       AND (i.check_after IS NULL OR i.check_after <= NOW())
-      AND (i.payment_method = 'wallet_pending' OR (s.auto_renew = 1 AND s.auto_renew_limit_irr >= i.amount_irr))
-    ORDER BY (i.payment_method <=> 'wallet_pending') DESC, i.check_after, i.id LIMIT 40") as $invoice) {
+      AND ((i.payment_method = 'wallet_pending' AND i.wallet_reference IS NOT NULL) OR (i.payment_method IS NULL AND s.auto_renew = 1 AND s.auto_renew_limit_irr >= i.amount_irr))
+    ORDER BY (i.payment_method <=> 'wallet_pending') DESC, i.check_after, i.id LIMIT 12") as $invoice) {
     if (microtime(true) >= $walletDeadline) break;
     try {
         $serviceId = (int)$invoice['service_id'];

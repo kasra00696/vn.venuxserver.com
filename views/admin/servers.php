@@ -243,7 +243,7 @@ unset($_SESSION['flash_error']);
                     <?php endif; ?>
                   </div>
                   <?php $models = array_filter([
-                      $srv['cpu_model'], $srv['ram_type'], ['ssd' => 'SSD', 'nvme' => 'NVMe'][$srv['custom_disk_type']] ?? null,
+                      $srv['cpu_model'], $srv['ram_type'], ['ssd' => 'SSD', 'nvme' => 'NVMe'][$srv['custom_disk_type'] ?? ''] ?? null,
                       ModuleRegistry::PORT_SPEEDS[$srv['port_speed_mbps'] ?? 0] ?? null,
                       'Anti-DDoS ' . ModuleRegistry::antiDdosLabel($srv),
                   ]); ?>

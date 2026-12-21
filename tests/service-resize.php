@@ -19,8 +19,8 @@ $resizeBridge = new class extends TestBridge {
         $this->credits[$number . $key] = $amount;
         return $this->online;
     }
-    public function createInvoice(int $amountIrr, string $description, string $callbackUrl, ?string $clientOrderId = null,
-        ?string $userToken = null, ?int $userId = null, ?string $idempotencyKey = null, string $paymentKind = 'order'): array
+    public function createInvoice(int $amountIrr, string $description, string $callbackUrl, string $clientOrderId,
+        int $userId, ?string $idempotencyKey = null, string $paymentKind = 'order'): array
     {
         $number = 'INV-' . bin2hex(random_bytes(16));
         $this->responses[$number] = ['status'=>'paid', 'client_order_id'=>$clientOrderId, 'amount_irr'=>$amountIrr];

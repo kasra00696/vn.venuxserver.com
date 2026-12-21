@@ -10,7 +10,7 @@ final class BillingController extends ClientController
 {
     public function walletTopup(): void
     {
-        $this->requireAuth();
+        $userId = $this->requireAuth();
         header('Cache-Control: no-store');
         $token = (string)($_SESSION['venux_token'] ?? '');
         $error = '';
@@ -20,9 +20,11 @@ final class BillingController extends ClientController
         $invoice = $_GET['invoice'] ?? '';
         $order = $_GET['order'] ?? '';
         if (is_string($invoice) && is_string($order) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)
-            && preg_match('/^WALLET-[a-f0-9]{32}$/D', $order) && $token !== '') {
-            $status = $this->coreBridge->getInvoiceStatus($invoice, $token);
-            if (($status['success'] ?? false) === true && ($status['client_order_id'] ?? '') === $order) {
+            && preg_match('/^WALLET-[a-f0-9]{32}$/D', $order) && isset($_SESSION['wallet_topups'][$order]['amount']) && $token !== '') {
+            $status = $this->coreBridge->getInvoiceStatus($invoice);
+            if (($status['success'] ?? false) === true && ($status['client_order_id'] ?? '') === $order
+                && ($status['invoice_num'] ?? '') === $invoice
+                && ($status['amount_irr'] ?? null) === 10 * $_SESSION['wallet_topups'][$order]['amount']) {
                 $invoiceStatus = match ($status['status'] ?? '') {
                     'paid' => 'پرداخت تأیید شد و کیف پول شارژ شد.',
                     'expired' => 'مهلت پرداخت فاکتور تمام شده است.',
@@ -56,7 +58,7 @@ final class BillingController extends ClientController
                 $_SESSION['wallet_topups'] = $intents;
                 $result = $this->coreBridge->createInvoice(
                     $toman * 10, 'شارژ کیف پول ونوکس سرور', VNSERVER_BASE_URL . '/order/callback',
-                    $key, $token, idempotencyKey: $key, paymentKind: 'wallet_topup'
+                    $key, $userId, idempotencyKey: $key, paymentKind: 'wallet_topup'
                 );
                 $number = $result['invoice_num'] ?? '';
                 if (($result['success'] ?? false) === true && is_string($number) && preg_match('/^INV-[a-f0-9]{32}$/D', $number)) {
@@ -72,13 +74,11 @@ final class BillingController extends ClientController
         }
         $_SESSION['wallet_topups'] = array_slice($intents, -10, null, true);
 
-        if ($token !== '') {
-            $profile = $this->coreBridge->verifyToken($token);
-            if ((int)($profile['user']['id'] ?? 0) === (int)$_SESSION['venux_user']['id']) {
-                $_SESSION['venux_user'] = $profile['user'];
-                $balance = $profile['user']['balance_irr'] ?? null;
-            }
-        }
+        $balance = $this->coreBridge->balance($userId);
+        if ($balance !== null) $_SESSION['venux_user']['balance_irr'] = $balance;
+        $showInvoices = ($_GET['history'] ?? '') === 'invoices';
+        $before = filter_var($_GET['before'] ?? null, FILTER_VALIDATE_INT);
+        $history = $this->coreBridge->history($userId, $showInvoices, $before > 0 ? $before : null);
         require dirname(__DIR__, 2) . '/views/client/wallet_topup.php';
     }
 
@@ -86,6 +86,8 @@ final class BillingController extends ClientController
     {
         $userId = $this->requireAuth();
 
+        $balance = $this->coreBridge->balance($userId);
+        if ($balance !== null) $_SESSION['venux_user']['balance_irr'] = $balance;
         $page = new PageWindow($_GET['page'] ?? null);
         $status = is_string($_GET['status'] ?? null) && in_array($_GET['status'], ['paid', 'unpaid', 'cancelled', 'refunded'], true)
             ? $_GET['status'] : '';
@@ -182,7 +184,7 @@ final class BillingController extends ClientController
                 if (PricingEngine::payable($amount, false)) {
                     $response = $this->coreBridge->createInvoice(
                         $amount, $invoice['description'], VNSERVER_BASE_URL . '/order/callback',
-                        $invoice['invoice_number'], $_SESSION['venux_token'] ?? null, $userId, $idempotencyKey
+                        $invoice['invoice_number'], $userId, $idempotencyKey
                     );
                     $gateway = $response['invoice'] ?? [];
                     if (($response['success'] ?? false) === true && !empty($gateway['invoice_num']) && !empty($gateway['payment_url'])) {

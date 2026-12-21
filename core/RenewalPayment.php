@@ -64,48 +64,36 @@ final class RenewalPayment
             }
             $amount = (int)$invoice['amount_irr'];
             if (!self::walletPending($invoice)) {
-                if (!$service['auto_renew'] || $amount > (int)$service['auto_renew_limit_irr']
+                if (SystemKey::read() === '' || $invoice['due_date'] > date('Y-m-d', strtotime("+$leadDays days")) || !$service['auto_renew'] || $amount > (int)$service['auto_renew_limit_irr']
                     || !PricingEngine::payable($amount, false) || !$this->previousAttemptsClear($invoice)) {
                     $this->db->commit();
                     return false;
                 }
                 // Persist the intent before contacting Core, so an uncertain response cannot allow another payment.
-                $this->db->update('vn_invoices', ['payment_method' => 'wallet_pending', 'check_after' => null], 'id = ?', [$invoiceId]);
+                $this->db->update('vn_invoices', ['payment_method' => 'wallet_pending',
+                    'wallet_reference' => 'vns.renew.' . hash('sha256', $invoice['invoice_number']), 'check_after' => null], 'id = ?', [$invoiceId]);
                 $this->db->commit();
                 return true;
             }
 
-            $request = [
-                'user_id' => (int)$service['user_id'], 'service_id' => $serviceId,
-                'due_date' => $invoice['due_date'], 'amount_irr' => $amount,
-            ];
-            $response = $this->bridge->walletRenewal('verify', $request);
-            $charge = [];
-            if (($response['error_code'] ?? '') === 'RENEWAL_NOT_FOUND') {
-                if (!empty($invoice['created_at'])) {
-                    $issued = new \DateTimeImmutable(substr($invoice['created_at'], 0, 10));
-                    $originalWindow = (int)$issued->diff(new \DateTimeImmutable($invoice['due_date']))->format('%r%a');
-                    $leadDays = max($leadDays, min($originalWindow, BillingDates::MAX_RENEWAL_DAYS));
-                }
-                $charge = $this->bridge->walletRenewal('charge', $request + ['lead_days' => $leadDays]);
-                $response = $this->bridge->walletRenewal('verify', $request);
+            // Legacy pending attempts cannot be identified by the new System API.
+            $reference = $invoice['wallet_reference'];
+            if (!$reference) {
+                $this->db->commit();
+                return false;
             }
-            $number = $response['invoice_num'] ?? '';
-            if (($response['success'] ?? false) === true && ($response['status'] ?? null) === 'paid'
-                && ($response['user_id'] ?? null) === $request['user_id']
-                && ($response['service_id'] ?? null) === $serviceId
-                && ($response['due_date'] ?? null) === $request['due_date']
-                && ($response['amount_irr'] ?? null) === $amount
-                && is_string($number) && preg_match('/^INV-[a-f0-9]{32}$/D', $number)) {
+            $allowed = $service['auto_renew'] && $amount <= (int)$service['auto_renew_limit_irr']
+                && $invoice['due_date'] <= date('Y-m-d', strtotime("+$leadDays days"));
+            $receipt = $this->bridge->transfer('withdraw', (int)$service['user_id'], $amount, $reference, !$allowed);
+            if ($receipt['success'] === true) {
                 $this->db->update('vn_invoices', ['status' => 'paid', 'payment_method' => 'wallet',
-                    'core_invoice_num' => $number, 'paid_at' => date('Y-m-d H:i:s'), 'check_after' => null], 'id = ?', [$invoiceId]);
+                    'core_invoice_num' => 'WALLET-' . $receipt['transaction_id'],
+                    'paid_at' => date('Y-m-d H:i:s'), 'check_after' => null], 'id = ?', [$invoiceId]);
             } else {
-                $safe = ($response['error_code'] ?? '') === 'RENEWAL_NOT_FOUND' && in_array($charge['error_code'] ?? '', [
-                    'INSUFFICIENT_BALANCE', 'RENEWAL_DISABLED', 'RENEWAL_LIMIT', 'RENEWAL_PERIOD', 'RENEWAL_TOO_EARLY',
-                ], true);
+                $safe = ($receipt['error_code'] ?? '') === 'INSUFFICIENT_BALANCE';
                 $this->db->update('vn_invoices', [
                     'payment_method' => $safe ? null : 'wallet_pending',
-                    'check_after' => date('Y-m-d H:i:s', time() + ($safe ? 6 * 3600 : 60)),
+                    'check_after' => date('Y-m-d H:i:s', time() + ($safe ? 6 * 3600 : 120)),
                 ], 'id = ?', [$invoiceId]);
             }
             $this->db->commit();

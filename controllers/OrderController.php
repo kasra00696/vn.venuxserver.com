@@ -63,18 +63,10 @@ class OrderController
 
         $checkout = ModuleCheckout::for($product['module'], $this->db);
         $userId = (int)$_SESSION['venux_user']['id'];
-        $userToken = $_SESSION['venux_token'] ?? null;
 
         // استعلام آخرین مانده زنده کیف پول از هسته مرکزی
-        $walletBalanceIrr = 0;
-        if ($userToken) {
-            $verifyRes = $this->coreBridge->verifyToken($userToken);
-            if (!empty($verifyRes['success']) && isset($verifyRes['user']['balance_irr'])) {
-                $walletBalanceIrr = (int)$verifyRes['user']['balance_irr'];
-                $_SESSION['venux_user']['balance_irr'] = $walletBalanceIrr;
-            }
-        }
-
+        $walletBalanceIrr = $this->coreBridge->balance($userId);
+        if ($walletBalanceIrr !== null) $_SESSION['venux_user']['balance_irr'] = $walletBalanceIrr;
 
         $standaloneConfig = null;
         $backUrl = $isCustom ? SalesCatalog::customUrl($product['group_slug'], (int)$product['server_id']) : '/client/store';
@@ -334,7 +326,7 @@ class OrderController
 
         try {
             $id = (new \VnServer\Core\OrderPlacement($this->db, $this->pricingEngine))
-                ->place($key, $userId, $product, $specs, $calc, $amount, $free);
+                ->place($key, $userId, $product, $specs, $calc, $amount, $free, ($_POST['payment_method'] ?? '') === 'wallet');
         } catch (\Throwable $error) {
             $existing = $this->db->fetchOne('SELECT * FROM vn_orders WHERE checkout_key = ? AND user_id = ?', [$key, $userId]);
             if ($existing) {
@@ -373,6 +365,15 @@ class OrderController
             $delivery->recordPayment((int)$order['id']);
             $this->result(true, "سفارش $reference در صف تحویل است.", '/client/orders');
         }
+        if ($order['payment_method'] === 'wallet') {
+            $state = (new OrderDelivery($this->db, $this->coreBridge))->walletPayment((int)$order['id']);
+            $message = match ($state) {
+                'paid' => 'پرداخت کیف پول تأیید شد. وضعیت تحویل را در سفارش‌ها بررسی کنید.',
+                'insufficient' => 'موجودی کافی نیست. برای پرداخت بانکی از ادامهٔ پرداخت استفاده کنید.',
+                default => 'رسید پرداخت کیف پول در حال بررسی است.',
+            };
+            $this->result($state === 'paid', $message, '/client/orders');
+        }
         if ($order['delivery_state'] === 'payment_expired') {
             $this->result(false, "مهلت فاکتور سفارش $reference پایان یافته است. اگر پرداخت کرده‌اید، نتیجه در همین پنل ثبت می‌شود.", '/client/orders', 409);
         }
@@ -388,7 +389,6 @@ class OrderController
             "Order $reference",
             VNSERVER_BASE_URL . '/order/callback',
             $reference,
-            $_SESSION['venux_token'] ?? null,
             (int)$order['user_id'],
             $reference
         );

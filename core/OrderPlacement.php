@@ -13,7 +13,8 @@ final class OrderPlacement
         array $specs,
         array $calc,
         int $amount,
-        bool $free
+        bool $free,
+        bool $wallet = false
     ): int {
         $productId = (int)$product['id'];
         $hostname = $specs['hostname'] ?? '';
@@ -102,7 +103,8 @@ final class OrderPlacement
                 'discount_id' => $discount['id'] ?? null,
                 'discount_amount_irr' => $calc['coupon_discount_irr'],
                 'total_amount_irr' => $amount,
-                'payment_method' => $free ? 'free' : 'gateway',
+                'payment_method' => $free ? 'free' : ($wallet ? 'wallet' : 'gateway'),
+                'delivery_state' => !$free && $wallet ? 'issuing' : null,
             ]);
             if (!$free) {
                 $this->db->query('UPDATE vn_orders SET reservation_until = DATE_ADD(NOW(), INTERVAL 30 MINUTE) WHERE id = ?', [$id]);

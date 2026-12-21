@@ -274,6 +274,38 @@ $settings          = $settings ?? [];
     <form action="/<?= $adminSlug ?>/config/save" method="POST" class="space-y-6">
       <?= \VnServer\Core\Csrf::field() ?>
       <input type="hidden" name="redirect_tab" value="general">
+      <?php if (!empty($holds)): ?>
+        <div class="text-sm space-y-2" role="alert">
+          <strong>پرداخت‌های قدیمی نیازمند تطبیق دستی با CORE</strong>
+          <p>تا زمان بررسی رسیدها، این عملیات خودکار تکرار نمی‌شوند.</p>
+          <?php foreach ($holds as $hold): ?>
+            <span><?= htmlspecialchars($hold['kind']) ?> #<?= (int)$hold['id'] ?></span>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+      <?php if (!empty($receipts)): ?>
+        <details class="text-xs overflow-x-auto">
+          <summary class="cursor-pointer">آخرین رسیدهای تأییدشدهٔ کیف پول</summary>
+          <table class="w-full text-right">
+            <thead><tr><th>رسید</th><th>کاربر</th><th>نوع</th><th>ریال</th><th>زمان ثبت</th></tr></thead>
+            <tbody>
+            <?php foreach ($receipts as $receipt): ?>
+              <tr><td><?= (int)$receipt['transaction_id'] ?></td><td><?= (int)$receipt['user_id'] ?></td>
+                <td><?= $receipt['direction'] === 'deposit' ? 'واریز' : 'برداشت' ?></td>
+                <td><?= number_format($receipt['amount_irr']) ?></td><td dir="ltr"><?= htmlspecialchars($receipt['recorded_at']) ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+          </table>
+        </details>
+      <?php endif; ?>
+      <div class="space-y-2 text-xs">
+        <label class="font-bold block" for="system-key">کلید سیستمی مالی CORE (System API Key)</label>
+        <input id="system-key" type="password" dir="ltr" name="system_api_key" autocomplete="new-password"
+          pattern="vns_[0-9a-f]{64}" maxlength="68" placeholder="vns_…"
+          class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+        <p><?= \VnServer\Core\SystemKey::read() !== '' ? 'کلید ثبت شده است.' : 'کلید تنظیم نشده است.' ?>
+          برای حفظ کلید فعلی این قسمت را خالی بگذارید. کلید جدید باید متعلق به همان سرویس ونوکس سرور باشد.</p>
+      </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
         <div class="space-y-2">

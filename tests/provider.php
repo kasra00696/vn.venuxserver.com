@@ -5,9 +5,56 @@ header('Content-Type: application/json');
 session_id('billingfixture' . $_SERVER['SERVER_PORT']);
 session_start();
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-if ($path === '/api/invoices.php') {
+if ($path === '/api/system.php') {
     $request = json_decode(file_get_contents('php://input'), true);
-    $action = $_GET['action'];
+    $action = $request['action'];
+    if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'System vns_' . str_repeat('a', 64)
+        || isset($request['user_token']) || isset($request['token']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+        http_response_code(403);
+        exit;
+    }
+    $user = $request['user_id'] ?? 0;
+    $resource = $_GET['resource'];
+    if ($resource === 'wallet') {
+        $ref = $request['reference_id'] ?? '';
+        if ($action === 'balance') {
+            echo json_encode(['success'=>true,'user_id'=>$user,'balance_irr'=>1000000]);
+        } elseif ($action === 'transactions') {
+            echo json_encode(['success'=>true,'user_id'=>$user,'transactions'=>[]]);
+        } elseif ($action === 'transaction_status') {
+            if (!isset($_SESSION['receipts'][$ref])) http_response_code(404);
+            echo json_encode($_SESSION['receipts'][$ref] ?? ['success'=>false,'error_code'=>'TRANSACTION_NOT_FOUND']);
+        } elseif (in_array($action, ['withdraw','deposit'], true)) {
+            if ($request['amount_irr'] > 1000000) {
+                http_response_code(409);
+                echo json_encode(['success'=>false,'error_code'=>'INSUFFICIENT_BALANCE']);
+                exit;
+            }
+            $id = count($_SESSION['receipts'] ?? []) + 1;
+            $_SESSION['receipts'][$ref] = ['success'=>true,'transaction_id'=>$id,'status'=>'posted'] + $request;
+            if ($ref === 'lost') http_response_code(503);
+            echo json_encode(['success'=>true,'transaction_id'=>$id]);
+        }
+        exit;
+    }
+    if ($resource !== 'invoices') exit;
+    if (($request['invoice_num'] ?? '') === 'expired') unset($_SESSION['receipts']);
+    if ($action === 'list') {
+        echo json_encode(['success'=>true,'user_id'=>$user,'invoices'=>[]]);
+        exit;
+    }
+    if (in_array($request['client_order_id'] ?? '', ['missing-response','ambiguous'], true)) {
+        if ($action === 'create' && $user === 7) {
+            http_response_code(503);
+        } elseif ($action === 'status' && $request['client_order_id'] === 'ambiguous') {
+            http_response_code(409);
+            echo json_encode(['success'=>false,'error_code'=>'AMBIGUOUS_CLIENT_ORDER_ID']);
+        } elseif ($action === 'status') {
+            echo json_encode(['success'=>true,'status'=>'pending','amount_irr'=>100000,
+                'invoice_num'=>'INV-' . str_repeat('f', 32),'client_order_id'=>'missing-response']);
+        }
+        exit;
+    }
     if ($action === 'create') {
         if (($request['idempotency_key'] ?? '') !== hash('sha256', 'INV-REN-LOCAL:expired')) {
             http_response_code(400);

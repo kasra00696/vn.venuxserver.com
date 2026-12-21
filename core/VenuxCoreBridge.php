@@ -13,6 +13,7 @@ class VenuxCoreBridge
     private string $clientId;
     private string $apiSecret;
     private int $timeout;
+    private int $systemRetryAfter = 0;
 
     public function __construct()
     {
@@ -103,119 +104,126 @@ class VenuxCoreBridge
         return $response;
     }
 
-    /**
-     * کسر مبلغ از موجودی کیف پول کاربر برای خرید سرویس یا تمدید (deduct_wallet)
-     * در صورتی که موجودی کافی نباشد، false برمی‌گرداند تا فرآیند صدور فاکتور درگاه آغاز شود
-     */
-    public function deductWallet(int $userId, int $amountIrr, string $description, string $orderId, ?string $userToken = null): array
+    public function acceptsSystemKey(#[\SensitiveParameter] string $key): bool
     {
-        if ($amountIrr === 0) {
-            return [
-                'success'        => true,
-                'transaction_id' => 'FREE-' . strtoupper(substr(md5($orderId . time()), 0, 10)),
-                'amount_irr'     => 0,
-                'message'        => 'سفارش رایگان بدون نیاز به کسر وجه.'
-            ];
-        }
+        if (!SystemKey::valid($key)) return false;
+        // A missing random receipt verifies read access without moving funds or reading a user account.
+        $result = $this->callApi('POST', '/api/system.php?resource=wallet', [
+            'action' => 'transaction_status', 'reference_id' => 'probe.' . bin2hex(random_bytes(16)),
+        ], systemKey: $key);
+        return ($result['error_code'] ?? '') === 'TRANSACTION_NOT_FOUND';
+    }
 
-        if ($amountIrr < 0) {
-            return ['success' => false, 'message' => 'مبلغ کسر از کیف پول نامعتبر است.'];
-        }
+    private function system(string $resource, string $action, array $fields): array
+    {
+        if ($this->systemRetryAfter > time()) return ['success' => false, 'error_code' => 'RATE_LIMITED'];
+        $key = SystemKey::read();
+        if ($key === '') return ['success' => false, 'error_code' => 'SYSTEM_KEY_MISSING'];
+        $response = $this->callApi('POST', '/api/system.php?resource=' . $resource,
+            ['action' => $action] + $fields, httpStatus: $status, systemKey: $key);
+        if ($status === 429) $this->systemRetryAfter = time() + 60;
+        return $response ?? ['success' => false, 'error_code' => 'CORE_UNAVAILABLE'];
+    }
 
-        // ۱. ابتدا مانده لحظه‌ای کیف پول کاربر را از هسته دریافت می‌کنیم
-        $userData = null;
-        if ($userToken) {
-            $verifyRes = $this->verifyToken($userToken);
-            if (!empty($verifyRes['success']) && !empty($verifyRes['user'])) {
-                $userData = $verifyRes['user'];
+    public function balance(int $user): ?int
+    {
+        $result = $this->system('wallet', 'balance', ['user_id' => $user]);
+        return ($result['success'] ?? false) === true && ($result['user_id'] ?? null) === $user
+            && is_int($result['balance_irr'] ?? null) ? $result['balance_irr'] : null;
+    }
+
+    public function history(int $user, bool $invoices, ?int $before = null): array
+    {
+        $params = ['user_id' => $user, 'limit' => 15];
+        if ($before !== null) $params['before_id'] = $before;
+        $result = $invoices ? $this->system('invoices', 'list', $params)
+            : $this->system('wallet', 'transactions', $params);
+        return ($result['success'] ?? false) === true && ($result['user_id'] ?? null) === $user
+            ? $result : ['success' => false];
+    }
+
+    public function transfer(string $action, int $user, int $amount, string $reference, bool $lookupOnly = false): array
+    {
+        $unknown = ['success' => false, 'error_code' => 'UNCONFIRMED'];
+        if (!in_array($action, ['withdraw', 'deposit'], true) || $user <= 0 || $amount <= 0
+            || !preg_match('/^[A-Za-z0-9_.:-]{1,100}$/D', $reference)) return $unknown;
+
+        $params = ['user_id' => $user, 'reference_id' => $reference];
+        $receipt = $this->system('wallet', 'transaction_status', $params);
+        if (($receipt['error_code'] ?? '') === 'TRANSACTION_NOT_FOUND' && !$lookupOnly) {
+            if (Database::getInstance()->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', [$reference])) {
+                return $unknown;
             }
+            $result = $this->system('wallet', $action, $params + [
+                'amount_irr' => $amount, 'description' => 'VenuxServer ' . $reference,
+            ]);
+            if (($result['error_code'] ?? '') === 'INSUFFICIENT_BALANCE') return $result;
+            if (($result['success'] ?? false) !== true) return $unknown;
+            $receipt = $this->system('wallet', 'transaction_status', $params);
+            if (($receipt['transaction_id'] ?? null) !== ($result['transaction_id'] ?? null)) return $unknown;
         }
-
-        $currentBalance = isset($userData['balance_irr']) ? (int)$userData['balance_irr'] : null;
-
-        // اگر از طریق توکن مستقیم مانده مشخص بود و کمتر از نیاز بود
-        if ($currentBalance !== null && $currentBalance < $amountIrr) {
-            return [
-                'success' => false,
-                'error_code' => 'INSUFFICIENT_BALANCE',
-                'current_balance_irr' => $currentBalance,
-                'required_amount_irr' => $amountIrr,
-                'shortage_irr' => $amountIrr - $currentBalance,
-                'message' => 'موجودی کیف پول شما کافی نیست. لطفاً کیف پول خود را شارژ کنید یا مستقیم از درگاه بانکی پرداخت نمایید.'
-            ];
-        }
-
-        // ۲. ارسال درخواست کسر وجه به اندپوینت هسته مرکزی
-        $endpoint = '/api/invoices.php?action=wallet_deduct';
-        $payload = [
-            'user_id'         => $userId,
-            'amount_irr'      => $amountIrr,
-            'description'     => $description,
-            'client_id'       => $this->clientId,
-            'client_order_id' => $orderId,
-            'token'           => $userToken
-        ];
-
-        $res = $this->callApi('POST', $endpoint, $payload);
-
-        // اگر اندپوینت رسمی پاسخ مستقیم داد
-        if ($res && is_bool($res['success'] ?? null)) {
-            return $res;
-        }
-
-        return ['success' => false, 'error_code' => 'PAYMENT_UNCONFIRMED', 'message' => 'کسر وجه از کیف پول تأیید نشد.'];
+        if (($receipt['success'] ?? false) !== true || ($receipt['action'] ?? '') !== $action
+            || ($receipt['status'] ?? '') !== 'posted' || ($receipt['user_id'] ?? null) !== $user
+            || ($receipt['reference_id'] ?? '') !== $reference || ($receipt['amount_irr'] ?? null) !== $amount
+            || !is_int($receipt['transaction_id'] ?? null) || $receipt['transaction_id'] <= 0) return $unknown;
+        $db = Database::getInstance();
+        $values = [$reference, $receipt['transaction_id'], $user, $action, $amount];
+        $db->query('INSERT INTO vn_wallet_receipts (reference_id, transaction_id, user_id, direction, amount_irr)
+            VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE transaction_id = transaction_id', $values);
+        if (!$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ? AND transaction_id = ?
+            AND user_id = ? AND direction = ? AND amount_irr = ?', $values)) return $unknown;
+        return $receipt;
     }
 
-    /**
-     * عودت وجه به کیف پول کاربر در صورت شکست عملیات ساخت سرور (refund_wallet)
-     */
-    public function refundWallet(int $userId, int $amountIrr, string $reason, string $orderId): array
+    private function credit(string $number, int $user, int $amount, string $purpose, bool $preview): bool
     {
-        $endpoint = '/api/invoices.php?action=wallet_refund';
-        $payload = [
-            'user_id'         => $userId,
-            'amount_irr'      => $amountIrr,
-            'reason'          => $reason,
-            'client_id'       => $this->clientId,
-            'client_order_id' => $orderId
-        ];
-
-        $res = $this->callApi('POST', $endpoint, $payload);
-        if ($res && isset($res['success'])) {
-            return $res;
-        }
-
-        return ['success' => false, 'message' => 'بازگشت وجه به کیف پول تأیید نشد.'];
+        if ($number === '' || $user <= 0 || $amount <= 0 || SystemKey::read() === '') return false;
+        $ref = 'vns.refund.' . hash('sha256', $purpose . ':' . $number);
+        return $preview || $this->transfer('deposit', $user, $amount, $ref)['success'] === true;
     }
 
-    /**
-     * صدور فاکتور رسمی درگاه بانکی ۱۰ دقیقه‌ای شاپرک (create_invoice)
-     */
-    public function createInvoice(int $amountIrr, string $description, string $callbackUrl, ?string $clientOrderId = null, ?string $userToken = null, ?int $userId = null, ?string $idempotencyKey = null, string $paymentKind = 'order'): array
+    public function refundServiceInvoice(string $number, int $user, int $amount, bool $preview = false): bool
+    {
+        return $this->credit($number, $user, $amount, 'cancel', $preview);
+    }
+
+    public function resizeRefund(string $number, int $user, int $amount, string $key, bool $preview): bool
+    {
+        return $this->credit($number, $user, $amount, 'resize:' . $key, $preview);
+    }
+
+    public function createInvoice(int $amountIrr, string $description, string $callbackUrl, string $clientOrderId, int $userId, ?string $idempotencyKey = null, string $paymentKind = 'order'): array
     {
         if (!PricingEngine::payable($amountIrr, false)) {
             return ['success' => false, 'message' => 'مبلغ درگاه باید حداقل ۱٬۰۰۰ تومان و به تومان کامل باشد.'];
         }
-        $endpoint = '/api/invoices.php?action=create';
+        if ($userId < 1) return ['success' => false];
         $payload = [
             'amount_irr'      => $amountIrr,
             'description'     => $description,
             'callback_url'    => $callbackUrl,
-            'client_id'       => $this->clientId,
             'client_order_id' => $clientOrderId,
             'payment_kind'    => $paymentKind,
-            'user_token'      => $userToken
+            'user_id'         => $userId
         ];
         if ($idempotencyKey !== null) {
             $payload['idempotency_key'] = $idempotencyKey;
         }
 
-        $res = $this->callApi('POST', $endpoint, $payload);
-        if (!$res) {
-            return [
-                'success' => false,
-                'message' => 'خطا در ارتباط با درگاه پرداخت هسته ونوکس.'
-            ];
+        $res = $this->system('invoices', 'create', $payload);
+        // Only recover first attempts. Replacement invoices share the local order number.
+        if (($res['error_code'] ?? '') === 'CORE_UNAVAILABLE' && $clientOrderId
+            && ($idempotencyKey === null || $idempotencyKey === $clientOrderId)) {
+            $found = $this->system('invoices', 'status', ['client_order_id' => $clientOrderId]);
+            if (($found['error_code'] ?? '') === 'AMBIGUOUS_CLIENT_ORDER_ID') {
+                return ['success' => false, 'message' => 'چند فاکتور برای این سفارش پیدا شد. با پشتیبانی تماس بگیرید.'];
+            }
+            if (($found['success'] ?? false) === true && ($found['client_order_id'] ?? '') === $clientOrderId
+                && ($found['amount_irr'] ?? null) === $amountIrr && ($found['status'] ?? '') === 'pending'
+                && preg_match('/^INV-[a-f0-9]{32}$/D', $found['invoice_num'] ?? '')) {
+                $res = $found;
+                $res['payment_url'] = $this->coreUrl . '/pay.php?invoice=' . $found['invoice_num'];
+            }
         }
 
         if (($res['success'] ?? false) === true) {
@@ -224,49 +232,15 @@ class VenuxCoreBridge
         return $res;
     }
 
-    public function walletRenewal(string $action, array $request): array
-    {
-        $response = $this->callApi('POST', '/api/invoices.php?action=wallet_renewal_' . $action, $request,
-            httpStatus: $httpStatus);
-        // Older Core deployments have no machine-readable error for an unknown invoice action.
-        if ($httpStatus === 400 && ($response['success'] ?? null) === false
-            && ($response['message'] ?? null) === 'عملیات فاکتور نامعتبر است.') {
-            return ['success' => false, 'error_code' => 'RENEWAL_UNSUPPORTED'];
-        }
-        return $response ?? [];
-    }
-
-    public function refundServiceInvoice(string $number, int $user, int $amount, bool $preview = false): bool
-    {
-        $action = $preview ? 'service_refund_preview' : 'service_refund';
-        $response = $this->callApi('POST', '/api/invoices.php?action=' . $action,
-            ['invoice_num' => $number, 'user_id' => $user, 'amount_irr' => $amount]);
-        return ($response['success'] ?? false) === true && ($response['preview'] ?? false) === $preview
-            && ($response['invoice_num'] ?? null) === $number
-            && ($response['amount_irr'] ?? null) === $amount && ($response['user_id'] ?? null) === $user;
-    }
-
-    public function resizeRefund(string $number, int $user, int $amount, string $key, bool $preview): bool
-    {
-        $action = $preview ? 'resize_refund_preview' : 'resize_refund';
-        $expected = ['invoice_num' => $number, 'user_id' => $user, 'amount_irr' => $amount, 'resize_key' => $key];
-        $response = $this->callApi('POST', '/api/invoices.php?action=' . $action, $expected);
-        foreach ($expected as $field => $value) {
-            if (($response[$field] ?? null) !== $value) return false;
-        }
-        return ($response['success'] ?? false) === true && ($response['preview'] ?? false) === $preview;
-    }
-
     public function verifyInvoice(string $reference): array
     {
-        $response = $this->callApi('POST', '/api/invoices.php?action=verify', ['invoice_num' => $reference]);
+        $response = $this->system('invoices', 'verify', ['invoice_num' => $reference]);
         return ['success' => $response['success'] ?? false, 'invoice' => $response['invoice'] ?? $response ?? []];
     }
 
-    public function getInvoiceStatus(string $invoiceNum, ?string $userToken = null): array
+    public function getInvoiceStatus(string $invoiceNum): array
     {
-        $endpoint = '/api/invoices.php?action=status&invoice_num=' . urlencode($invoiceNum);
-        $res = $this->callApi('GET', $endpoint, bearerToken: $userToken);
+        $res = $this->system('invoices', 'status', ['invoice_num' => $invoiceNum]);
 
         if (!$res) {
             return ['success' => false, 'message' => 'امکان استعلام وضعیت فاکتور وجود ندارد.'];
@@ -315,7 +289,7 @@ class VenuxCoreBridge
     /**
      * متد مشترک ارسال درخواست HTTP cURL با استانداردهای امنیتی
      */
-    private function callApi(string $method, string $endpoint, array $data = [], ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false): ?array
+    private function callApi(string $method, string $endpoint, array $data = [], ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false, #[\SensitiveParameter] ?string $systemKey = null): ?array
     {
         $url = rtrim($this->coreUrl, '/') . '/' . ltrim($endpoint, '/');
 
@@ -325,7 +299,9 @@ class VenuxCoreBridge
             'User-Agent: VenuxServer-VnServer/1.0'
         ];
 
-        if ($bearerToken) {
+        if ($systemKey !== null) {
+            $headers[] = 'Authorization: System ' . $systemKey;
+        } elseif ($bearerToken) {
             $headers[] = 'Authorization: Bearer ' . $bearerToken;
         } elseif ($sendServiceAuth && $this->apiSecret !== '') {
             $headers[] = 'Authorization: Service ' . $this->clientId . ':' . $this->apiSecret;

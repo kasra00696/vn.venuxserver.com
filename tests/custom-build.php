@@ -83,7 +83,7 @@ equal(CustomBuild::suggest($limits, $settings['ratios'], ['ram_gb' => 20] + $wan
 equal(CustomBuild::suggest($limits, $settings['ratios'], ['disk_gb' => 60] + $wanted, 'disk_gb'),
     ['cpu' => 3, 'ram_gb' => 12, 'disk_gb' => 60], 'Disk change adjusts CPU and RAM');
 equal(CustomBuild::suggest($limits, $settings['ratios'], ['cpu' => 10] + $wanted, 'cpu'), null, 'No compatible combination');
-$expected = array_slice($wanted, 0, 3, true) + ['network_type' => 'ip'] + $wanted + ['pricing_template_id' => 43];
+$expected = array_slice($wanted, 0, 3, true) + (isset($modules['virtualizor']) ? ['network_type' => 'ip'] : []) + $wanted + ['pricing_template_id' => 43];
 equal(CustomBuild::validate($product, $rates, $wanted), $expected, 'Exact quote validates the selected bundle');
 refused(fn() => CustomBuild::validate($product, $rates, ['disk_type' => 'nvme'] + $wanted), 'Cannot override the preset disk');
 refused(fn() => CustomBuild::validate($product, $rates, ['cpu' => 4] + $wanted), 'CPU ratio must be enforced on direct quote');
@@ -92,6 +92,6 @@ refused(fn() => CustomBuild::fromForm(['ratios' => ['ram_cpu' => ['min' => '8', 
 
 $otherModule = ['module' => 'pterodactyl', 'group_module' => 'pterodactyl'] + $product;
 equal(CustomBuild::diskType($otherModule), 'ssd', 'Preset disk is used when server has no override');
-equal(CustomBuild::networkOptions($otherModule, $rates)['field'], 'ports', 'Game module declares its own network input');
+equal(CustomBuild::networkOptions($otherModule, $rates)['field'] ?? null, isset($modules['pterodactyl']) ? 'ports' : null, 'Game module declares its own network input');
 
 echo "Custom server configuration checks passed.\n";

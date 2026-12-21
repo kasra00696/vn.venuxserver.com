@@ -113,7 +113,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
             </div>
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
               <span class="text-[var(--text-muted)] block mb-1">دیسک پرسرعت:</span>
-              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['disk_gb'] ?> GB <?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$product['disk_type']] ?? '' ?></span>
+              <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)$specs['disk_gb'] ?> GB <?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$product['disk_type'] ?? ''] ?? '' ?></span>
             </div>
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
               <span class="text-[var(--text-muted)] block mb-1"><?= htmlspecialchars($network['label'] ?? ($portCount !== null ? 'تعداد پورت' : 'آدرس اختصاصی IPv4')) ?>:</span>
@@ -169,7 +169,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
           </div>
         </div>
 
-        <input type="hidden" name="payment_method" value="gateway">
+
       </div>
 
       <!-- Order summary -->
@@ -236,7 +236,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
           <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)]/90 border border-[var(--border-subtle)] space-y-2 text-xs">
             <div class="flex justify-between">
               <span class="text-[var(--text-secondary)]">موجودی کیف پول شما:</span>
-              <span class="font-bold vn-amount text-[var(--text-primary)]"><?= number_format($userBalanceToman) ?> تومان</span>
+              <span class="font-bold vn-amount text-[var(--text-primary)]"><?= isset($walletBalanceIrr) ? number_format($userBalanceToman) . ' تومان' : 'نامشخص' ?></span>
             </div>
 
             <?php if ($isFreeOrder): ?>
@@ -245,7 +245,10 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
                 <span><?= $appliedCoupon !== '' ? 'مبلغ سفارش با تخفیف صفر است و نیازی به پرداخت نیست.' : 'پلن هدیه: بدون نیاز به کسر وجه یا پرداخت بانکی.' ?></span>
               </div>
             <?php else: ?>
-              <p class="text-[var(--text-secondary)]">پرداخت از درگاه بانکی</p>
+              <label class="block"><input type="radio" name="payment_method" value="gateway" checked> پرداخت از درگاه بانکی</label>
+              <?php if (isset($walletBalanceIrr) && $walletBalanceIrr >= $totalIrr): ?>
+                <label class="block"><input type="radio" name="payment_method" value="wallet"> برداشت از کیف پول</label>
+              <?php endif; ?>
             <?php endif; ?>
           </div>
 

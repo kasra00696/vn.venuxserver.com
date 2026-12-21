@@ -35,6 +35,7 @@ require_once __DIR__ . '/layout/header.php';
         $expired => 'مهلت پرداخت تمام شد',
         $order['status'] === 'cancelled' => 'پرداخت نشده',
         $awaiting && !empty($order['core_invoice_num']) => 'در انتظار تأیید پرداخت',
+        $awaiting && $order['payment_method'] === 'wallet' => 'در حال بررسی رسید کیف پول',
         $awaiting => 'در انتظار صدور فاکتور',
         default => 'وضعیت پرداخت نامشخص',
     };
@@ -50,7 +51,7 @@ require_once __DIR__ . '/layout/header.php';
         $delivered && $serviceStatus === 'pending' => ['در انتظار فعال‌سازی سرویس', 'progress'],
         $delivered => ['سرویس در دسترس نیست', 'neutral'],
         default => [match ($state) {
-            'issuing' => 'در انتظار صدور فاکتور',
+            'issuing' => $order['payment_method'] === 'wallet' ? 'بررسی پرداخت' : 'در انتظار صدور فاکتور',
             'queued' => 'در صف آماده‌سازی',
             'creating' => 'در حال ساخت',
             'verifying' => 'در انتظار تأیید سرویس',

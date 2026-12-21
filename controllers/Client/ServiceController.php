@@ -218,7 +218,6 @@ final class ServiceController extends ClientController
                 throw new \DomainException('تغییر تنظیم تمدید خودکار برای این سرویس ممکن نیست.');
             }
             $enabled = $requested === '1';
-            $request = ['service_id' => $id, 'user_id' => $userId, 'user_token' => $_SESSION['venux_token'] ?? ''];
             if ($enabled) {
                 if (empty($service['next_due_date']) || !RenewalPayment::eligible([
                     'service_status' => $service['status'], 'due_date' => $service['next_due_date'],
@@ -232,19 +231,6 @@ final class ServiceController extends ClientController
                 if (!PricingEngine::payable($amount, false) || (string)$amount !== ($_POST['max_amount_irr'] ?? null)) {
                     throw new \DomainException('مبلغ تمدید تغییر کرده است. مبلغ تازه را بررسی کنید.');
                 }
-                $request += ['due_date' => $service['next_due_date'], 'amount_irr' => $amount];
-            }
-            $result = $this->coreBridge->walletRenewal($enabled ? 'enable' : 'disable', $request);
-            if (($result['success'] ?? false) !== true || ($result['enabled'] ?? null) !== $enabled) {
-                $errorCode = $result['error_code'] ?? '';
-                if ($errorCode === 'RENEWAL_SESSION_REQUIRED') {
-                    throw new \DomainException('نشست شما در کیف پول معتبر نیست. دوباره وارد حساب شوید.');
-                }
-                if (in_array($errorCode, ['RENEWAL_UNSUPPORTED', 'RENEWAL_PERMISSION_REQUIRED'], true)) {
-                    error_log("Core wallet renewal configuration error for service $id ($errorCode)");
-                    throw new \DomainException('تغییر تنظیم تمدید خودکار فعلاً در دسترس نیست. با پشتیبانی تماس بگیرید.');
-                }
-                throw new \DomainException('تغییر تمدید خودکار توسط کیف پول تأیید نشد. دوباره تلاش کنید.');
             }
             $this->db->update('vn_services', ['auto_renew' => (int)$enabled,
                 'auto_renew_limit_irr' => $enabled ? $amount : null], 'id = ?', [$id]);

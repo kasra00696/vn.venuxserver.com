@@ -55,6 +55,27 @@ final class SchemaMigrations
                 21 => fn() => $this->ensureColumns('vn_module_servers', ['port_speed_mbps' => 'INT UNSIGNED NULL']),
                 22 => fn() => $this->ensureColumns('vn_module_servers', ['anti_ddos' => 'TINYINT(1) NULL']),
                 23 => $this->serviceResizes(...),
+                24 => function (): void {
+                    $this->ensureColumns('vn_invoices', ['wallet_reference' => 'VARCHAR(100) NULL']);
+                    $this->pdo->exec("CREATE TABLE IF NOT EXISTS vn_wallet_receipts (
+                        reference_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+                        transaction_id BIGINT UNSIGNED NOT NULL UNIQUE,
+                        user_id BIGINT UNSIGNED NOT NULL,
+                        direction ENUM('deposit','withdraw') NOT NULL,
+                        amount_irr BIGINT UNSIGNED NOT NULL,
+                        recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX (recorded_at)
+                    ) ENGINE=InnoDB");
+                    // Pre-System payouts have no replayable reference. Require manual reconciliation.
+                    foreach ([
+                        'vn_orders' => "delivery_state = 'refund_pending'",
+                        'vn_services' => "JSON_UNQUOTE(JSON_EXTRACT(cancellation, '$.state')) = 'pending'",
+                        'vn_service_resizes' => "status IN ('credit','reverse')",
+                    ] as $table => $where) {
+                        $this->ensureColumns($table, ['legacy_refund_hold' => 'TINYINT NOT NULL DEFAULT 0']);
+                        $this->pdo->exec("UPDATE $table SET legacy_refund_hold = 1 WHERE $where");
+                    }
+                },
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

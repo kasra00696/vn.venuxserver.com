@@ -16,6 +16,7 @@ putenv('VNSERVER_ADMIN_TOTP_1');
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_SERVER['REQUEST_URI'] = '/';
 define('VENUX_CORE_URL', 'http://127.0.0.1:34928');
+putenv('VENUX_SYSTEM_API_KEY=vns_' . str_repeat('a', 64));
 define('VENUX_API_SECRET', 'fixture');
 require dirname(__DIR__) . '/core/bootstrap.php';
 function check(bool $ok, string $message): void
@@ -62,7 +63,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 23) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 24) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -93,8 +94,37 @@ $sessions->forgetCurrent();
 $_SESSION = [];
 check(!$sessions->activeFor(7), 'signing out removes the current browser from the list');
 $http = new VenuxCoreBridge();
+$testConfig = sys_get_temp_dir() . '/vn-config-' . bin2hex(random_bytes(6));
+mkdir($testConfig, 0700);
+$originalConfig = getenv('VNSERVER_CONFIG_DIR');
+putenv('VNSERVER_CONFIG_DIR=' . $testConfig);
+try {
+    $fixtureKey = getenv('VENUX_SYSTEM_API_KEY');
+    check($http->acceptsSystemKey($fixtureKey) && !$http->acceptsSystemKey('invalid')
+        && \VnServer\Core\SystemKey::save('vns_' . str_repeat('b', 64))
+        && \VnServer\Core\SystemKey::save($fixtureKey) && !\VnServer\Core\SystemKey::save('invalid')
+        && \VnServer\Core\SystemKey::read() === $fixtureKey, 'Rotate a local System key and preserve it on invalid input');
+} finally {
+    putenv('VNSERVER_CONFIG_DIR=' . $originalConfig);
+    if (is_file($testConfig . '/system_key.local.php')) unlink($testConfig . '/system_key.local.php');
+    rmdir($testConfig);
+}
 check((new RenewalPayment($db, $http))->status(['invoice_number'=>'INV-REN-LOCAL',
     'amount_irr'=>100000, 'core_invoice_num'=>'expired'], true) === 'expired_unpaid', 'Core expiry verification HTTP contract');
+check($http->balance(7) === 1000000 && $http->history(7, true)['success']
+    && $http->history(7, false)['success'], 'System API scopes and user histories');
+$receipt = $http->transfer('withdraw', 7, 100000, 'lost');
+$retry = $http->transfer('withdraw', 7, 100000, 'lost');
+check(!$receipt['success'] && $retry['success'] && $retry['status'] === 'posted'
+    && !$http->transfer('withdraw', 8, 100000, 'lost')['success']
+    && !$http->transfer('deposit', 7, 100000, 'lost')['success']
+    && !$http->transfer('withdraw', 7, 200000, 'lost')['success'], 'Recover lost response and reject mismatched receipts');
+check($http->refundServiceInvoice('fixture', 7, 50000) && $http->refundServiceInvoice('fixture', 7, 50000)
+    && !$http->refundServiceInvoice('fixture', 7, 60000), 'Stable refund reference prevents duplicate credit');
+check($http->createInvoice(100000, 'test', '/callback', 'missing-response', 7)['success']
+    && !$http->createInvoice(100000, 'test', '/callback', 'ambiguous', 7)['success']
+    && !$http->createInvoice(120000, 'test', '/callback', 'missing-response', 7)['success'],
+    'Recover an invoice after lost create response and block ambiguous or mismatched orders');
 $bridge = new TestBridge();
 $engine = new PricingEngine();
 $product = ['module' => 'retired_fixture', 'name' => 'demo', 'slug' => 'demo', 'price_monthly_irr' => 100010,
@@ -140,6 +170,27 @@ check($delivery->confirmCallback($order, 'late') && $delivery->recordPayment($id
     && $db->fetchColumn('SELECT delivery_state FROM vn_orders WHERE id = ?', [$id]) === 'review', 'late payment held for review once');
 $baseService = ['user_id'=>7, 'product_id'=>$product['id'], 'specs'=>'{"cpu":1}', 'hostname'=>'example.test',
     'next_due_date'=>date('Y-m-d'), 'is_recurring'=>1, 'status'=>'active'];
+$walletDelivery = new OrderDelivery($db, $http);
+$walletId = $db->insert('vn_orders', [
+    'order_number'=>'ORD-WALLET-TEST','user_id'=>7,'product_id'=>$product['id'],'specs'=>'{}',
+    'product_snapshot'=>'{}','subtotal_irr'=>100000,'total_amount_irr'=>100000,'payment_method'=>'wallet',
+    'delivery_state'=>'issuing','reservation_until'=>$db->fetchColumn('SELECT NOW() + INTERVAL 10 MINUTE'),
+]);
+check(!$walletDelivery->recordPayment($walletId) && $walletDelivery->walletPayment($walletId) === 'paid'
+    && $walletDelivery->walletPayment($walletId) !== 'paid'
+    && (int)$db->fetchColumn("SELECT COUNT(*) FROM vn_invoices WHERE order_id = ? AND payment_method = 'wallet' AND status = 'paid'", [$walletId]) === 1,
+    'Wallet checkout requires a verified receipt and records a single payment');
+$walletService = $db->insert('vn_services', ['module'=>'manual','auto_renew'=>1,'auto_renew_limit_irr'=>100000] + $baseService);
+$walletInvoice = $db->insert('vn_invoices', ['type'=>'renewal','invoice_number'=>'INV-WALLET-TEST','amount_irr'=>100000,
+    'description'=>'test','due_date'=>date('Y-m-d'),'user_id'=>7,'service_id'=>$walletService]);
+$walletRenewal = new RenewalPayment($db, $http);
+check($walletRenewal->payFromWallet($walletService, $walletInvoice, 1)
+    && !$walletRenewal->payFromWallet($walletService, $walletInvoice, 1)
+    && $db->fetchColumn("SELECT status FROM vn_invoices WHERE id = ?", [$walletInvoice]) === 'paid',
+    'Automatic renewal persists intent and confirms the System receipt without user token');
+$db->query('DELETE FROM vn_invoices WHERE id = ? OR order_id = ?', [$walletInvoice, $walletId]);
+$db->delete('vn_services', 'id = ?', [$walletService]);
+$db->delete('vn_orders', 'id = ?', [$walletId]);
 $serviceId = $db->insert('vn_services', ['module'=>'manual'] + $baseService);
 $service = fn($id) => $db->fetchOne('SELECT * FROM vn_services WHERE id = ?', [$id]);
 $invoiceId = $db->insert('vn_invoices', ['type'=>'renewal','invoice_number'=>'INV-REN-TEST','amount_irr'=>100000,

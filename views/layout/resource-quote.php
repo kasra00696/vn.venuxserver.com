@@ -69,7 +69,7 @@ $fixedNetwork = count($network['options']) === 1;
       <?php foreach (['cpu_model' => 'مدل پردازنده', 'ram_type' => 'نوع رم'] as $key => $title): ?>
         <div><dt><?= $title ?></dt><dd dir="auto" data-hardware="<?= $key ?>"><?= htmlspecialchars($baseProduct[$key] ?? '—') ?></dd></div>
       <?php endforeach; ?>
-      <div><dt>نوع دیسک</dt><dd data-summary-disk><?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$diskType] ?? '—' ?></dd></div>
+      <div><dt>نوع دیسک</dt><dd data-summary-disk><?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$diskType ?? ''] ?? '—' ?></dd></div>
       <div><dt>محافظت Anti-DDoS</dt><dd><?= \VnServer\Core\ModuleRegistry::antiDdosLabel($baseProduct) ?></dd></div>
       <?php if ($portSpeed = \VnServer\Core\ModuleRegistry::PORT_SPEEDS[$baseProduct['port_speed_mbps'] ?? 0] ?? null): ?>
         <div><dt>سرعت پورت شبکه</dt><dd><bdi><?= $portSpeed ?></bdi></dd></div>

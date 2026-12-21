@@ -138,7 +138,7 @@ final class ServiceCancellation
     {
         $invoice = $this->db->fetchOne("SELECT i.* FROM vn_orders o JOIN vn_invoices i ON i.order_id = o.id
             AND i.user_id = o.user_id AND i.type = 'new_service' AND i.status = 'paid'
-            WHERE o.id = ? AND o.status = 'cancelled' AND o.delivery_state = 'refund_pending'", [$id]);
+            WHERE o.id = ? AND o.legacy_refund_hold = 0 AND o.status = 'cancelled' AND o.delivery_state = 'refund_pending'", [$id]);
         if (!$invoice || !$this->bridge->refundServiceInvoice($invoice['core_invoice_num'], (int)$invoice['user_id'], (int)$invoice['amount_irr'])) {
             $this->db->query("UPDATE vn_orders SET updated_at = NOW() WHERE id = ? AND delivery_state = 'refund_pending'", [$id]);
             return false;
@@ -238,10 +238,10 @@ final class ServiceCancellation
     public function settle(int $id): bool
     {
         $service = $this->db->fetchOne("SELECT user_id, cancellation FROM vn_services
-            WHERE id = ? AND status = 'terminated'", [$id]);
+            WHERE id = ? AND legacy_refund_hold = 0 AND status = 'terminated'", [$id]);
         $record = json_decode($service['cancellation'] ?? '', true);
         if (($record['state'] ?? '') !== 'pending') return false;
-        // Core serializes refunds per invoice. A timeout can safely replay the same amounts.
+        // Each part has a deterministic System reference. A timeout can safely replay the same amounts.
         foreach ($record['parts'] as $part) {
             if (!$part['reference'] || !$this->bridge->refundServiceInvoice(
                 $part['reference'], (int)$service['user_id'], (int)$part['amount']

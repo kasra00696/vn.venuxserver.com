@@ -82,7 +82,7 @@ final class ServiceResize
                 $number = 'INV-RSZ-' . $key;
                 $description = "تغییر منابع سرویس #$id";
                 $result = $this->bridge->createInvoice($amount, $description, VNSERVER_BASE_URL . '/order/callback',
-                    $number, $token, $user, $number);
+                    $number, $user, $number);
                 $ref = $result['invoice']['invoice_num'] ?? '';
                 if (empty($result['success']) || !is_string($ref) || !preg_match('/^INV-[a-f0-9]{32}$/D', $ref)) {
                     throw new DomainException('صدور فاکتور انجام نشد. دوباره تلاش کنید.');
@@ -159,7 +159,7 @@ final class ServiceResize
             $id = $this->db->fetchColumn('SELECT service_id FROM vn_service_resizes WHERE id = ?', [$request]);
             $this->db->fetchOne('SELECT id FROM vn_services WHERE id = ? FOR UPDATE', [$id]);
             $row = $this->db->fetchOne('SELECT * FROM vn_service_resizes WHERE id = ? FOR UPDATE', [$request]);
-            if (!$row || !in_array($row['status'], ['awaiting','credit','reverse'], true)) return;
+            if (!$row || $row['legacy_refund_hold'] || !in_array($row['status'], ['awaiting','credit','reverse'], true)) return;
             $user = (int)$row['user_id'];
             $quote = json_decode($row['quote'], true, 512, JSON_THROW_ON_ERROR);
             $invoice = $this->db->fetchOne('SELECT * FROM vn_invoices WHERE id = ? FOR UPDATE', [$row['invoice_id']]);
