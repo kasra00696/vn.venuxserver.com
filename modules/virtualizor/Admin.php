@@ -30,7 +30,7 @@ final class Admin
             'ram_mb'          => (int)($_POST['virt_ram_mb'] ?? 4096),
             'swap_mb'         => (int)($_POST['virt_swap_mb'] ?? 0),
             'space_gb'        => (int)($_POST['virt_space_gb'] ?? 50),
-            'bandwidth_gb'    => (int)($_POST['virt_bandwidth_gb'] ?? 5000),
+            'bandwidth_gb'    => (int)($custom ? ($previousConfig['bandwidth_gb'] ?? 5000) : ($_POST['virt_bandwidth_gb'] ?? 5000)),
             'speed_mbps'      => (int)($previousConfig['speed_mbps'] ?? 1000),
             'ips'             => (int)($_POST['virt_ips'] ?? 1),
             'vnc'             => !empty($_POST['virt_vnc']) ? 1 : 0,

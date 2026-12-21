@@ -456,7 +456,7 @@ if (isset($installed['virtualizor'])) {
     $standaloneGroup = $db->insert('vn_product_groups', [
         'name' => 'Group with no plans', 'slug' => 'standalone-fixture', 'module' => 'virtualizor',
         'server_id' => $standaloneNode, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
-        'custom_settings' => '{"bounds":{"cpu":{"default":3}},"module_overrides":{"swap_mb":512,"storage_nvme":"fixture-storage","max_customer_ips":2,"speed_mbps":1000}}',
+        'custom_settings' => '{"bounds":{"cpu":{"default":3}},"module_overrides":{"swap_mb":512,"storage_nvme":"fixture-storage","max_customer_ips":2,"speed_mbps":1000,"bandwidth_gb":2000}}',
     ]);
     $db->query('DELETE FROM vn_schema_migrations WHERE version = 20');
     check($migrations->run() === [20], 'Migration enables direct custom orders for existing groups with no plans');
@@ -464,7 +464,8 @@ if (isset($installed['virtualizor'])) {
     $priorCredential = getenv('VNSERVER_CREDENTIAL_KEY');
     putenv('VNSERVER_CREDENTIAL_KEY=' . base64_encode(random_bytes(32)));
     $savedForm = $_POST;
-    $_POST = ['virt_type' => 'kvm', 'virt_ips' => '1', 'virt_max_customer_ips' => '2', 'virt_storage' => 'fixture-storage'];
+    $_POST = ['id' => $standaloneGroup, 'virt_type' => 'kvm', 'virt_ips' => '1', 'virt_max_customer_ips' => '2',
+        'virt_storage' => 'fixture-storage', 'virt_bandwidth_gb' => '100'];
     $groupConfig = new ReflectionMethod(\VnServer\Controllers\Admin\ProductController::class, 'groupDeliveryConfig');
     $configured = $groupConfig->invoke(new \VnServer\Controllers\Admin\ProductController(), 'virtualizor', $standaloneNode);
     $_POST = $savedForm;
@@ -473,6 +474,9 @@ if (isset($installed['virtualizor'])) {
         && !str_contains($products, 'name="virt_speed_mbps"')
         && str_contains($products, 'group-virt_storage') && !str_contains($products, 'group-virt_cores'),
         'Shared Virtualizor admin form validates the OS and storage without a fixed resource plan');
+    check($configured['bandwidth_gb'] === 2000 && str_contains($products, 'id="virt_bandwidth_gb"')
+        && !str_contains($products, 'id="group-virt_bandwidth_gb"'),
+        'Bandwidth is editable on fixed plans only and saving custom settings preserves the existing cap');
     $standaloneProducts = $catalog->customProducts($standaloneGroup);
     check(count($standaloneProducts) === 1 && !$catalog->isReady($standaloneProducts[0])
         && $standaloneProducts[0]['server_id'] === $standaloneNode, 'Direct custom identity is stable and cannot be sold as a fixed plan');
