@@ -800,30 +800,26 @@ class PterodactylModule extends BaseServiceModule
     {
         $node = (int)($service['module_server_id'] ?? 0);
         $identifier = $service['server_identifier'] ?? '';
-        if ($node < 1 || $service['status'] !== 'active' || !preg_match('/^[a-z0-9-]{8,36}$/iD', $identifier)) {
+        if (($service['status'] ?? '') !== 'active' || !preg_match('/^[a-z0-9-]{8,36}$/iD', $identifier)) {
             return null;
         }
-        $origin = (string)$this->db->fetchColumn(
+        $origin = $node > 0 ? (string)$this->db->fetchColumn(
             'SELECT setting_value FROM vn_settings WHERE setting_key = ?', ['ptero_panel_url_' . $node]
-        );
-        if ($origin === '') {
-            $origin = $this->panelUrl;
-        }
-        return self::validPanelOrigin($origin) ? rtrim($origin, '/') . '/server/' . $identifier : null;
-    }
-
-    public function panelBridge(): PanelBridge
-    {
-        return new PanelBridge($this->panelUrl, $this->apiKey, $this->moduleConfig['client_api_key'] ?? '');
+        ) : '';
+        return self::validPanelOrigin($origin)
+            ? rtrim($origin, '/') . '/server/' . $identifier
+            : $this->clientPanelUrl($service);
     }
 
     public function getClientActions(array $serviceData): array
     {
-        $actions = [[
+        $url = $this->enduserPanelUrl($serviceData);
+        $actions = $url ? [[
             'label' => 'پنل اختصاصی',
             'type' => 'link',
-            'url' => '/client/services/' . (int)$serviceData['id'] . '?tab=panel',
-        ]];
+            'url' => $url,
+            'target' => '_blank',
+        ]] : [];
         if (!empty($this->moduleConfig['client_api_key'])) {
             $actions[] = ['action' => 'start', 'type' => 'button', 'icon' => 'play', 'label' => 'روشن کردن'];
             $actions[] = ['action' => 'restart', 'type' => 'button', 'icon' => 'rotate-cw', 'label' => 'راه‌اندازی مجدد'];

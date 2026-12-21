@@ -93,22 +93,12 @@ if ($path === '/api/application/servers' && $_SERVER['REQUEST_METHOD'] === 'POST
     echo json_encode(['attributes' => $_SESSION['game']]);
     exit;
 }
-if (str_starts_with($path, '/api/client/servers/abcd0701') && !empty($_SESSION['game'])) {
-    if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer ptlc_test') {
-        http_response_code(403);
-    } elseif ($path === '/api/client/servers/abcd0701/files/contents' && $_GET['file'] === 'eula.txt') {
-        echo 'eula=false';
-    } else {
-        echo json_encode(['attributes' => $_SESSION['game'], 'meta' => ['is_server_owner' => true]]);
-    }
-    exit;
-}
 if (str_starts_with($path, '/api/application/servers/external/') && !empty($_SESSION['gameTest'])) {
     if (($_SESSION['game']['external_id'] ?? '') !== basename($path)) {
         http_response_code(404);
         echo '{}';
     } else {
-        echo json_encode(['attributes' => $_SESSION['game'] + ['container' => ['environment' => ['PASSWORD' => 'private-secret']]]]);
+        echo json_encode(['attributes' => $_SESSION['game']]);
     }
     exit;
 }

@@ -2,7 +2,6 @@
 namespace VnServer\Modules\Pterodactyl;
 
 use VnServer\Core\BaseServiceModule;
-use VnServer\Core\Router;
 
 final class ServicePage extends \VnServer\Core\ServicePage
 {
@@ -10,45 +9,31 @@ final class ServicePage extends \VnServer\Core\ServicePage
     {
         $serviceId = (int)$service['id'];
         $isPterodactyl = true;
-        $panelUrl = $moduleInstance instanceof PterodactylModule && $service['status'] === 'active'
-            ? $moduleInstance->clientPanelUrl($service) : null;
-        $panelTab = $isPterodactyl && ($_GET['tab'] ?? '') === 'panel';
-        $embeddedPanelUrl = $panelTab && $panelUrl && (int)$service['user_id'] === $userId
+        $panelUrl = $moduleInstance instanceof PterodactylModule && (int)$service['user_id'] === $userId
             ? $moduleInstance->enduserPanelUrl($service) : null;
-        $generatedPassword = null;
-        if ($isPterodactyl) {
-            header('Cache-Control: no-store');
-            if (!$panelTab) {
-                $issued = $_SESSION['ptero_password_once'][$serviceId] ?? [];
-                unset($_SESSION['ptero_password_once'][$serviceId]);
-                if (($issued['user'] ?? null) === $userId && ($issued['expires'] ?? 0) >= time()) {
-                    $generatedPassword = $issued['value'];
-                }
-            }
+        header('Cache-Control: no-store');
+        if ($panelUrl && ($_GET['tab'] ?? '') === 'panel') {
+            header('Referrer-Policy: no-referrer');
+            header('Location: ' . $panelUrl, true, 302);
+            exit;
         }
-        return compact('panelUrl', 'panelTab', 'generatedPassword', 'isPterodactyl') + [
-            'embeddedPanelUrl' => $embeddedPanelUrl,
+
+        $generatedPassword = null;
+        $issued = $_SESSION['ptero_password_once'][$serviceId] ?? [];
+        unset($_SESSION['ptero_password_once'][$serviceId]);
+        if (($issued['user'] ?? null) === $userId && ($issued['expires'] ?? 0) >= time()) {
+            $generatedPassword = $issued['value'];
+        }
+        return compact('panelUrl', 'generatedPassword', 'isPterodactyl') + [
             'moduleView' => __DIR__ . '/service_tabs.php',
             'accessView' => __DIR__ . '/service_access.php',
-            'showOverview' => !$panelTab,
+            'showOverview' => true,
         ];
     }
 
     public function action(BaseServiceModule $moduleInstance, array $service, int $userId, string $action): void
     {
         $serviceId = (int)$service['id'];
-        if ($action === 'panel' && $moduleInstance instanceof PterodactylModule) {
-            header('Cache-Control: no-store');
-            session_write_close();
-            if ((int)$service['user_id'] !== $userId) Router::json([], 403);
-            try {
-                Router::json($moduleInstance->panelBridge()->request($service, $_POST));
-            } catch (\InvalidArgumentException $error) {
-                Router::json(['status' => 403]);
-            } catch (\Throwable $error) {
-                Router::json(['status' => 502]);
-            }
-        }
         if ($action === 'panel-password' && $moduleInstance instanceof PterodactylModule) {
             $back = '/client/services/' . $serviceId;
             $generated = ($_POST['password_mode'] ?? '') === 'random';

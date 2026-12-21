@@ -1,38 +1,13 @@
-  <?php if ($isPterodactyl): ?>
-    <nav aria-label="بخش‌های مدیریت سرویس" class="grid grid-cols-2 gap-1 p-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] sm:inline-grid">
-      <?php foreach ([$servicePath => 'اطلاعات سرویس', $servicePath . '?tab=panel' => 'پنل اختصاصی'] as $url => $label): ?>
-        <?php $selected = $panelTab === str_contains($url, '?tab=panel'); ?>
-        <a href="<?= htmlspecialchars($url, ENT_QUOTES) ?>" <?= $selected ? 'aria-current="page"' : '' ?>
-          class="inline-flex min-h-11 items-center justify-center rounded-xl border px-4 py-2.5 text-center text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 <?= $selected ? 'border-cyan-400/40 bg-cyan-400/15 text-[var(--accent-vivid)]' : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]' ?>">
-          <?= htmlspecialchars($label) ?>
-        </a>
-      <?php endforeach; ?>
-    </nav>
-  <?php endif; ?>
-<?php if ($panelTab): ?>
-  <section class="space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-base font-bold">پنل اختصاصی</h2>
-      <?php if ($panelUrl): ?>
-        <a href="<?= htmlspecialchars($embeddedPanelUrl ?? $panelUrl, ENT_QUOTES) ?>" target="_blank" rel="noopener noreferrer"
-           class="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-bold">باز کردن در تب جدید</a>
-      <?php endif; ?>
-    </div>
-    <?php if ($embeddedPanelUrl): ?>
-      <iframe src="<?= htmlspecialchars($embeddedPanelUrl, ENT_QUOTES) ?>" title="پنل اختصاصی سرور" referrerpolicy="no-referrer"
-        sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads allow-modals"
-        allow="fullscreen" style="display:block;width:100%;height:max(80vh,760px)"
-        class="rounded-xl border border-[var(--border-subtle)]"></iframe>
-    <?php elseif ($panelUrl): ?>
-      <p id="game-notice" class="text-sm text-[var(--text-muted)]" role="status">در حال بارگذاری پنل اختصاصی…</p>
-      <iframe id="game-panel" title="پنل اختصاصی سرور" referrerpolicy="no-referrer"
-        sandbox="allow-scripts allow-modals" style="display:block;width:100%;height:max(80vh,760px)"
-        class="rounded-xl border border-[var(--border-subtle)]"
-        data-endpoint="<?= $servicePath ?>/action/panel" data-token="<?= htmlspecialchars(\VnServer\Core\Csrf::token(), ENT_QUOTES) ?>"
-        data-id="<?= htmlspecialchars($service['server_identifier'], ENT_QUOTES) ?>"></iframe>
-      <script src="/assets/pterodactyl-host.js?v=1" defer></script>
-    <?php else: ?>
-      <p class="text-sm text-[var(--text-muted)]">پنل این سرویس در دسترس نیست.</p>
-    <?php endif; ?>
-  </section>
+<?php if ($panelUrl): ?>
+  <nav aria-label="بخش‌های مدیریت سرویس" class="grid grid-cols-2 gap-1 p-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] sm:inline-grid">
+    <a href="<?= htmlspecialchars($servicePath, ENT_QUOTES) ?>" aria-current="page"
+       class="inline-flex min-h-11 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-400/15 px-4 py-2.5 text-xs font-bold text-[var(--accent-vivid)]">اطلاعات سرویس</a>
+    <a href="<?= htmlspecialchars($panelUrl, ENT_QUOTES) ?>" target="_blank" rel="noopener noreferrer"
+       class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]">
+      پنل اختصاصی
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 3h7v7M21 3 10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+      </svg>
+    </a>
+  </nav>
 <?php endif; ?>

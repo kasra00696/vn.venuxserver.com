@@ -99,7 +99,7 @@ require_once __DIR__ . '/layout/header.php';
     <div class="flex flex-wrap gap-2.5">
       <?php foreach ($clientActions as $act): ?>
         <?php if ($act['type'] === 'link'): ?>
-          <a href="<?= htmlspecialchars($act['url']) ?>" target="<?= $act['target'] ?? '_self' ?>" class="px-4 py-2 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm transition-opacity">
+          <a href="<?= htmlspecialchars($act['url']) ?>" target="<?= $act['target'] ?? '_self' ?>" rel="noopener noreferrer" class="px-4 py-2 rounded-2xl bg-[var(--accent-vivid)] text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm transition-opacity">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
             <span><?= htmlspecialchars($act['label']) ?></span>
           </a>
