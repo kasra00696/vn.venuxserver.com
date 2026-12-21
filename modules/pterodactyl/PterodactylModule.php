@@ -19,11 +19,13 @@ class PterodactylModule extends BaseServiceModule
     public const HTTP_PORT = '443';
     public const HTTPS_PORT = '443';
     public const KEY_LABEL = 'کلید اختصاصی اپلیکیشن پتروداکتیل';
-    public const SECRET_LABEL = 'تکرار کلید یا توکن ثانویه';
+    public const SECRET_LABEL = 'کلید Client API پنل اختصاصی (ptlc_)';
 
     public static function connect(array $target, array $config): ?static
     {
-        $config['client_api_key'] = getenv('VNSERVER_PTERODACTYL_CLIENT_KEY_' . (int)$target['id']) ?: '';
+        $secret = $target['api_secret'] ?? '';
+        $config['client_api_key'] = getenv('VNSERVER_PTERODACTYL_CLIENT_KEY_' . (int)$target['id'])
+            ?: (str_starts_with($secret, 'ptlc_') ? $secret : '');
         return new static($config);
     }
 
@@ -808,6 +810,11 @@ class PterodactylModule extends BaseServiceModule
             $origin = $this->panelUrl;
         }
         return self::validPanelOrigin($origin) ? rtrim($origin, '/') . '/server/' . $identifier : null;
+    }
+
+    public function panelBridge(): PanelBridge
+    {
+        return new PanelBridge($this->panelUrl, $this->apiKey, $this->moduleConfig['client_api_key'] ?? '');
     }
 
     public function getClientActions(array $serviceData): array

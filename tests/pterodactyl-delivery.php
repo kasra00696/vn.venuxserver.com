@@ -67,7 +67,7 @@ $login = json_decode($active['module_data'], true);
 (static function () use ($db, $active, $driver, $login) {
     $page = new \VnServer\Modules\Pterodactyl\ServicePage($db);
     $servicePath = '/client/services/' . $active['id'];
-    $moduleData = $login;
+    $service = $active;
     $clientActions = $driver->getClientActions($active);
     $before = $_GET;
     $_GET['tab'] = 'panel';
@@ -78,7 +78,23 @@ $login = json_decode($active['module_data'], true);
     $html = ob_get_clean();
     check(!$showOverview && $clientActions[0]['url'] === $servicePath . '?tab=panel'
         && str_contains($html, 'href="' . $servicePath . '?tab=panel" aria-current="page"')
-        && !str_contains($html, '<iframe') && !str_contains($html, '4,096 MB'), 'HTTP API alone never embeds insecure content');
+        && str_contains($html, 'id="game-panel"') && str_contains($html, 'sandbox="allow-scripts allow-modals"')
+        && !str_contains($html, '<iframe src="http:'), 'HTTP API uses the isolated local panel');
+    $preview = $driver->panelBridge()->request($active, []);
+    check($preview['needsClient'] && $preview['body']['attributes']['identifier'] === 'abcd0701'
+        && !str_contains(json_encode($preview), 'private-secret'), 'Panel preview excludes Application secrets');
+    $bridge = new \VnServer\Modules\Pterodactyl\PanelBridge('http://127.0.0.1:34928', 'fixture', 'ptlc_test');
+    $panel = $bridge->request($active, []);
+    check($panel['status'] === 200 && !$panel['body']['meta']['is_server_owner']
+        && !str_contains(json_encode($panel), 'ptlc_test'), 'Panel limits permissions and keeps the key on the server');
+    check($bridge->request($active, ['path' => 'files/contents', 'query' => 'file=eula.txt'])['body'] === 'eula=false',
+        'Panel reads actual plain text through the scoped client API');
+    foreach (['../other/files/list', 'websocket', 'users/1', 'files/write'] as $path) {
+        try {
+            $bridge->request($active, ['path' => $path]);
+            throw new RuntimeException("Unexpected operation $path");
+        } catch (InvalidArgumentException $expected) {}
+    }
     foreach (['http://panel.example.test', 'https://x@y.test', 'https://panel.test/a', 'https://panel.test?x=1'] as $bad) {
         check(!$driver::validPanelOrigin($bad), 'Reject unsafe panel origin');
     }

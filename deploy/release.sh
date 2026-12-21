@@ -75,6 +75,9 @@ rollback() {
 }
 
 # Migrations are additive. Keep the previous application usable on a failed publish.
+if [[ -f modules/pterodactyl/PterodactylModule.php ]]; then
+    bash deploy/pterodactyl-ui.sh "$state" "$dest/assets"
+fi
 if [[ -f modules/virtualizor/VirtualizorModule.php ]]; then
     "$php_bin" deploy/virtualizor-ui.php "$state" "$dest/assets"
 fi

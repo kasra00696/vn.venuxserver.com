@@ -144,6 +144,15 @@ final class Admin
         if ($httpCode === 200) {
             $success = true;
             $message = 'اتصال به پتروداکتیل با موفقیت تایید شد.';
+            if (str_starts_with($apiSecret, 'ptlc_')) {
+                curl_setopt($ch, CURLOPT_URL, "{$scheme}{$hostname}:{$port}/api/client/account");
+                curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $apiSecret, 'Accept: application/json']);
+                $account = json_decode((string)curl_exec($ch), true);
+                $success = curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200 && !empty($account['attributes']['id']);
+                $latency = round((microtime(true) - $startTime) * 1000);
+                $message = $success ? 'اتصال به هر دو API مدیریت و کاربر تأیید شد.'
+                    : 'اتصال مدیریت برقرار است اما کلید Client API تأیید نشد.';
+            }
         } elseif ($httpCode === 401 || $httpCode === 403) {
             $message = 'کلید Application API پتروداکتیل نامعتبر است (HTTP ' . $httpCode . ').';
         } else {

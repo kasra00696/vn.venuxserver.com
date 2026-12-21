@@ -37,6 +37,18 @@ final class ServicePage extends \VnServer\Core\ServicePage
     public function action(BaseServiceModule $moduleInstance, array $service, int $userId, string $action): void
     {
         $serviceId = (int)$service['id'];
+        if ($action === 'panel' && $moduleInstance instanceof PterodactylModule) {
+            header('Cache-Control: no-store');
+            session_write_close();
+            if ((int)$service['user_id'] !== $userId) Router::json([], 403);
+            try {
+                Router::json($moduleInstance->panelBridge()->request($service, $_POST));
+            } catch (\InvalidArgumentException $error) {
+                Router::json(['status' => 403]);
+            } catch (\Throwable $error) {
+                Router::json(['status' => 502]);
+            }
+        }
         if ($action === 'panel-password' && $moduleInstance instanceof PterodactylModule) {
             $back = '/client/services/' . $serviceId;
             $generated = ($_POST['password_mode'] ?? '') === 'random';

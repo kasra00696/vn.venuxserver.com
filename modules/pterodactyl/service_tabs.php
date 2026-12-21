@@ -24,7 +24,13 @@
         allow="fullscreen" style="display:block;width:100%;height:max(80vh,760px)"
         class="rounded-xl border border-[var(--border-subtle)]"></iframe>
     <?php elseif ($panelUrl): ?>
-      <p class="text-sm text-[var(--text-muted)]">برای نمایش پنل در این صفحه، آدرس امن پنل باید توسط مدیر تنظیم شود. اتصال مستقیم فعلی از نوع HTTP است و رمزگذاری نمی‌شود.</p>
+      <p id="game-notice" class="text-sm text-[var(--text-muted)]" role="status">در حال بارگذاری پنل اختصاصی…</p>
+      <iframe id="game-panel" title="پنل اختصاصی سرور" referrerpolicy="no-referrer"
+        sandbox="allow-scripts allow-modals" style="display:block;width:100%;height:max(80vh,760px)"
+        class="rounded-xl border border-[var(--border-subtle)]"
+        data-endpoint="<?= $servicePath ?>/action/panel" data-token="<?= htmlspecialchars(\VnServer\Core\Csrf::token(), ENT_QUOTES) ?>"
+        data-id="<?= htmlspecialchars($service['server_identifier'], ENT_QUOTES) ?>"></iframe>
+      <script src="/assets/pterodactyl-host.js?v=1" defer></script>
     <?php else: ?>
       <p class="text-sm text-[var(--text-muted)]">پنل این سرویس در دسترس نیست.</p>
     <?php endif; ?>

@@ -146,7 +146,8 @@ unset($_SESSION['flash_error']);
         <label for="srv-panel-origin" class="block font-bold">آدرس HTTPS پنل کاربر (اختیاری)</label>
         <input type="url" name="panel_origin" id="srv-panel-origin" class="panel-field w-full" dir="ltr"
                placeholder="https://panel.example.com" maxlength="265">
-        <p class="text-xs text-[var(--text-muted)]">دامنهٔ امن همین پنل را بدون مسیر وارد کنید. مسیر هر سرور خودکار اضافه می‌شود. در صورت خالی بودن، آدرس اتصال در حالت HTTPS استفاده می‌شود. پنل باید اجازهٔ نمایش در سایت را بدهد.</p>
+        <p class="text-xs text-[var(--text-muted)]">برای پنل HTTP این کادر را خالی بگذارید تا رابط روی ونوکس اجرا شود. برای کنسول و فایل‌ها، کلید Client API با دسترسی به سرورهای مربوط را در کادر بالا وارد کنید. ارتباط ونوکس با پنل HTTP رمزگذاری نمی‌شود.</p>
+        <p class="text-xs text-[var(--text-muted)]">برای نمایش مستقیم، دامنهٔ HTTPS همین پنل را بدون مسیر وارد کنید. پنل باید اجازهٔ نمایش داخل ونوکس را بدهد.</p>
       </div>
 
       <!-- Live Test Result Box -->
