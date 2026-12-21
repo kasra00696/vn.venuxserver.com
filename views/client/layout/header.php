@@ -82,6 +82,7 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
   <link rel="stylesheet" href="/assets/venux-controls.css?v=20261220-1">
   <link rel="stylesheet" href="/assets/panel-type-radius.css?v=4">
+  <?php if (!empty($storePage)): ?><link rel="stylesheet" href="/assets/css/store.css?v=1"><?php endif; ?>
   <?php if (!empty($showTicketChat)): ?><link rel="stylesheet" href="/assets/ticket-chat.css"><?php endif; ?>
   <?php if (!empty($showServerAccess)): ?><link rel="stylesheet" href="/assets/css/server-access.css?v=20261220-1"><?php endif; ?>
   <?php if (isset($ticketTopbarTitle)): ?><link rel="stylesheet" href="/assets/css/client-tickets.css"><?php endif; ?>

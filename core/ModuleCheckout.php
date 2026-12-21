@@ -25,6 +25,10 @@ class ModuleCheckout
     public function quote(array $product, array &$priceData, string $selectedOs = ''): array { return []; }
     public function ready(): bool { return true; }
     public function portCount(array $product): ?int { return null; }
+    public function storeNetwork(array $product): array
+    {
+        return ['ports' => $this->portCount($product), 'speed_mbps' => $product['port_speed_mbps'] ?? null];
+    }
     public function serverName(string $name, array $product): string { return $name; }
     public function operatingSystem(array $product, string $hostname): array { return [null, null]; }
 }

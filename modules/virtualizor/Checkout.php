@@ -6,6 +6,15 @@ final class Checkout extends \VnServer\Core\ModuleCheckout
     public const NEEDS_EMAIL = true;
     private ?array $osCatalog = null;
 
+    public function storeNetwork(array $product): array
+    {
+        $config = json_decode($product['module_config'] ?? '{}', true) ?: [];
+        return [
+            'speed_mbps' => $product['port_speed_mbps'] ?? $config['speed_mbps'] ?? null,
+            'bandwidth_gb' => (int)($config['bandwidth_gb'] ?? 0),
+        ];
+    }
+
     public function ready(): bool
     {
         return \VnServer\Core\ServiceCredentials::available();

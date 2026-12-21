@@ -4,6 +4,7 @@ namespace VnServer\Controllers\Client;
 
 use VnServer\Core\PricingEngine;
 use VnServer\Core\CustomBuild;
+use VnServer\Core\ModuleCheckout;
 use VnServer\Core\SalesCatalog;
 
 final class StoreController extends ClientController
@@ -68,6 +69,7 @@ final class StoreController extends ClientController
                 continue;
             }
             $products[$index]['store_price'] = $price;
+            $products[$index]['store_network'] = ModuleCheckout::for($product['module'], $this->db)->storeNetwork($product);
         }
 
         $customOrderUrl = !empty($activeGroup['allow_custom_specs'])
