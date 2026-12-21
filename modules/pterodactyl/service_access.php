@@ -49,6 +49,9 @@
             <section aria-labelledby="ptero-account-title" class="rounded-2xl border border-slate-700 bg-slate-900/90 p-4 sm:p-5 space-y-4 text-slate-300">
               <h4 id="ptero-account-title" class="text-sm font-bold text-white">ورود به پنل Pterodactyl</h4>
               <?php $panelUsername = $moduleData['ptero_username'] ?? $service['user_email'] ?? ''; ?>
+              <?php if (!empty($moduleData['panel_login_only'])): ?>
+                <p class="text-amber-300">ایمیل شما قبلاً در پنل ثبت شده است. برای این سرویس با نام کاربری زیر وارد شوید و رمز را همین‌جا تنظیم کنید. بازیابی ایمیلی برای این حساب جداگانه فعال نیست.</p>
+              <?php endif; ?>
               <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950/50 p-3">
                 <div class="min-w-0 space-y-1">
                   <span class="block text-slate-400">ایمیل یا نام کاربری</span>

@@ -5,6 +5,11 @@ if (PHP_SAPI !== 'cli' || !isset($gameProduct, $db, $delivery)) exit(2);
 $registry = new ModuleRegistry($db);
 $target = $registry->target($gameProduct);
 $driver = $registry->driver($target);
+$resolveOwner = new ReflectionMethod($driver, 'getOrCreatePterodactylUser');
+$resolve = static fn(int $id, string $email) => $resolveOwner->invoke($driver, ['user_id' => $id, 'product' => ['customer_email' => $email]]);
+check(!isset($resolve(81, 'rejected@example.test')['user_id']), 'Unrelated email search results cannot bypass validation');
+check($resolve(82, 'race@example.test')['panel_login_only'] === false, 'Concurrent owner creation recovers by external ID');
+check($resolve(83, 'unique@example.test')['panel_login_only'], 'Unique validation rule confirms an email conflict');
 $gameAdmin = $registry->admin('pterodactyl');
 check(str_contains($products, 'group-ptero_default_variables') && str_contains($products, 'ptero_default_variables')
     && !str_contains($products, 'group-ptero_cpu_limit'), 'Shared group module form keeps delivery options while sourcing CPU from the customer');
@@ -58,6 +63,9 @@ $db->update('vn_orders', $patch, 'id = ?', [$gameOrder]);
 check($delivery->deliver($gameOrder) === (int)$pending['id'] && !$delivery->deliver($gameOrder),
     'Corrected Pterodactyl group delivers the same service exactly once');
 $active = $db->fetchOne('SELECT * FROM vn_services WHERE order_id = ?', [$gameOrder]);
+$login = json_decode($active['module_data'], true);
+check($login['panel_login_only'] && $login['ptero_username'] === 'venux_7',
+    'Duplicate email creates an isolated account and reuses it on delivery retry');
 check($active['status'] === 'active' && $active['ip_address'] === '192.0.2.1'
     && json_decode($active['module_data'], true)['port'] === 25565, 'Primary allocation is confirmed before activation');
 $recovery = ['delivery_state' => 'queued'];

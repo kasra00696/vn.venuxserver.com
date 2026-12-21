@@ -41,8 +41,33 @@ if ($path === '/api/application/locations/6') {
     echo json_encode(['attributes' => ['id' => 6]]);
     exit;
 }
-if ($path === '/api/application/users/external/venux-user-7') {
-    echo json_encode(['attributes' => ['id' => 17, 'external_id' => 'venux-user-7', 'username' => 'fixture']]);
+if (str_starts_with($path, '/api/application/users/external/')) {
+    $owner = $_SESSION['owners'][basename($path)] ?? null;
+    if (!$owner) http_response_code(404);
+    echo json_encode(['attributes' => $owner]);
+    exit;
+}
+if ($path === '/api/application/users') {
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        echo json_encode(['data' => [['attributes' => ['id' => 99, 'email' => 'fixture@example.test', 'root_admin' => true]]]]);
+        exit;
+    }
+    $request = json_decode(file_get_contents('php://input'), true);
+    $key = $request['external_id'];
+    $owner = ['id' => 17, 'external_id' => $key, 'username' => $request['username'],
+        'email' => $request['email'], 'root_admin' => false];
+    if ($request['email'] === 'race@example.test') {
+        $_SESSION['owners'][$key] = $owner;
+    }
+    if (isset($_SESSION['owners'][$key]) || !str_ends_with($request['email'], '@venux.invalid')) {
+        http_response_code(422);
+        $meta = ['source_field' => 'email'];
+        if ($request['email'] === 'unique@example.test') $meta['rule'] = 'unique';
+        echo json_encode(['errors' => [['meta' => $meta]]]);
+        exit;
+    }
+    $_SESSION['owners'][$key] = $owner;
+    echo json_encode(['attributes' => $owner]);
     exit;
 }
 if ($path === '/api/application/servers' && $_SERVER['REQUEST_METHOD'] === 'POST') {

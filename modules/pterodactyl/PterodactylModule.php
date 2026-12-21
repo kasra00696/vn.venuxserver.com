@@ -506,6 +506,7 @@ class PterodactylModule extends BaseServiceModule
             'connection_address'    => $primaryIp && $primaryPort ? "{$primaryIp}:{$primaryPort}" : null,
             'panel_url'             => $this->panelUrl . "/server/{$identifier}",
             'ptero_username'        => $pteroUsername,
+            'panel_login_only'      => $pteroUser['panel_login_only'],
         ];
 
         $this->logServiceAction(
@@ -836,33 +837,86 @@ class PterodactylModule extends BaseServiceModule
         return ['success' => $success, 'message' => $message];
     }
 
+    private function panelOwner(array $user, string $externalId): array
+    {
+        if (($user['external_id'] ?? '') !== $externalId || (int)($user['id'] ?? 0) <= 0
+            || empty($user['username']) || ($user['root_admin'] ?? true) !== false) {
+            return ['message' => 'شناسه یا سطح دسترسی مالک در Pterodactyl برای تحویل سرویس معتبر نیست.'];
+        }
+        return [
+            'user_id' => (int)$user['id'],
+            'username' => $user['username'],
+            'panel_login_only' => str_ends_with($user['email'] ?? '', '@venux.invalid'),
+        ];
+    }
+
+    private function emailInUse(array $errors, string $url, array $headers, string $email): bool
+    {
+        foreach ($errors as $error) {
+            $field = $error['source']['field'] ?? $error['meta']['source_field'] ?? $error['source']['pointer'] ?? '';
+            if ($field !== 'email') {
+                continue;
+            }
+            if (strcasecmp($error['meta']['rule'] ?? '', 'unique') === 0) {
+                return true;
+            }
+            $query = http_build_query(['filter' => ['email' => $email]]);
+            $matches = $this->callPanelApi('GET', "$url?$query", $headers, null, 8)['data'] ?? [];
+            foreach ($matches as $match) {
+                if (strcasecmp($match['attributes']['email'] ?? '', $email) === 0) {
+                    return true;
+                }
+            }
+            break;
+        }
+        return false;
+    }
+
     private function getOrCreatePterodactylUser(array $serviceData): array
     {
         $userId = (int)$serviceData['user_id'];
-        $email = $serviceData['product']['customer_email'] ?? '';
-        if (!$userId || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $email = trim($serviceData['product']['customer_email'] ?? '');
+        if ($userId <= 0 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return ['message' => 'ایمیل معتبر مالک در تنظیمات ثبت‌شدهٔ سفارش وجود ندارد.'];
         }
         $externalId = 'venux-user-' . $userId;
         $url = $this->panelUrl . '/api/application/users';
         $headers = ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json', 'Content-Type: application/json'];
         $existing = $this->callPanelApi('GET', "$url/external/$externalId", $headers, null, 25, $diagnostic)['attributes'] ?? [];
-        if (($existing['external_id'] ?? '') === $externalId && !empty($existing['id'])) {
-            return ['user_id' => $existing['id'], 'username' => $existing['username']];
+        if ($existing) {
+            return $this->panelOwner($existing, $externalId);
         }
         if ($diagnostic['http'] !== 404) {
             return ['message' => $this->describeProvisionFailure('استعلام مالک', $diagnostic)];
         }
-        $created = $this->callPanelApi('POST', $url, $headers, [
+        $payload = [
             'external_id' => $externalId,
             'email' => $email,
             'username' => 'venux_' . $userId,
             'first_name' => 'Venux',
             'last_name' => 'Client',
             'password' => bin2hex(random_bytes(24)),
-        ], 25, $diagnostic)['attributes'] ?? [];
-        return ($created['external_id'] ?? '') === $externalId && !empty($created['id'])
-            ? ['user_id' => $created['id'], 'username' => $created['username']]
+        ];
+        $created = $this->callPanelApi('POST', $url, $headers, $payload, 25, $diagnostic)['attributes'] ?? [];
+        if (in_array($diagnostic['http'], [409, 422], true)) {
+            // A concurrent order may have just created our owner.
+            $existing = $this->callPanelApi('GET', "$url/external/$externalId", $headers, null, 8, $lookup)['attributes'] ?? [];
+            if ($existing) {
+                return $this->panelOwner($existing, $externalId);
+            }
+            if ($lookup['http'] !== 404) {
+                return ['message' => $this->describeProvisionFailure('بررسی دوبارهٔ مالک', $lookup)];
+            }
+            if ($this->emailInUse($diagnostic['errors'] ?? [], $url, $headers, $email)) {
+                // Never grant access to an unrelated account or send resets to a guessed alias.
+                $payload['email'] = $externalId . '-' . bin2hex(random_bytes(12)) . '@venux.invalid';
+                $created = $this->callPanelApi('POST', $url, $headers, $payload, 25, $diagnostic)['attributes'] ?? [];
+                if (!$created) {
+                    return ['message' => $this->describeProvisionFailure('ساخت حساب جداگانه پس از تأیید ایمیل تکراری', $diagnostic)];
+                }
+            }
+        }
+        return $created ? $this->panelOwner($created, $externalId)
             : ['message' => $this->describeProvisionFailure('ساخت حساب مالک', $diagnostic)];
     }
 
