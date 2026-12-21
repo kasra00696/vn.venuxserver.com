@@ -62,7 +62,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 21) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 22) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -235,14 +235,14 @@ $quotes = new OrderQuote($engine);
 
 if (isset($installed['pterodactyl'])) {
     $node = $db->insert('vn_module_servers', [
-        'cpu_model' => 'Game CPU', 'ram_type' => 'DDR5 ECC', 'custom_disk_type' => 'nvme',
+        'cpu_model' => 'Game CPU', 'ram_type' => 'DDR5 ECC', 'custom_disk_type' => 'nvme', 'anti_ddos' => 1,
         'name' => 'Custom fixture', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
         'port' => 34928, 'is_ssl' => 0,
         'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
     ]);
     $newerNode = $db->insert('vn_module_servers', [
         'name' => 'Other active server', 'module' => 'pterodactyl', 'hostname' => '127.0.0.1',
-        'cpu_model' => 'Auto CPU', 'ram_type' => 'DDR4', 'custom_disk_type' => 'ssd',
+        'cpu_model' => 'Auto CPU', 'ram_type' => 'DDR4', 'custom_disk_type' => 'ssd', 'anti_ddos' => 0,
         'api_key' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
     ]);
     $group = $db->insert('vn_product_groups', [
@@ -259,6 +259,7 @@ if (isset($installed['pterodactyl'])) {
     $preset = $db->insert('vn_products', ['name' => 'Custom preset', 'slug' => 'custom-fixture-preset', 'server_id' => null] + $presetFields);
     $other = $db->insert('vn_products', ['name' => 'Other plan', 'slug' => 'custom-fixture-other'] + $presetFields);
     check($catalog->find($preset)['cpu_model'] === 'Auto CPU' && $catalog->find($other)['cpu_model'] === 'Game CPU'
+        && $catalog->find($preset)['anti_ddos'] === 0 && $catalog->find($other)['anti_ddos'] === 1
         && $engine->calculatePrice($preset)['specs']['disk_type'] === 'ssd',
         'Fixed products use their explicit or automatically resolved destination');
     $db->update('vn_product_groups', ['custom_preset_id' => $preset], 'id = ?', [$group]);
@@ -378,7 +379,7 @@ if (isset($installed['pterodactyl'])) {
     check($snapshot['server_id'] === $node && json_decode($snapshot['module_config'], true)['backups'] === 4,
         'Custom order retains selected server and applied module configuration');
     $orderedSpecs = json_decode($db->fetchColumn('SELECT specs FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
-    check($orderedSpecs['cpu_model'] === 'Game CPU' && $orderedSpecs['ram_type'] === 'DDR5 ECC',
+    check($orderedSpecs['cpu_model'] === 'Game CPU' && $orderedSpecs['ram_type'] === 'DDR5 ECC' && $orderedSpecs['anti_ddos'] === 1,
         'Custom order uses the selected server rather than group or preset labels');
     $db->update('vn_module_servers', ['cpu_model' => 'Changed CPU'], 'id = ?', [$node]);
     check(rejected($customOrder), 'A changed server model invalidates the previous hardware quote');

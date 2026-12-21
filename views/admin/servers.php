@@ -134,6 +134,14 @@ unset($_SESSION['flash_error']);
             <?php endforeach; ?>
           </select>
         </div>
+        <div class="space-y-1.5">
+          <label for="srv-anti-ddos" class="font-bold text-[var(--text-primary)] block">محافظت Anti-DDoS</label>
+          <select name="anti_ddos" id="srv-anti-ddos" class="panel-field w-full">
+            <?php foreach (ModuleRegistry::ANTI_DDOS_LABELS as $value => $label): ?>
+              <option value="<?= $value ?>"><?= $label ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -237,6 +245,7 @@ unset($_SESSION['flash_error']);
                   <?php $models = array_filter([
                       $srv['cpu_model'], $srv['ram_type'], ['ssd' => 'SSD', 'nvme' => 'NVMe'][$srv['custom_disk_type']] ?? null,
                       ModuleRegistry::PORT_SPEEDS[$srv['port_speed_mbps'] ?? 0] ?? null,
+                      'Anti-DDoS ' . ModuleRegistry::antiDdosLabel($srv),
                   ]); ?>
                   <?php if ($models): ?>
                     <bdi class="text-xs text-[var(--text-secondary)] block mt-1 break-words"><?= htmlspecialchars(implode(' · ', $models)) ?></bdi>
@@ -338,6 +347,7 @@ function openNewServerModal() {
   document.getElementById('srv-cpu_model').value = '';
   document.getElementById('srv-ram_type').value = '';
   document.getElementById('srv-port-speed').value = '';
+  document.getElementById('srv-anti-ddos').value = '';
   document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
   adjustDefaultPorts();
@@ -365,6 +375,7 @@ function editServer(srv) {
   document.getElementById('srv-cpu_model').value = srv.cpu_model || '';
   document.getElementById('srv-ram_type').value = srv.ram_type || '';
   document.getElementById('srv-port-speed').value = srv.port_speed_mbps ?? '';
+  document.getElementById('srv-anti-ddos').value = srv.anti_ddos ?? '';
   document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
   document.getElementById('srv-api-secret').required = false;

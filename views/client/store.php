@@ -82,6 +82,7 @@ $diskNames = ['ssd' => 'SSD', 'nvme' => 'NVMe'];
                 <dd><?= $network['bandwidth_gb'] === 0 ? 'نامحدود' : $number($network['bandwidth_gb']) . ' گیگابایت' ?></dd>
               </div>
             <?php endif; ?>
+            <div><dt>محافظت Anti-DDoS</dt><dd><?= ModuleRegistry::antiDdosLabel($p) ?></dd></div>
             <?php if ($speed): ?>
               <div><dt>سرعت پورت شبکه</dt><dd dir="ltr"><?= $speed ?></dd></div>
             <?php endif; ?>

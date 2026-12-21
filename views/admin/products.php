@@ -203,6 +203,7 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
                   <details class="catalog-specs">
                     <summary>مشخصات · <bdi>#<?= (int)$p['id'] ?></bdi></summary>
                     <bdi>/order/<?= $escape($p['slug']) ?></bdi><br>
+                    محافظت Anti-DDoS <?= \VnServer\Core\ModuleRegistry::antiDdosLabel($p) ?><br>
                     <?php if ($p['pricing_type'] === 'template' && !empty($p['template_name'])): ?>
                       الگوی قیمت‌گذاری <?= $escape($p['template_name']) ?><br>
                     <?php endif; ?>

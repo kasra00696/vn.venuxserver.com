@@ -40,7 +40,7 @@ final class ServiceController extends ClientController
 
         $service = $this->db->fetchOne("
             SELECT s.*, p.name as product_name, p.category, p.pricing_mode, p.module_config,
-                node.cpu_model, node.ram_type, node.custom_disk_type,
+                node.cpu_model, node.ram_type, node.custom_disk_type, node.anti_ddos,
                 p.is_onetime AS product_is_onetime, " . ServiceCancellation::POLICY_COLUMN . "
             FROM `vn_services` s
             JOIN `vn_products` p ON s.product_id = p.id

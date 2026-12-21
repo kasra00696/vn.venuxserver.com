@@ -112,6 +112,15 @@ final class ServerController extends AdminController
         }
 
         $hardware = [];
+        if (array_key_exists('anti_ddos', $_POST)) {
+            $protection = $_POST['anti_ddos'];
+            if (!is_string($protection) || !isset(ModuleRegistry::ANTI_DDOS_LABELS[$protection])) {
+                $_SESSION['flash_error'] = 'وضعیت Anti-DDoS معتبر نیست.';
+                header('Location: /' . $this->adminSlug . '/servers', true, 303);
+                exit;
+            }
+            $hardware['anti_ddos'] = $protection === '' ? null : (int)$protection;
+        }
         $speed = $_POST['port_speed_mbps'] ?? '';
         if ($speed !== '' && (!is_string($speed) || !isset(ModuleRegistry::PORT_SPEEDS[$speed]))) {
             $_SESSION['flash_error'] = 'سرعت پورت شبکه را از گزینه‌های موجود انتخاب کنید.';

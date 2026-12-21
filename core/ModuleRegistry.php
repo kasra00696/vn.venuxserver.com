@@ -118,7 +118,14 @@ final class ModuleRegistry
         AND node.id = COALESCE(p.server_id, (SELECT MAX(n.id) FROM vn_module_servers n
             WHERE n.module = p.module AND n.status = 'active')) ";
 
-    public const HARDWARE_COLUMNS = 'node.cpu_model, node.ram_type, node.custom_disk_type AS disk_type, node.port_speed_mbps';
+    public const HARDWARE_COLUMNS = 'node.cpu_model, node.ram_type, node.custom_disk_type AS disk_type, node.port_speed_mbps, node.anti_ddos';
+    public const ANTI_DDOS_LABELS = ['' => 'مشخص نشده', 1 => 'دارد', 0 => 'ندارد'];
+
+    public static function antiDdosLabel(array $specs): string
+    {
+        return self::ANTI_DDOS_LABELS[$specs['anti_ddos'] ?? ''] ?? self::ANTI_DDOS_LABELS[''];
+    }
+
     public const PORT_SPEEDS = [1000 => '1 Gbps', 10000 => '10 Gbps', 100 => '100 Mbps'];
 
     public static function hardware(?array $server): array
@@ -127,6 +134,7 @@ final class ModuleRegistry
             'cpu_model' => $server['cpu_model'] ?? null,
             'ram_type' => $server['ram_type'] ?? null,
             'disk_type' => $server['custom_disk_type'] ?? null,
+            'anti_ddos' => isset($server['anti_ddos']) ? (int)$server['anti_ddos'] : null,
         ] + (isset($server['port_speed_mbps']) ? ['port_speed_mbps' => (int)$server['port_speed_mbps']] : []);
     }
 

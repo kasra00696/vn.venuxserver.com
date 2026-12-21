@@ -116,6 +116,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
             <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
               <span class="text-[var(--text-muted)] block mb-1"><?= htmlspecialchars($network['label'] ?? ($portCount !== null ? 'تعداد پورت' : 'آدرس اختصاصی IPv4')) ?>:</span>
               <span class="font-bold text-[var(--text-primary)] font-mono text-sm"><?= (int)($network ? $specs[$network['field']] : ($portCount ?? $specs['ips'])) ?> عدد</span>
+              <span class="text-[var(--text-muted)] block mt-1">محافظت Anti-DDoS <b><?= \VnServer\Core\ModuleRegistry::antiDdosLabel($product) ?></b></span>
               <?php if ($portSpeed = \VnServer\Core\ModuleRegistry::PORT_SPEEDS[$product['port_speed_mbps'] ?? 0] ?? null): ?>
                 <span class="text-[var(--text-muted)] block mt-1">سرعت پورت شبکه <bdi><?= $portSpeed ?></bdi></span>
               <?php endif; ?>

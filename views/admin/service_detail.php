@@ -219,6 +219,7 @@ require __DIR__ . '/layout/header.php';
           <div><dt><?= $title ?></dt><dd><bdi><?= $escape($specs[$key] ?? '—') ?></bdi></dd></div>
         <?php endforeach; ?>
         <div><dt>مدل پردازنده</dt><dd><bdi><?= $escape($specs['cpu_model'] ?? '—') ?></bdi></dd></div>
+        <div><dt>محافظت Anti-DDoS</dt><dd><?= \VnServer\Core\ModuleRegistry::antiDdosLabel($specs) ?></dd></div>
         <?php if ($portSpeed = \VnServer\Core\ModuleRegistry::PORT_SPEEDS[$specs['port_speed_mbps'] ?? 0] ?? null): ?>
           <div><dt>سرعت پورت شبکه</dt><dd><bdi><?= $portSpeed ?></bdi></dd></div>
         <?php endif; ?>
