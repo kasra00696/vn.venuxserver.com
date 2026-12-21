@@ -47,12 +47,14 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
       </p>
     </div>
 
+    <?php if ($isFreeOrder): ?>
     <div class="flex items-center gap-2">
-      <span class="px-3 py-1.5 rounded-2xl text-xs font-bold <?= $isFreeOrder ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30' ?> flex items-center gap-1.5">
-        <span class="w-2 h-2 rounded-full <?= $isFreeOrder ? 'bg-emerald-400 animate-pulse' : 'bg-cyan-400 animate-pulse' ?>"></span>
-        <span><?= $isFreeOrder ? ($appliedCoupon !== '' ? 'رایگان با کد تخفیف' : 'پلن هدیه و رایگان') : 'پردازش تحویل خودکار' ?></span>
+      <span class="px-3 py-1.5 rounded-2xl text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span><?= $appliedCoupon !== '' ? 'رایگان با کد تخفیف' : 'پلن هدیه و رایگان' ?></span>
       </span>
     </div>
+    <?php endif; ?>
   </div>
 
   <?php if ($flashError): ?>
@@ -254,7 +256,7 @@ $billingCycles = \VnServer\Core\PricingEngine::BILLING_CYCLES;
               <?php if ($isFreeOrder): ?>
                 تکمیل نهایی و پردازش تحویل سرور (رایگان)
               <?php else: ?>
-                پرداخت از درگاه بانکی شاپرک و پردازش تحویل
+                پرداخت
               <?php endif; ?>
             </span>
           </button>
