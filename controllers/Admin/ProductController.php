@@ -266,7 +266,6 @@ final class ProductController extends AdminController
             'module_config'        => !empty($moduleConfig) ? json_encode($moduleConfig, JSON_UNESCAPED_UNICODE) : null,
             'features'             => !empty($features) ? json_encode(array_values($features), JSON_UNESCAPED_UNICODE) : null,
             'description'          => $description,
-            'sort_order'           => (int)($_POST['sort_order'] ?? 0),
             'is_active'            => isset($_POST['is_active']) ? 1 : 0
         ];
 
@@ -278,6 +277,9 @@ final class ProductController extends AdminController
                 }
                 $_SESSION['flash_success'] = "پلن '{$name}' با موفقیت ویرایش شد.";
             } else {
+                $data['sort_order'] = (int)$this->db->fetchColumn(
+                    'SELECT MAX(sort_order) FROM vn_products WHERE archived_at IS NULL AND custom_only = 0'
+                );
                 $this->db->insert('vn_products', $data);
                 $_SESSION['flash_success'] = "پلن جدید '{$name}' با موفقیت ایجاد گردید.";
             }
@@ -299,28 +301,39 @@ final class ProductController extends AdminController
 
     public function reorderProducts(): void
     {
+        $this->reorder(false);
+    }
+
+    public function reorderGroups(): void
+    {
+        $this->reorder(true);
+    }
+
+    private function reorder(bool $groups): void
+    {
         $this->requireAdminAuth();
         $move = $_POST['move'] ?? '';
         $query = http_build_query(['page' => (new PageWindow($_GET['page'] ?? null))->number] + $this->productFilters());
-        $redirect = '/' . $this->adminSlug . '/products?' . $query . '#product-list';
+        $redirect = '/' . $this->adminSlug . '/products?' . $query . ($groups ? '#product-groups' : '#product-list');
+        $table = $groups ? 'vn_product_groups' : 'vn_products';
+        $where = $groups ? '' : 'WHERE archived_at IS NULL AND custom_only = 0';
 
         if (!is_string($move) || !preg_match('/\A([1-9][0-9]{0,9}):([1-9][0-9]{0,9}):(before|after)\z/', $move, $parts)
             || $parts[1] === $parts[2]) {
-            $_SESSION['flash_error'] = 'جابه‌جایی محصول معتبر نیست.';
+            $_SESSION['flash_error'] = 'جابه‌جایی معتبر نیست.';
             header('Location: ' . $redirect, true, 303);
             return;
         }
 
         try {
             $this->db->beginTransaction();
-            $rows = $this->db->fetchAll('SELECT id, sort_order FROM vn_products
-                WHERE archived_at IS NULL AND custom_only = 0 ORDER BY sort_order, id FOR UPDATE');
+            $rows = $this->db->fetchAll("SELECT id, sort_order FROM $table $where ORDER BY sort_order, id FOR UPDATE");
             $current = array_map('intval', array_column($rows, 'id'));
             $id = (int)$parts[1];
             $anchor = (int)$parts[2];
             $from = array_search($id, $current, true);
             if ($from === false || !in_array($anchor, $current, true)) {
-                throw new \DomainException('یکی از محصولات دیگر در فهرست نیست. صفحه را دوباره بررسی کنید.');
+                throw new \DomainException('یکی از موارد دیگر در فهرست نیست. صفحه را دوباره بررسی کنید.');
             }
 
             $ordered = $current;
@@ -331,12 +344,12 @@ final class ProductController extends AdminController
                 $ranks = array_column($rows, 'sort_order', 'id');
                 foreach ($ordered as $rank => $productId) {
                     if ((int)$ranks[$productId] !== $rank) {
-                        $this->db->update('vn_products', ['sort_order' => $rank], 'id = ?', [$productId]);
+                        $this->db->update($table, ['sort_order' => $rank], 'id = ?', [$productId]);
                     }
                 }
             }
             $this->db->commit();
-            $_SESSION['flash_success'] = 'ترتیب محصولات ذخیره شد.';
+            $_SESSION['flash_success'] = $groups ? 'ترتیب گروه‌ها ذخیره شد.' : 'ترتیب محصولات ذخیره شد.';
         } catch (\DomainException $error) {
             $this->db->rollBack();
             $_SESSION['flash_error'] = $error->getMessage();
@@ -344,8 +357,8 @@ final class ProductController extends AdminController
             if ($this->db->getPdo()->inTransaction()) {
                 $this->db->rollBack();
             }
-            error_log('Product reorder failed: SQLSTATE ' . $error->getCode());
-            $_SESSION['flash_error'] = 'ذخیرهٔ ترتیب محصولات انجام نشد. دوباره تلاش کنید.';
+            error_log("Reorder for $table failed: SQLSTATE " . $error->getCode());
+            $_SESSION['flash_error'] = 'ذخیرهٔ ترتیب انجام نشد. دوباره تلاش کنید.';
         }
 
         header('Location: ' . $redirect, true, 303);
@@ -445,7 +458,6 @@ final class ProductController extends AdminController
         $headline    = trim($_POST['headline'] ?? '');
         $description = trim($_POST['description'] ?? '');
         $icon        = trim($_POST['icon'] ?? 'server');
-        $sortOrder   = (int)($_POST['sort_order'] ?? 0);
         $isActive    = isset($_POST['is_active']) ? 1 : 0;
         $allowCustom = !empty($_POST['allow_custom_specs']);
         $customCancelPolicy = $_POST['custom_cancel_policy'] ?? '';
@@ -507,7 +519,6 @@ final class ProductController extends AdminController
             'module'                     => $module,
             'server_id'                  => $serverId,
             'icon'                       => $icon,
-            'sort_order'                 => $sortOrder,
             'is_active'                  => $isActive
         ];
 
@@ -521,6 +532,7 @@ final class ProductController extends AdminController
                 $this->db->fetchOne('SELECT id FROM vn_products WHERE slug = ? AND custom_only = 1 FOR UPDATE', [':custom-group:' . $id]);
                 $this->db->update('vn_product_groups', $data, 'id = ?', [$id]);
             } else {
+                $data['sort_order'] = (int)$this->db->fetchColumn('SELECT MAX(sort_order) FROM vn_product_groups');
                 $id = $this->db->insert('vn_product_groups', $data);
             }
             SalesCatalog::syncGroupProducts($this->db->getPdo(), $id);

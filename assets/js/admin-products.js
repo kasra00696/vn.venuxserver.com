@@ -50,7 +50,6 @@ function openNewGroupModal() {
   document.getElementById('group_custom_cancel_policy').value = '';
   loadGroupCustomSettings({});
   refreshGroupCustomFields();
-  document.getElementById('group_sort_order').value = '0';
   document.getElementById('group_is_active').checked = true;
   document.getElementById('group-modal-title').innerText = 'ایجاد گروه محصول جدید';
   showGroupModal();
@@ -86,7 +85,6 @@ function editGroup(g) {
   refreshGroupCustomFields();
   const config = typeof g.custom_delivery_config === 'string' ? JSON.parse(g.custom_delivery_config) : (g.custom_delivery_config || {});
   document.getElementById('group-module-config-' + g.module)?.dispatchEvent(new CustomEvent('module-config', {detail: config}));
-  document.getElementById('group_sort_order').value = g.sort_order || 0;
   document.getElementById('group_is_active').checked = !!parseInt(g.is_active);
 
   document.getElementById('group-modal-title').innerText = 'ویرایش گروه: ' + g.name;
@@ -390,7 +388,6 @@ function editProduct(p) {
   document.getElementById('prod_ram').value = p.default_ram_gb || 4;
   document.getElementById('prod_disk').value = p.default_disk_gb || 40;
   document.getElementById('prod_ips').value = p.default_ips || 1;
-  document.getElementById('prod_sort_order').value = p.sort_order || 0;
   document.getElementById('prod_is_active').checked = !!parseInt(p.is_active);
   document.getElementById('prod_cancel_policy').value = p.cancel_policy || 'admin';
 
@@ -567,10 +564,10 @@ function onModuleChange(mod) {
   }
 }
 
-const productReorderForm = document.getElementById('product-reorder-form');
-if (productReorderForm) {
-  const rows = document.getElementById('product-reorder-rows');
-  const dropInput = productReorderForm.querySelector('[data-product-drop]');
+for (const rows of document.querySelectorAll('[data-reorder-list]')) {
+  const form = document.getElementById(rows.dataset.reorderList);
+  if (!form) continue;
+  const dropInput = form.querySelector('[data-reorder-drop]');
   let draggedRow;
   let markedRow;
 
@@ -579,22 +576,27 @@ if (productReorderForm) {
     markedRow = null;
   }
 
-  function dropPosition(event, row) {
+  function dropSide(event, row) {
     const bounds = row.getBoundingClientRect();
-    return event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+    const horizontal = rows.hasAttribute('data-reorder-grid')
+      && getComputedStyle(rows).gridTemplateColumns.split(' ').length > 1;
+    if (horizontal) {
+      return event.clientX < bounds.left + bounds.width / 2 ? 'left' : 'right';
+    }
+    return event.clientY < bounds.top + bounds.height / 2 ? 'top' : 'bottom';
   }
 
   rows.addEventListener('dragstart', event => {
-    const grip = event.target.closest('[data-product-grip]');
+    const grip = event.target.closest('[data-reorder-grip]');
     if (!grip) return;
-    draggedRow = grip.closest('[data-product-id]');
+    draggedRow = grip.closest('[data-reorder-id]');
     event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', draggedRow.dataset.productId);
+    event.dataTransfer.setData('text/plain', draggedRow.dataset.reorderId);
     draggedRow.style.opacity = '0.55';
   });
 
   rows.addEventListener('dragover', event => {
-    const target = event.target.closest('[data-product-id]');
+    const target = event.target.closest('[data-reorder-id]');
     if (!draggedRow || !target || target === draggedRow) {
       clearDropMark();
       return;
@@ -603,8 +605,8 @@ if (productReorderForm) {
     event.dataTransfer.dropEffect = 'move';
     if (markedRow !== target) clearDropMark();
     markedRow = target;
-    const offset = dropPosition(event, target) === 'before' ? '2px' : '-2px';
-    target.style.boxShadow = `inset 0 ${offset} var(--accent-vivid)`;
+    const offset = {top: '0 2px', bottom: '0 -2px', left: '2px 0', right: '-2px 0'}[dropSide(event, target)];
+    target.style.boxShadow = `inset ${offset} var(--accent-vivid)`;
   });
 
   rows.addEventListener('dragleave', event => {
@@ -612,12 +614,16 @@ if (productReorderForm) {
   });
 
   rows.addEventListener('drop', event => {
-    const target = event.target.closest('[data-product-id]');
+    const target = event.target.closest('[data-reorder-id]');
     if (!draggedRow || !target || target === draggedRow) return;
     event.preventDefault();
+    const side = dropSide(event, target);
+    const start = getComputedStyle(rows).direction === 'rtl' ? 'right' : 'left';
+    const position = side === 'top' || side === start ? 'before' : 'after';
     dropInput.disabled = false;
-    dropInput.value = `${draggedRow.dataset.productId}:${target.dataset.productId}:${dropPosition(event, target)}`;
-    productReorderForm.requestSubmit();
+    dropInput.value = `${draggedRow.dataset.reorderId}:${target.dataset.reorderId}:${position}`;
+    form.requestSubmit();
+    dropInput.disabled = true;
   });
 
   rows.addEventListener('dragend', () => {

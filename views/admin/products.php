@@ -10,6 +10,7 @@ $pricingTemplates = $pricingTemplates ?? [];
 $productsPath = '/' . $adminSlug . '/products';
 $filterQuery = $filters ? '?' . http_build_query($filters) : '';
 $groupNames = array_column($groups, 'name', 'id');
+$reorderQuery = '?' . http_build_query(['page' => $page->number] + $filters);
 $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 ?>
 
@@ -81,7 +82,7 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
     </div>
   </div>
 
-  <div class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
+  <div id="product-groups" class="p-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm space-y-4">
     <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
       <div class="flex items-center gap-2">
         <div class="w-7 h-7 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
@@ -98,9 +99,15 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
         <button type="button" onclick="openNewGroupModal()" class="px-4 py-1.5 rounded-xl bg-[var(--accent-vivid)] text-white text-xs font-bold">ساخت اولین گروه</button>
       </div>
     <?php else: ?>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <?php foreach ($groups as $grp): ?>
-          <div class="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] transition-all space-y-3.5 flex flex-col justify-between">
+      <?php if (count($groups) > 1): ?>
+        <form id="group-reorder-form" method="post" action="<?= $escape($productsPath . '/groups/reorder' . $reorderQuery) ?>">
+          <?= \VnServer\Core\Csrf::field() ?>
+          <input type="hidden" name="move" data-reorder-drop disabled>
+        </form>
+      <?php endif; ?>
+      <div data-reorder-list="group-reorder-form" data-reorder-grid class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <?php foreach ($groups as $index => $grp): ?>
+          <div data-reorder-id="<?= (int)$grp['id'] ?>" class="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-vivid)] transition-all space-y-3.5 flex flex-col justify-between">
             <div class="space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2.5">
@@ -141,6 +148,14 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
             </div>
 
             <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <?php if (count($groups) > 1): ?>
+                <?php
+                $reorderForm = 'group-reorder-form';
+                $items = $groups;
+                $item = $grp;
+                require __DIR__ . '/partials/products/reorder-controls.php';
+                ?>
+              <?php endif; ?>
               <a href="<?= $escape($productsPath . '?group=' . (int)$grp['id'] . '#product-list') ?>"
                  <?= $groupFilter === (string)$grp['id'] ? 'aria-current="true"' : '' ?>
                  aria-label="مشاهدهٔ محصولات <?= $escape($grp['name']) ?>"
@@ -227,9 +242,9 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
       </p>
     <?php else: ?>
     <?php if (count($products) > 1): ?>
-      <form id="product-reorder-form" method="post" action="<?= $escape($productsPath . '/reorder?' . http_build_query(['page' => $page->number] + $filters)) ?>">
+      <form id="product-reorder-form" method="post" action="<?= $escape($productsPath . '/reorder' . $reorderQuery) ?>">
         <?= \VnServer\Core\Csrf::field() ?>
-        <input type="hidden" name="move" data-product-drop disabled>
+        <input type="hidden" name="move" data-reorder-drop disabled>
       </form>
     <?php endif; ?>
     <div class="overflow-x-auto">
@@ -247,21 +262,18 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
             <th role="columnheader" scope="col" class="pb-3 pl-2 text-left">عملیات</th>
           </tr>
         </thead>
-        <tbody id="product-reorder-rows" role="rowgroup" class="divide-y divide-[var(--border-subtle)]">
+        <tbody data-reorder-list="product-reorder-form" role="rowgroup" class="divide-y divide-[var(--border-subtle)]">
             <?php foreach ($products as $index => $p): ?>
-              <tr role="row" data-product-id="<?= (int)$p['id'] ?>" class="hover:bg-[var(--bg-surface)]/60 transition-colors">
+              <tr role="row" data-reorder-id="<?= (int)$p['id'] ?>" class="hover:bg-[var(--bg-surface)]/60 transition-colors">
                 <td role="cell" data-label="شناسه" class="py-3.5 pr-2 font-mono text-[var(--text-muted)] text-[11px]">
                   <div class="flex items-center gap-1">
                     <?php if (count($products) > 1): ?>
-                      <span draggable="true" data-product-grip title="برای تغییر ترتیب، این دستگیره را بکشید" class="items-center justify-center w-7 h-8 rounded-lg border border-[var(--border-subtle)]" aria-hidden="true">⠿</span>
-                      <?php foreach ([-1 => ['↑', 'before', 'بالا'], 1 => ['↓', 'after', 'پایین']] as $offset => [$symbol, $position, $direction]): ?>
-                        <?php $neighbor = $products[$index + $offset]['id'] ?? null; ?>
-                        <button type="submit" form="product-reorder-form" name="move" value="<?= (int)$p['id'] ?>:<?= (int)$neighbor ?>:<?= $position ?>"
-                                <?= $neighbor === null ? 'disabled' : '' ?>
-                                aria-label="<?= $escape('انتقال ' . $p['name'] . ' به ' . $direction) ?>"
-                                title="<?= $escape('انتقال به ' . $direction) ?>"
-                                class="w-7 h-8 rounded-lg border border-[var(--border-subtle)] hover:text-[var(--accent-vivid)]"><?= $symbol ?></button>
-                      <?php endforeach; ?>
+                      <?php
+                      $reorderForm = 'product-reorder-form';
+                      $items = $products;
+                      $item = $p;
+                      require __DIR__ . '/partials/products/reorder-controls.php';
+                      ?>
                     <?php endif; ?>
                     <span>#<?= (int)$p['id'] ?></span>
                   </div>
@@ -372,6 +384,6 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=14"></script>
+<script src="/assets/js/admin-products.js?v=15"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

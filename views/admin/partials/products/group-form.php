@@ -39,9 +39,6 @@ $activeRates = array_column(array_filter($rates, static fn($rate) => !empty($rat
         <div class="group-card">
           <h4>نمایش در فروشگاه</h4>
           <div class="group-grid">
-            <label for="group_sort_order">ترتیب نمایش
-              <input type="number" name="sort_order" id="group_sort_order" class="panel-field" value="0">
-            </label>
             <label class="group-toggle">
               <input type="checkbox" name="is_active" id="group_is_active" value="1" checked>
               گروه در فروشگاه نمایش داده شود

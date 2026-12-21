@@ -250,7 +250,7 @@ require dirname(__DIR__) . '/routes/client.php';
 require dirname(__DIR__) . '/routes/admin.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 check(str_contains($groupProducts, '/products/reorder?page=1&amp;group=' . $mainGroup)
-    && str_contains($groupProducts, 'data-product-grip'), 'product order controls are available on a filtered list');
+    && str_contains($groupProducts, 'data-reorder-grip'), 'product order controls are available on a filtered list');
 $_SERVER['REQUEST_METHOD'] = 'POST';
 $_SERVER['REQUEST_URI'] = '/admin/products/reorder?group=' . $mainGroup;
 $_GET = ['group' => (string)$mainGroup];
@@ -261,6 +261,10 @@ $_POST['move'] = "$mainOffering:$retiredProductId:before";
 unset($_SESSION['flash_success']);
 $router->dispatch();
 check(isset($_SESSION['flash_error']), 'product reorder rejects an archived drop target');
+$_SERVER['REQUEST_URI'] = '/admin/products/groups/reorder?group=' . $mainGroup;
+$_POST['move'] = "$otherGroup:$mainGroup:before";
+$router->dispatch();
+check(http_response_code() === 303 && isset($_SESSION['flash_success']), 'group reorder saves through the admin POST route');
 $_POST = [];
 $_SERVER['REQUEST_METHOD'] = 'GET';
 http_response_code(200);
@@ -268,6 +272,11 @@ $reorderedProducts = renderPage('/admin/products?group=' . $mainGroup, $router->
 check(strpos($reorderedProducts, '/order/second-offering') < strpos($reorderedProducts, '/order/main-offering')
     && array_column((new SalesCatalog($db))->groupProducts($mainGroup), 'id') === [$secondOffering, $mainOffering],
     'product order persists on reload and uses the same sort column as the sales catalog');
+check(str_contains($reorderedProducts, '/products/groups/reorder?page=1&amp;group=' . $mainGroup)
+    && strpos($reorderedProducts, 'data-reorder-id="' . $otherGroup . '"') < strpos($reorderedProducts, 'data-reorder-id="' . $mainGroup . '"')
+    && (int)$db->fetchColumn('SELECT sort_order FROM vn_product_groups WHERE id = ?', [$otherGroup])
+        < (int)$db->fetchColumn('SELECT sort_order FROM vn_product_groups WHERE id = ?', [$mainGroup])
+    && !str_contains($reorderedProducts, 'name="sort_order"'), 'group order persists and numeric sort inputs are absent');
 \VnServer\Core\ClientSessions::refreshCurrent();
 $_SERVER['REQUEST_METHOD'] = 'GET';
 foreach (['accounts', 'config', 'servers', 'rates', 'customers', 'departments', 'os-templates', 'news'] as $section) {

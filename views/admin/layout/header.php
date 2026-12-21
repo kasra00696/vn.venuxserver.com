@@ -119,7 +119,7 @@ try {
   <link rel="stylesheet" href="/assets/panel-forms.css?v=20261220-1">
   <link rel="stylesheet" href="/assets/ui-type.css?v=1">
   <link rel="stylesheet" href="/assets/venux-controls.css?v=20261220-1">
-  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=5">
+  <link rel="stylesheet" href="/assets/panel-type-radius.css?v=6">
   <?php if (!empty($serviceWorkspace)): ?><link rel="stylesheet" href="/assets/admin-services.css?v=3"><?php endif; ?>
   <?php if (isset($hasGroupBuilder)): ?><link rel="stylesheet" href="/assets/css/group-builder.css?v=2"><?php endif; ?>
   <?php if (!empty($showTicketChat)): ?><link rel="stylesheet" href="/assets/ticket-chat.css"><?php endif; ?>

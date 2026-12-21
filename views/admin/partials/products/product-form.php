@@ -239,10 +239,6 @@
             <span>پلن در سایت فعال و قابل سفارش باشد</span>
           </label>
 
-          <div class="flex items-center gap-2">
-            <label class="text-[11px] text-[var(--text-muted)] font-bold">ترتیب نمایش:</label>
-            <input type="number" name="sort_order" id="prod_sort_order" value="0" class="w-16 py-1 px-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono text-center">
-          </div>
         </div>
       </div>
 

@@ -28,6 +28,7 @@ $router->post('/admin/products/save', [Admin\ProductController::class, 'saveProd
 $router->post('/admin/products/reorder', [Admin\ProductController::class, 'reorderProducts']);
 $router->post('/admin/products/delete', [Admin\ProductController::class, 'deleteProduct']);
 $router->post('/admin/products/groups/save', [Admin\ProductController::class, 'saveGroup']);
+$router->post('/admin/products/groups/reorder', [Admin\ProductController::class, 'reorderGroups']);
 $router->post('/admin/products/groups/preview', [Admin\ProductController::class, 'previewGroup']);
 $router->post('/admin/products/groups/delete', [Admin\ProductController::class, 'deleteGroup']);
 $router->get('/admin/modules/{module}/{endpoint}', [Admin\ServerController::class, 'liveModuleData']);
