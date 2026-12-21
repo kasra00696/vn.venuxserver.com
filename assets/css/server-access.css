@@ -169,6 +169,29 @@
 .vn-access-status:not(:empty) { margin-block-start: 10px; }
 .vn-access-value[hidden], .vn-access-placeholder[hidden] { display: none; }
 
+.vn-ptero-notice {
+    padding: 10px 12px;
+    border-inline-start: 3px solid #d99016;
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+}
+.vn-ptero-button {
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 9px;
+    background: var(--bg-card);
+    color: var(--accent-vivid);
+    font-weight: 700;
+}
+.vn-ptero-button-primary {
+    background: var(--accent-vivid);
+    color: var(--button-ink);
+}
+.vn-ptero-button:hover:not(:disabled) { border-color: var(--accent-vivid); }
+.vn-ptero-button:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 2px; }
+
 @media (max-width: 640px) {
     .vn-access-row {
         grid-template-columns: minmax(0, 1fr) auto;
