@@ -125,6 +125,15 @@ unset($_SESSION['flash_error']);
           <label for="srv-ram_type" class="font-bold text-[var(--text-primary)] block">نوع حافظهٔ رم (RAM)</label>
           <input type="text" name="ram_type" id="srv-ram_type" maxlength="100" dir="auto" class="panel-field w-full" placeholder="DDR4 ECC">
         </div>
+        <div class="space-y-1.5">
+          <label for="srv-port-speed" class="font-bold text-[var(--text-primary)] block">سرعت پورت شبکه</label>
+          <select name="port_speed_mbps" id="srv-port-speed" class="panel-field w-full">
+            <option value="">تنظیم‌نشده</option>
+            <?php foreach (ModuleRegistry::PORT_SPEEDS as $speed => $label): ?>
+              <option value="<?= $speed ?>"><?= $label ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -225,7 +234,10 @@ unset($_SESSION['flash_error']);
                       </span>
                     <?php endif; ?>
                   </div>
-                  <?php $models = array_filter([$srv['cpu_model'], $srv['ram_type'], ['ssd' => 'SSD', 'nvme' => 'NVMe'][$srv['custom_disk_type']] ?? null]); ?>
+                  <?php $models = array_filter([
+                      $srv['cpu_model'], $srv['ram_type'], ['ssd' => 'SSD', 'nvme' => 'NVMe'][$srv['custom_disk_type']] ?? null,
+                      ModuleRegistry::PORT_SPEEDS[$srv['port_speed_mbps'] ?? 0] ?? null,
+                  ]); ?>
                   <?php if ($models): ?>
                     <bdi class="text-xs text-[var(--text-secondary)] block mt-1 break-words"><?= htmlspecialchars(implode(' · ', $models)) ?></bdi>
                   <?php endif; ?>
@@ -325,6 +337,7 @@ function openNewServerModal() {
   document.getElementById('srv-custom-disk-type').value = '';
   document.getElementById('srv-cpu_model').value = '';
   document.getElementById('srv-ram_type').value = '';
+  document.getElementById('srv-port-speed').value = '';
   document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
   adjustDefaultPorts();
@@ -351,6 +364,7 @@ function editServer(srv) {
   document.getElementById('srv-custom-disk-type').value = srv.custom_disk_type || '';
   document.getElementById('srv-cpu_model').value = srv.cpu_model || '';
   document.getElementById('srv-ram_type').value = srv.ram_type || '';
+  document.getElementById('srv-port-speed').value = srv.port_speed_mbps ?? '';
   document.getElementById('srv-api-key').value = '';
   document.getElementById('srv-api-secret').value = '';
   document.getElementById('srv-api-secret').required = false;

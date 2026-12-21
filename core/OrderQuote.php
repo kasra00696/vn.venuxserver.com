@@ -51,11 +51,7 @@ final class OrderQuote
         if (!PricingEngine::payable($price['total_irr'], $price['is_free'])) {
             throw new \DomainException('قیمت این دوره یا مبلغ پس از تخفیف قابل پرداخت نیست. دوره یا کد تخفیف را تغییر دهید.');
         }
-        $price['hardware'] = [
-            'cpu_model' => $product['cpu_model'] ?? null,
-            'ram_type' => $product['ram_type'] ?? null,
-            'disk_type' => $product['disk_type'] ?? null,
-        ];
+        $price['hardware'] = ModuleRegistry::hardware(['custom_disk_type' => $product['disk_type'] ?? null] + $product);
         return $price;
     }
 

@@ -324,7 +324,7 @@ class VirtualizorModule extends BaseServiceModule
             'bandwidth'    => $bandwidth,
             'num_ips'      => $ipsCount,
             'swap'         => (int)($productConfig['swap_mb'] ?? 0),
-            'speed'        => (int)($productConfig['speed_mbps'] ?? 0),
+            'speed'        => (int)($specs['port_speed_mbps'] ?? $productConfig['speed_mbps'] ?? 0),
             'cpu_percent'  => (int)($productConfig['cpu_percent'] ?? 100),
             'vnc'          => empty($productConfig['vnc']) ? 0 : 1,
             'virt'         => $virtType

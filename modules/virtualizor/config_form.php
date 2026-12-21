@@ -118,9 +118,10 @@
     </div>
   </div>
 
-  <!-- ۳. شبکه، ترافیک، آی‌پی و سرعت پورت -->
+  <!-- ۳. شبکه، ترافیک و آی‌پی -->
   <div class="p-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] space-y-3">
     <span class="text-xs font-bold text-sky-400 block">شبکه، ترافیک ماهانه و پهنای باند:</span>
+    <p class="text-[11px] text-[var(--text-muted)]">سرعت پورت شبکه از تنظیمات سرور مقصد دریافت می‌شود.</p>
 
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
       <div class="space-y-1">
@@ -141,15 +142,6 @@
         <label class="text-[11px] font-bold text-[var(--text-primary)] block">سقف ترافیک ماهانه (Bandwidth GB):</label>
         <input type="number" name="virt_bandwidth_gb" id="<?= $prefix ?>virt_bandwidth_gb" value="5000" min="0" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="5000">
         <span class="text-[9px] text-[var(--text-muted)] block">۰ برای نامحدود</span>
-      </div>
-
-      <div class="space-y-1">
-        <label class="text-[11px] font-bold text-[var(--text-primary)] block">سرعت پورت شبکه (Port Speed):</label>
-        <select name="virt_speed_mbps" id="<?= $prefix ?>virt_speed_mbps" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs">
-          <option value="1000" selected>1 Gbps (۱ گیگابیت اختصاصی)</option>
-          <option value="10000">10 Gbps (۱۰ گیگابیت فوق‌سریع)</option>
-          <option value="100">100 Mbps</option>
-        </select>
       </div>
 
       <div class="space-y-1">
@@ -406,7 +398,6 @@ function loadVirtualizorConfig(mcfg) {
   if (field('virt_max_customer_ips')) field('virt_max_customer_ips').value = mcfg.max_customer_ips ?? 8;
   if (mcfg.ips !== undefined) field('virt_ips').value = mcfg.ips;
   if (mcfg.bandwidth_gb !== undefined) field('virt_bandwidth_gb').value = mcfg.bandwidth_gb;
-  if (mcfg.speed_mbps !== undefined) field('virt_speed_mbps').value = mcfg.speed_mbps;
   if (mcfg.cpu_percent !== undefined) field('virt_cpu_percent').value = mcfg.cpu_percent;
   if (mcfg.vnc !== undefined) field('virt_vnc').checked = !!mcfg.vnc;
   if (mcfg.allow_reinstall !== undefined) field('virt_allow_reinstall').checked = !!mcfg.allow_reinstall;

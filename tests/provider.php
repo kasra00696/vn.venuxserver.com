@@ -121,7 +121,7 @@ if ($path === '/index.php') {
     if ($action === 'addvs' && ($_POST['hostname'] ?? '') === 'custom-virtualizor.example.test') {
         if ((int)$_POST['cores'] !== 2 || (int)$_POST['ram'] !== 4096 || (int)$_POST['space'] !== 40
             || (int)$_POST['num_ips'] !== 2 || (int)$_POST['osid'] !== 900 || (int)$_POST['swap'] !== 512
-            || ($_POST['storage'] ?? '') !== 'fixture-storage' || isset($_POST['plid'])) {
+            || (int)($_POST['speed'] ?? 0) !== 10000 || ($_POST['storage'] ?? '') !== 'fixture-storage' || isset($_POST['plid'])) {
             http_response_code(422);
             echo '{}';
             exit;

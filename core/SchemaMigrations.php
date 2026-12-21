@@ -52,6 +52,7 @@ final class SchemaMigrations
                     'cpu_model' => 'VARCHAR(100) NULL', 'ram_type' => 'VARCHAR(100) NULL',
                 ]),
                 20 => $this->independentCustomGroups(...),
+                21 => fn() => $this->ensureColumns('vn_module_servers', ['port_speed_mbps' => 'INT UNSIGNED NULL']),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

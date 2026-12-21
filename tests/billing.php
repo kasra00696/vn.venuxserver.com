@@ -62,7 +62,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 20) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 21) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -101,7 +101,8 @@ $product = ['module' => 'retired_fixture', 'name' => 'demo', 'slug' => 'demo', '
     'cpu_model' => 'Plan CPU', 'ram_type' => 'DDR5'];
 $product['id'] = $db->insert('vn_products', $product);
 $product['server_id'] = $db->insert('vn_module_servers', ['name' => 'test', 'module' => $product['module'],
-    'hostname' => '127.0.0.1', 'api_key' => 'fixture', 'max_accounts' => 1, 'cpu_model' => 'Node CPU', 'ram_type' => 'DDR4']);
+    'hostname' => '127.0.0.1', 'api_key' => 'fixture', 'max_accounts' => 1, 'cpu_model' => 'Node CPU', 'ram_type' => 'DDR4',
+    'port_speed_mbps' => 100]);
 check(!(new SalesCatalog($db))->isReady($product), 'removed module cannot be sold through another provider');
 $db->insert('vn_discounts', ['code' => 'SAVE', 'value' => 7, 'usage_limit' => 1]);
 foreach ([100000,100010,100100,1000000] as $base) {
@@ -124,7 +125,8 @@ $place = fn() => (new OrderPlacement($db, $engine))->place(bin2hex(random_bytes(
 $delivery = new OrderDelivery($db, $bridge);
 $id = $place();
 $fixedSpecs = json_decode($db->fetchColumn('SELECT specs FROM vn_orders WHERE id = ?', [$id]), true, 512, JSON_THROW_ON_ERROR);
-check($fixedSpecs['cpu_model'] === 'Node CPU' && $fixedSpecs['ram_type'] === 'DDR4', 'Fixed order records hardware from its server');
+check($fixedSpecs['cpu_model'] === 'Node CPU' && $fixedSpecs['ram_type'] === 'DDR4' && $fixedSpecs['port_speed_mbps'] === 100,
+    'Fixed order records hardware and port speed from its server');
 check($delivery->beginIssuance($id) && $delivery->beginIssuance($id) && rejected($place), 'retry shares reservation');
 $db->query("UPDATE vn_orders SET reservation_until = NOW() WHERE id = ?", [$id]);
 $delivery->expireReservations();
@@ -449,11 +451,12 @@ if (isset($installed['virtualizor'])) {
     $standaloneNode = $db->insert('vn_module_servers', [
         'name' => 'Standalone fixture', 'module' => 'virtualizor', 'hostname' => '127.0.0.1',
         'port' => 34928, 'is_ssl' => 0, 'api_key' => 'fixture', 'api_secret' => 'fixture', 'max_accounts' => 4, 'status' => 'active',
+        'port_speed_mbps' => 10000,
     ]);
     $standaloneGroup = $db->insert('vn_product_groups', [
         'name' => 'Group with no plans', 'slug' => 'standalone-fixture', 'module' => 'virtualizor',
         'server_id' => $standaloneNode, 'allow_custom_specs' => 1, 'custom_pricing_template_id' => $template,
-        'custom_settings' => '{"bounds":{"cpu":{"default":3}},"module_overrides":{"swap_mb":512,"storage_nvme":"fixture-storage","max_customer_ips":2}}',
+        'custom_settings' => '{"bounds":{"cpu":{"default":3}},"module_overrides":{"swap_mb":512,"storage_nvme":"fixture-storage","max_customer_ips":2,"speed_mbps":1000}}',
     ]);
     $db->query('DELETE FROM vn_schema_migrations WHERE version = 20');
     check($migrations->run() === [20], 'Migration enables direct custom orders for existing groups with no plans');
@@ -467,6 +470,7 @@ if (isset($installed['virtualizor'])) {
     $_POST = $savedForm;
     check($configured['os_map']['virtualizor-os-900'] === 900 && $configured['storage'] === 'fixture-storage'
         && !isset($configured['cores'], $configured['plan_id'])
+        && !str_contains($products, 'name="virt_speed_mbps"')
         && str_contains($products, 'group-virt_storage') && !str_contains($products, 'group-virt_cores'),
         'Shared Virtualizor admin form validates the OS and storage without a fixed resource plan');
     $standaloneProducts = $catalog->customProducts($standaloneGroup);
@@ -476,7 +480,8 @@ if (isset($installed['virtualizor'])) {
     $standalonePage = renderPage($standalonePath, $router->dispatch(...));
     check(str_contains($standalonePage, '<select name="ips"') && !str_contains($standalonePage, 'data-summary-option="ports"'),
         'Virtualizor keeps its IP selector');
-    check(str_contains($standalonePage, 'data-resource-quote') && str_contains($standalonePage, 'name="hostname"') && !str_contains($standalonePage, 'پلن پایه'),
+    check(str_contains($standalonePage, 'data-resource-quote') && str_contains($standalonePage, 'name="hostname"')
+        && str_contains($standalonePage, '10 Gbps') && !str_contains($standalonePage, 'پلن پایه'),
         'Existing group without products renders a standalone resource form');
     $standalone = $standaloneProducts[0];
     $standaloneCheckout = renderPage('/order/checkout?' . http_build_query([
@@ -492,8 +497,8 @@ if (isset($installed['virtualizor'])) {
         $standalonePrice, $standalonePrice['total_irr'], false
     );
     $standaloneSnapshot = json_decode($db->fetchColumn('SELECT product_snapshot FROM vn_orders WHERE id = ?', [$standaloneOrder]), true, 512, JSON_THROW_ON_ERROR);
-    check(json_decode($standaloneSnapshot['module_config'], true)['swap_mb'] === 512,
-        'Standalone order retains the group overrides in its delivery snapshot');
+    check(json_decode($standaloneSnapshot['module_config'], true)['swap_mb'] === 512 && $standaloneSnapshot['port_speed_mbps'] === 10000,
+        'Standalone order retains the group overrides and node port speed in its delivery snapshot');
     $virtualPrice = $quotes->calculate($standalone, ['ips' => 2] + $resources);
     check(rejected(fn() => $quotes->calculate($standalone, ['ips' => 3] + $resources)),
         'Virtualizor rejects IP counts above the module cap');
@@ -504,8 +509,10 @@ if (isset($installed['virtualizor'])) {
             'hostname' => 'custom-virtualizor.example.test',
         ] + $virtualPrice['specs'], $virtualPrice, $virtualPrice['total_irr'], false
     );
+    $db->update('vn_module_servers', ['port_speed_mbps' => 100], 'id = ?', [$standaloneNode]);
     check($delivery->recordPayment($virtualOrder) && $delivery->deliver($virtualOrder),
-        'Virtualizor delivers the ordered resources and IP count using the stored OS and storage without a plan');
+        'Virtualizor delivers the ordered resources, IP count and port speed from the order snapshot');
+    $db->update('vn_module_servers', ['port_speed_mbps' => 10000], 'id = ?', [$standaloneNode]);
     putenv($priorCredential === false ? 'VNSERVER_CREDENTIAL_KEY' : 'VNSERVER_CREDENTIAL_KEY=' . $priorCredential);
     $standaloneId = (int)$standalone['id'];
     $discountPage = renderPage('/admin/discounts', $router->dispatch(...));

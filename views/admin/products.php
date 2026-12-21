@@ -308,6 +308,9 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
                   <span><?= (int)$p['default_cpu'] ?> Core <bdi><?= htmlspecialchars($p['cpu_model'] ?? '') ?></bdi></span> /
                   <span><?= (int)$p['default_ram_gb'] ?>G RAM <bdi><?= htmlspecialchars($p['ram_type'] ?? '') ?></bdi></span> /
                   <span><?= (int)$p['default_disk_gb'] ?>G <?= strtoupper($p['disk_type'] ?? '') ?></span>
+                  <?php if ($portSpeed = \VnServer\Core\ModuleRegistry::PORT_SPEEDS[$p['port_speed_mbps'] ?? 0] ?? null): ?>
+                    / <bdi title="سرعت پورت شبکه"><?= $portSpeed ?></bdi>
+                  <?php endif; ?>
                 </td>
 
                 <td role="cell" data-label="وضعیت" class="py-3.5">

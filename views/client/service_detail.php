@@ -181,6 +181,9 @@ require_once __DIR__ . '/layout/header.php';
             <span class="text-[10px] text-[var(--text-muted)] block"><?= isset($specs['ports']) ? 'تعداد پورت' : 'آدرس IPv4' ?></span>
             <span class="text-base font-black font-mono text-[var(--text-primary)] block mt-1"><?= (int)($specs['ports'] ?? $specs['ips'] ?? 1) ?> عدد</span>
             <span class="text-[10px] text-emerald-600 font-mono mt-0.5 block">Anti-DDoS</span>
+            <?php if ($portSpeed = \VnServer\Core\ModuleRegistry::PORT_SPEEDS[$specs['port_speed_mbps'] ?? 0] ?? null): ?>
+              <span class="text-[10px] text-[var(--text-muted)] block mt-1">سرعت پورت شبکه <bdi><?= $portSpeed ?></bdi></span>
+            <?php endif; ?>
           </div>
         </div>
       </div>

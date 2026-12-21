@@ -142,6 +142,12 @@ $customOrderUrl = $customOrderUrl ?? null;
                     <span class="text-[var(--text-muted)]">میزان ترافیک:</span>
                     <span class="font-bold text-emerald-600">نامحدود</span>
                   </div>
+                  <?php if ($portSpeed = \VnServer\Core\ModuleRegistry::PORT_SPEEDS[$p['port_speed_mbps'] ?? 0] ?? null): ?>
+                    <div class="flex items-center justify-between py-1 text-[var(--text-secondary)] border-b border-[var(--border-subtle)]/50">
+                      <span class="text-[var(--text-muted)]">سرعت پورت شبکه</span>
+                      <bdi class="font-bold text-[var(--text-primary)] font-mono"><?= $portSpeed ?></bdi>
+                    </div>
+                  <?php endif; ?>
 
                   <div class="flex items-center justify-between py-1 text-[var(--text-secondary)] border-b border-[var(--border-subtle)]/50">
                     <span class="text-[var(--text-muted)]">فایروال Anti-DDoS:</span>

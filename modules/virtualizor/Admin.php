@@ -12,6 +12,14 @@ final class Admin
 
     public function config(callable $fail, bool $custom = false): array
     {
+        $previousConfig = [];
+        $id = (int)($_POST['id'] ?? 0);
+        if ($id > 0) {
+            $sql = $custom
+                ? 'SELECT custom_delivery_config FROM vn_product_groups WHERE id = ? AND module = ?'
+                : 'SELECT module_config FROM vn_products WHERE id = ? AND module = ?';
+            $previousConfig = json_decode((string)$this->db->fetchColumn($sql, [$id, 'virtualizor']), true) ?: [];
+        }
         $moduleConfig = [
             'virt_type'       => trim($_POST['virt_type'] ?? 'kvm'),
             'plan_id'         => trim($_POST['virt_plan_id'] ?? ''),
@@ -23,7 +31,7 @@ final class Admin
             'swap_mb'         => (int)($_POST['virt_swap_mb'] ?? 0),
             'space_gb'        => (int)($_POST['virt_space_gb'] ?? 50),
             'bandwidth_gb'    => (int)($_POST['virt_bandwidth_gb'] ?? 5000),
-            'speed_mbps'      => (int)($_POST['virt_speed_mbps'] ?? 1000),
+            'speed_mbps'      => (int)($previousConfig['speed_mbps'] ?? 1000),
             'ips'             => (int)($_POST['virt_ips'] ?? 1),
             'vnc'             => !empty($_POST['virt_vnc']) ? 1 : 0,
             'allow_reinstall' => !empty($_POST['virt_allow_reinstall']) ? 1 : 0,

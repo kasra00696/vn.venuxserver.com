@@ -219,6 +219,9 @@ require __DIR__ . '/layout/header.php';
           <div><dt><?= $title ?></dt><dd><bdi><?= $escape($specs[$key] ?? '—') ?></bdi></dd></div>
         <?php endforeach; ?>
         <div><dt>مدل پردازنده</dt><dd><bdi><?= $escape($specs['cpu_model'] ?? '—') ?></bdi></dd></div>
+        <?php if ($portSpeed = \VnServer\Core\ModuleRegistry::PORT_SPEEDS[$specs['port_speed_mbps'] ?? 0] ?? null): ?>
+          <div><dt>سرعت پورت شبکه</dt><dd><bdi><?= $portSpeed ?></bdi></dd></div>
+        <?php endif; ?>
         <div><dt>نوع رم</dt><dd><bdi><?= $escape($specs['ram_type'] ?? '—') ?></bdi></dd></div>
         <div><dt>نوع دیسک</dt><dd><bdi><?= $escape(strtoupper($specs['disk_type'] ?? '—')) ?></bdi></dd></div>
       </dl>

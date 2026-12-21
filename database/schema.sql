@@ -299,6 +299,7 @@ CREATE TABLE IF NOT EXISTS `vn_module_servers` (
   `api_key` VARCHAR(255) NOT NULL,
   `api_secret` TEXT NULL,
   `max_accounts` INT UNSIGNED NOT NULL DEFAULT 100,
+  `port_speed_mbps` INT UNSIGNED NULL,
   `custom_disk_type` ENUM('ssd', 'nvme') NULL,
   `cpu_model` VARCHAR(100) NULL,
   `ram_type` VARCHAR(100) NULL,

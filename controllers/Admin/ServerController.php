@@ -112,6 +112,13 @@ final class ServerController extends AdminController
         }
 
         $hardware = [];
+        $speed = $_POST['port_speed_mbps'] ?? '';
+        if ($speed !== '' && (!is_string($speed) || !isset(ModuleRegistry::PORT_SPEEDS[$speed]))) {
+            $_SESSION['flash_error'] = 'سرعت پورت شبکه را از گزینه‌های موجود انتخاب کنید.';
+            header('Location: /' . $this->adminSlug . '/servers', true, 303);
+            exit;
+        }
+        $hardware['port_speed_mbps'] = $speed === '' ? null : (int)$speed;
         foreach (['cpu_model', 'ram_type'] as $field) {
             $value = $_POST[$field] ?? '';
             if (!is_string($value) || !preg_match('/\A[^\x00-\x1f\x7f]{0,100}\z/u', $value)) {

@@ -103,6 +103,9 @@ $resources = [
         <div><dt><?= $title ?></dt><dd dir="auto" data-hardware="<?= $key ?>"><?= htmlspecialchars($baseProduct[$key] ?? '—') ?></dd></div>
       <?php endforeach; ?>
       <div><dt>نوع دیسک</dt><dd data-summary-disk><?= ['ssd' => 'SSD', 'nvme' => 'NVMe'][$diskType] ?? '—' ?></dd></div>
+      <?php if ($portSpeed = \VnServer\Core\ModuleRegistry::PORT_SPEEDS[$baseProduct['port_speed_mbps'] ?? 0] ?? null): ?>
+        <div><dt>سرعت پورت شبکه</dt><dd><bdi><?= $portSpeed ?></bdi></dd></div>
+      <?php endif; ?>
       <div><dt><?= htmlspecialchars($network['label']) ?></dt><dd data-summary-option="<?= $networkField ?>"><?= PersianDate::digits((string)$network['default']) ?></dd></div>
     </dl>
     <label class="custom-order-cycle">
