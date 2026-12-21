@@ -266,7 +266,8 @@ final class ServiceController extends ClientController
             } else {
                 $_SESSION['flash_error'] = $result['message'];
             }
-            header('Location: /client/services/' . $serviceId);
+            $tab = ($_POST['return_tab'] ?? '') === 'panel' ? '?tab=panel' : '';
+            header('Location: /client/services/' . $serviceId . $tab, true, 303);
             exit;
         }
     }

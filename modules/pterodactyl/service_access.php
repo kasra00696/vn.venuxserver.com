@@ -47,7 +47,7 @@
             <?php endif; ?>
 
             <section aria-labelledby="ptero-account-title" class="rounded-2xl border border-slate-700 bg-slate-900/90 p-4 sm:p-5 space-y-4 text-slate-300">
-              <h4 id="ptero-account-title" class="text-sm font-bold text-white">ورود به پنل Pterodactyl</h4>
+              <h4 id="ptero-account-title" class="text-sm font-bold text-white">ورود به پنل اختصاصی</h4>
               <?php $panelUsername = $moduleData['ptero_username'] ?? $service['user_email'] ?? ''; ?>
               <?php if (!empty($moduleData['panel_login_only'])): ?>
                 <p class="text-amber-300">ایمیل شما قبلاً در پنل ثبت شده است. برای این سرویس با نام کاربری زیر وارد شوید و رمز را همین‌جا تنظیم کنید. بازیابی ایمیلی برای این حساب جداگانه فعال نیست.</p>
@@ -68,7 +68,7 @@
               <?php endif; ?>
               <?php if ($isPterodactyl && $service['status'] === 'active'): ?>
                 <h5 class="border-t border-slate-700 pt-4 text-sm font-bold text-white">تغییر رمز</h5>
-                <p class="text-slate-300">تغییر رمز روی همهٔ سرورهای همین حساب Pterodactyl اعمال می‌شود.</p>
+                <p class="text-slate-300">تغییر رمز روی همهٔ سرورهای همین حساب پنل اختصاصی اعمال می‌شود.</p>
                 <?php if (!$panelUrl): ?>
                   <p id="ptero-password-transport" class="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-amber-100">آدرس پنل برای ارسال رمز این سرویس در دسترس نیست.</p>
                 <?php endif; ?>
@@ -91,7 +91,7 @@
                     <input class="mt-1 block min-h-11 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 text-white" id="ptero-confirm-password" type="password" name="confirm_password" minlength="12" maxlength="72" autocomplete="new-password" required dir="ltr">
                   </label>
                   <p class="text-slate-400 sm:col-span-2">حداقل ۱۲ کاراکتر وارد کنید.</p>
-                  <button class="justify-self-start rounded-xl bg-cyan-400 px-4 py-2 font-bold text-slate-950 disabled:cursor-not-allowed" type="submit">تغییر رمز Pterodactyl</button>
+                  <button class="justify-self-start rounded-xl bg-cyan-400 px-4 py-2 font-bold text-slate-950 disabled:cursor-not-allowed" type="submit">تغییر رمز پنل اختصاصی</button>
                   </fieldset>
                 </form>
               <?php elseif ($isPterodactyl): ?>

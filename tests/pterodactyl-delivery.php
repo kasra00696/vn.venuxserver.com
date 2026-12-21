@@ -64,6 +64,36 @@ check($delivery->deliver($gameOrder) === (int)$pending['id'] && !$delivery->deli
     'Corrected Pterodactyl group delivers the same service exactly once');
 $active = $db->fetchOne('SELECT * FROM vn_services WHERE order_id = ?', [$gameOrder]);
 $login = json_decode($active['module_data'], true);
+(static function () use ($db, $active, $driver, $login) {
+    $page = new \VnServer\Modules\Pterodactyl\ServicePage($db);
+    $servicePath = '/client/services/' . $active['id'];
+    $moduleData = $login;
+    $clientActions = $driver->getClientActions($active);
+    $before = $_GET;
+    $_GET['tab'] = 'panel';
+    extract($page->context($driver, $active, 7));
+    $_GET = $before;
+    ob_start();
+    require $moduleView;
+    $html = ob_get_clean();
+    check(!$showOverview && $clientActions[0]['url'] === $servicePath . '?tab=panel'
+        && str_contains($html, 'href="' . $servicePath . '?tab=panel" aria-current="page"')
+        && !str_contains($html, '<iframe') && str_contains($html, '4,096 MB')
+        && $gameDashboard['addresses'] === ['192.0.2.1:25565', '192.0.2.1:27015'], 'HTTP panel renders inside the service with primary address first');
+    check($driver->dashboard(['server_identifier' => 'abcd0909'] + $active) === null, 'Panel rejects mismatched server identity');
+    $withKey = new \VnServer\Modules\Pterodactyl\PterodactylModule([
+        'panel_url' => 'http://127.0.0.1:34928', 'api_key' => 'fixture', 'client_api_key' => 'private-fixture',
+    ]);
+    $gameDashboard = $withKey->dashboard($active);
+    $clientActions = $withKey->getClientActions($active);
+    $panelUrl = 'https://panel.example.test/server/abcd0701';
+    ob_start();
+    require $moduleView;
+    $html = ob_get_clean();
+    check(str_contains($html, '<iframe src="' . $panelUrl) && str_contains($html, '10.0 MB')
+        && str_contains($html, '/action/restart') && str_contains($html, 'name="return_tab"')
+        && !str_contains($html, 'private-fixture'), 'HTTPS embed and live metrics with power controls keep the API key private');
+})();
 check($login['panel_login_only'] && $login['ptero_username'] === 'venux_7',
     'Duplicate email creates an isolated account and reuses it on delivery retry');
 check($active['status'] === 'active' && $active['ip_address'] === '192.0.2.1'

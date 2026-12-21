@@ -13,6 +13,8 @@ final class ServicePage extends \VnServer\Core\ServicePage
         $panelUrl = $moduleInstance instanceof PterodactylModule && $service['status'] === 'active'
             ? $moduleInstance->clientPanelUrl($service) : null;
         $panelTab = $isPterodactyl && ($_GET['tab'] ?? '') === 'panel';
+        $gameDashboard = $panelTab && $panelUrl && (int)$service['user_id'] === $userId
+            ? $moduleInstance->dashboard($service) : null;
         $generatedPassword = null;
         if ($isPterodactyl) {
             header('Cache-Control: no-store');
@@ -25,6 +27,7 @@ final class ServicePage extends \VnServer\Core\ServicePage
             }
         }
         return compact('panelUrl', 'panelTab', 'generatedPassword', 'isPterodactyl') + [
+            'gameDashboard' => $gameDashboard,
             'moduleView' => __DIR__ . '/service_tabs.php',
             'accessView' => __DIR__ . '/service_access.php',
             'showOverview' => !$panelTab,

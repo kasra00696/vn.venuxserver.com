@@ -788,14 +788,54 @@ class PterodactylModule extends BaseServiceModule
             : ['success' => false, 'message' => $this->describeProvisionFailure('تغییر رمز حساب', $diagnostic)];
     }
 
+    public function dashboard(array $service): ?array
+    {
+        $identifier = $service['server_identifier'] ?? '';
+        if ($service['status'] !== 'active' || !preg_match('/^[a-z0-9-]{8,36}$/iD', $identifier)) {
+            return null;
+        }
+        $external = 'venux-service-' . (int)$service['id'];
+        $server = $this->callPanelApi('GET', $this->panelUrl . "/api/application/servers/external/$external?include=allocations", [
+            'Authorization: Bearer ' . $this->apiKey, 'Accept: application/json',
+        ], null, 4)['attributes'] ?? [];
+        if (($server['external_id'] ?? '') !== $external || ($server['identifier'] ?? '') !== $identifier) {
+            return null;
+        }
+        $addresses = [];
+        foreach ($server['relationships']['allocations']['data'] ?? [] as $item) {
+            $allocation = $item['attributes'] ?? [];
+            $ip = $allocation['ip'] ?? '';
+            $port = (int)($allocation['port'] ?? 0);
+            if (filter_var($ip, FILTER_VALIDATE_IP) && $port > 0 && $port <= 65535) {
+                $address = str_contains($ip, ':') ? "[$ip]:$port" : "$ip:$port";
+                if (($allocation['id'] ?? null) === ($server['allocation'] ?? 0)) {
+                    array_unshift($addresses, $address);
+                } else {
+                    $addresses[] = $address;
+                }
+            }
+        }
+        $resources = [];
+        $key = $this->moduleConfig['client_api_key'] ?? '';
+        if ($key !== '' && empty($server['suspended'])) {
+            $resources = $this->callPanelApi('GET', $this->panelUrl . "/api/client/servers/$identifier/resources", [
+                'Authorization: Bearer ' . $key, 'Accept: application/json',
+            ], null, 3)['attributes'] ?? [];
+        }
+        return [
+            'addresses' => $addresses,
+            'limits' => array_intersect_key($server['limits'] ?? [], array_flip(['cpu', 'memory', 'disk'])),
+            'state' => !empty($server['suspended']) ? 'suspended' : ($server['status'] ?? $resources['current_state'] ?? null),
+            'usage' => array_intersect_key($resources['resources'] ?? [], array_flip(['cpu_absolute', 'memory_bytes', 'disk_bytes'])),
+        ];
+    }
+
     public function getClientActions(array $serviceData): array
     {
         $actions = [[
-            'label' => 'کنترل سرور در پنل Pterodactyl',
+            'label' => 'پنل اختصاصی',
             'type' => 'link',
-            'icon' => 'external-link',
-            'url' => $this->panelUrl . '/server/' . rawurlencode($serviceData['server_identifier'] ?? ''),
-            'target' => '_blank',
+            'url' => '/client/services/' . (int)$serviceData['id'] . '?tab=panel',
         ]];
         if (!empty($this->moduleConfig['client_api_key'])) {
             $actions[] = ['action' => 'start', 'type' => 'button', 'icon' => 'play', 'label' => 'روشن کردن'];
