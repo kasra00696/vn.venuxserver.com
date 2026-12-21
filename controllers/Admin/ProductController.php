@@ -464,7 +464,7 @@ final class ProductController extends AdminController
         $module      = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         $serverId    = (int)($_POST['server_id'] ?? 0) ?: null;
         $templateId  = (int)($_POST['custom_pricing_template_id'] ?? 0) ?: null;
-        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
+        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products#product-groups';
         try {
             if ($name === '' || !preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/', $slug)) {
                 throw new \DomainException('نام گروه و شناسهٔ انگلیسی معتبر وارد کنید.');
@@ -558,7 +558,7 @@ final class ProductController extends AdminController
 
         $_SESSION['flash_success'] = 'گروه محصول با موفقیت حذف شد و محصولات زیرمجموعه از حالت گروه خارج شدند.';
 
-        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products';
+        $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=products' : '/' . $this->adminSlug . '/products#product-groups';
         header('Location: ' . $redirectUrl);
         exit;
     }

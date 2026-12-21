@@ -22,7 +22,7 @@
       <!-- STEP 1: نام، آدرس، گروه، ماژول و سرور -->
       <div class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3">
         <h4 class="font-bold text-xs text-sky-400 flex items-center gap-1.5">
-          <span>۱. مشخصات پایه، گروه و اتصال زیرساخت:</span>
+          <span>اطلاعات محصول و سرور</span>
         </h4>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -75,7 +75,8 @@
       </div>
 
       <!-- MODULE CONFIGURATIONS (Loaded modularly from each module) -->
-      <div id="module-configs-container" class="space-y-4">
+      <details id="module-configs-container" class="space-y-4">
+        <summary>تنظیمات ماژول و تحویل سرویس</summary>
         <?php
           foreach (\VnServer\Core\ModuleRegistry::manageable() as $moduleSlug => $moduleClass) {
               echo '<fieldset data-module-config="' . htmlspecialchars($moduleSlug) . '" disabled hidden>';
@@ -83,12 +84,12 @@
               echo '</fieldset>';
           }
         ?>
-      </div>
+      </details>
 
       <!-- STEP 2: سیستم قیمت‌گذاری (سوئیچ رایگان، تمپلیت نرخ منابع، یا قیمت دستی ۱، ۳، ۶، ۱۲ ماهه) -->
       <div class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3.5">
         <h4 class="font-bold text-xs text-emerald-400 flex items-center gap-1.5">
-          <span>۲. سیستم قیمت‌گذاری (Pricing Engine):</span>
+          <span>قیمت‌گذاری</span>
         </h4>
 
         <!-- سوئیچ پلن کاملاً رایگان -->
@@ -193,7 +194,7 @@
       <!-- STEP 3: مشخصات سخت‌افزاری (هسته CPU، رم، دیسک، آی‌پی) -->
       <div class="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3">
         <h4 class="font-bold text-xs text-amber-400 flex items-center gap-1.5">
-          <span>۳. مشخصات سخت‌افزاری پلن:</span>
+          <span>منابع محصول</span>
         </h4>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">

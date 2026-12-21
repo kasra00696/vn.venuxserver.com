@@ -1,5 +1,15 @@
 const productDefaultModule = document.getElementById('product-form').dataset.defaultModule;
 
+function showCatalogSection() {
+  const active = location.hash === '#product-groups' ? '#product-groups' : '#product-list';
+  for (const link of document.querySelectorAll('.catalog-switch a')) {
+    if (link.hash === active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', showCatalogSection);
+showCatalogSection();
+
 document.getElementById('product-group-filter')?.addEventListener('change', event => {
   event.currentTarget.form.requestSubmit();
 });
@@ -352,6 +362,10 @@ function autoSlugifyProduct(text) {
 
 function openNewProductModal() {
   document.getElementById('product-form').reset();
+  const selectedGroup = document.getElementById('product-group-filter').value;
+  if (/^[1-9]\d*$/.test(selectedGroup)) {
+    document.getElementById('prod_group_id').value = selectedGroup;
+  }
   document.getElementById('prod_id').value = '';
   document.getElementById('prod_is_free').checked = false;
   toggleProductFreeSwitch(false);
@@ -373,6 +387,8 @@ function openNewProductModal() {
 
 function closeProductModal() {
   document.getElementById('modal-product').classList.add('hidden');
+  document.getElementById('module-configs-container').open = false;
+  document.querySelector('#modal-product > div').scrollTop = 0;
 }
 
 function editProduct(p) {
@@ -578,11 +594,6 @@ for (const rows of document.querySelectorAll('[data-reorder-list]')) {
 
   function dropSide(event, row) {
     const bounds = row.getBoundingClientRect();
-    const horizontal = rows.hasAttribute('data-reorder-grid')
-      && getComputedStyle(rows).gridTemplateColumns.split(' ').length > 1;
-    if (horizontal) {
-      return event.clientX < bounds.left + bounds.width / 2 ? 'left' : 'right';
-    }
     return event.clientY < bounds.top + bounds.height / 2 ? 'top' : 'bottom';
   }
 
@@ -605,7 +616,7 @@ for (const rows of document.querySelectorAll('[data-reorder-list]')) {
     event.dataTransfer.dropEffect = 'move';
     if (markedRow !== target) clearDropMark();
     markedRow = target;
-    const offset = {top: '0 2px', bottom: '0 -2px', left: '2px 0', right: '-2px 0'}[dropSide(event, target)];
+    const offset = dropSide(event, target) === 'top' ? '0 2px' : '0 -2px';
     target.style.boxShadow = `inset ${offset} var(--accent-vivid)`;
   });
 
@@ -618,8 +629,7 @@ for (const rows of document.querySelectorAll('[data-reorder-list]')) {
     if (!draggedRow || !target || target === draggedRow) return;
     event.preventDefault();
     const side = dropSide(event, target);
-    const start = getComputedStyle(rows).direction === 'rtl' ? 'right' : 'left';
-    const position = side === 'top' || side === start ? 'before' : 'after';
+    const position = side === 'top' ? 'before' : 'after';
     dropInput.disabled = false;
     dropInput.value = `${draggedRow.dataset.reorderId}:${target.dataset.reorderId}:${position}`;
     form.requestSubmit();

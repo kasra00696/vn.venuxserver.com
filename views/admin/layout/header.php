@@ -122,6 +122,7 @@ try {
   <link rel="stylesheet" href="/assets/panel-type-radius.css?v=6">
   <?php if (!empty($serviceWorkspace)): ?><link rel="stylesheet" href="/assets/admin-services.css?v=3"><?php endif; ?>
   <?php if (isset($hasGroupBuilder)): ?><link rel="stylesheet" href="/assets/css/group-builder.css?v=2"><?php endif; ?>
+  <?php if (isset($hasGroupBuilder)): ?><link rel="stylesheet" href="/assets/css/admin-products.css?v=1"><?php endif; ?>
   <?php if (!empty($showTicketChat)): ?><link rel="stylesheet" href="/assets/ticket-chat.css"><?php endif; ?>
 </head>
 <body class="vn-panel min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased select-none flex w-full relative overflow-x-hidden">
