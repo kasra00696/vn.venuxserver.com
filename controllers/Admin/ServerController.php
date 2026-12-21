@@ -76,7 +76,7 @@ final class ServerController extends AdminController
         $adminSlug = $this->adminSlug;
 
         $servers = $this->db->fetchAll("
-            SELECT s.*,
+            SELECT s.*, (SELECT setting_value FROM vn_settings WHERE setting_key = CONCAT('ptero_panel_url_', s.id)) AS panel_origin,
                    (SELECT COUNT(*) FROM `vn_products` p WHERE p.server_id = s.id AND p.archived_at IS NULL) as products_count,
                    (SELECT COUNT(*) FROM vn_product_groups g WHERE g.server_id = s.id) AS groups_count,
                    (SELECT COUNT(*) FROM vn_services srv JOIN vn_products pr ON srv.product_id = pr.id
@@ -101,6 +101,15 @@ final class ServerController extends AdminController
         $apiSecret   = trim($_POST['api_secret'] ?? '');
         $maxAccounts = (int)($_POST['max_accounts'] ?? 100);
         $diskType = $_POST['custom_disk_type'] ?? null;
+        $origin = $module === 'pterodactyl' ? ($_POST['panel_origin'] ?? null) : null;
+        if ($origin !== null) {
+            $origin = is_string($origin) ? trim($origin) : null;
+            if ($origin === null || ($origin !== '' && !\VnServer\Modules\Pterodactyl\PterodactylModule::validPanelOrigin($origin))) {
+                $_SESSION['flash_error'] = 'آدرس پنل کاربر باید با https:// شروع شود و فقط شامل دامنه و پورت اختیاری باشد.';
+                header('Location: /' . $this->adminSlug . '/servers', true, 303);
+                exit;
+            }
+        }
 
         $hardware = [];
         foreach (['cpu_model', 'ram_type'] as $field) {
@@ -166,7 +175,7 @@ final class ServerController extends AdminController
             $this->db->update('vn_module_servers', $updateData, 'id = ?', [$serverId]);
             $_SESSION['flash_success'] = "مشخصات سرور {$name} با موفقیت ویرایش و بروزرسانی شد.";
         } else {
-            $this->db->insert('vn_module_servers', [
+            $serverId = $this->db->insert('vn_module_servers', [
                 'name'         => $name,
                 'module'       => $module,
                 'hostname'     => $hostname,
@@ -183,6 +192,10 @@ final class ServerController extends AdminController
             $_SESSION['flash_success'] = "سرور {$name} با موفقیت ذخیره شد. اکنون می‌توانید اتصال آن را تست فرمایید.";
         }
 
+        if ($origin !== null) {
+            $this->db->query('INSERT INTO vn_settings (setting_key, setting_value) VALUES (?, ?)
+                ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', ['ptero_panel_url_' . $serverId, rtrim($origin, '/')]);
+        }
         $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=servers' : '/' . $this->adminSlug . '/servers';
         header('Location: ' . $redirectUrl);
         exit;
@@ -210,6 +223,7 @@ final class ServerController extends AdminController
             }
 
             $this->db->delete('vn_module_servers', 'id = ?', [$serverId]);
+            $this->db->delete('vn_settings', 'setting_key = ?', ['ptero_panel_url_' . $serverId]);
             $_SESSION['flash_success'] = 'سرور با موفقیت حذف گردید.';
         }
         $redirectUrl = !empty($_POST['from_config']) ? '/' . $this->adminSlug . '/config?tab=servers' : '/' . $this->adminSlug . '/servers';

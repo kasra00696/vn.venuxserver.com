@@ -788,46 +788,26 @@ class PterodactylModule extends BaseServiceModule
             : ['success' => false, 'message' => $this->describeProvisionFailure('تغییر رمز حساب', $diagnostic)];
     }
 
-    public function dashboard(array $service): ?array
+    public static function validPanelOrigin(string $origin): bool
     {
+        return strlen($origin) <= 265 && filter_var($origin, FILTER_VALIDATE_URL)
+            && preg_match('~\Ahttps://[a-zA-Z0-9.-]+(?::[1-9][0-9]{0,4})?/?\z~D', $origin);
+    }
+
+    public function enduserPanelUrl(array $service): ?string
+    {
+        $node = (int)($service['module_server_id'] ?? 0);
         $identifier = $service['server_identifier'] ?? '';
-        if ($service['status'] !== 'active' || !preg_match('/^[a-z0-9-]{8,36}$/iD', $identifier)) {
+        if ($node < 1 || $service['status'] !== 'active' || !preg_match('/^[a-z0-9-]{8,36}$/iD', $identifier)) {
             return null;
         }
-        $external = 'venux-service-' . (int)$service['id'];
-        $server = $this->callPanelApi('GET', $this->panelUrl . "/api/application/servers/external/$external?include=allocations", [
-            'Authorization: Bearer ' . $this->apiKey, 'Accept: application/json',
-        ], null, 4)['attributes'] ?? [];
-        if (($server['external_id'] ?? '') !== $external || ($server['identifier'] ?? '') !== $identifier) {
-            return null;
+        $origin = (string)$this->db->fetchColumn(
+            'SELECT setting_value FROM vn_settings WHERE setting_key = ?', ['ptero_panel_url_' . $node]
+        );
+        if ($origin === '') {
+            $origin = $this->panelUrl;
         }
-        $addresses = [];
-        foreach ($server['relationships']['allocations']['data'] ?? [] as $item) {
-            $allocation = $item['attributes'] ?? [];
-            $ip = $allocation['ip'] ?? '';
-            $port = (int)($allocation['port'] ?? 0);
-            if (filter_var($ip, FILTER_VALIDATE_IP) && $port > 0 && $port <= 65535) {
-                $address = str_contains($ip, ':') ? "[$ip]:$port" : "$ip:$port";
-                if (($allocation['id'] ?? null) === ($server['allocation'] ?? 0)) {
-                    array_unshift($addresses, $address);
-                } else {
-                    $addresses[] = $address;
-                }
-            }
-        }
-        $resources = [];
-        $key = $this->moduleConfig['client_api_key'] ?? '';
-        if ($key !== '' && empty($server['suspended'])) {
-            $resources = $this->callPanelApi('GET', $this->panelUrl . "/api/client/servers/$identifier/resources", [
-                'Authorization: Bearer ' . $key, 'Accept: application/json',
-            ], null, 3)['attributes'] ?? [];
-        }
-        return [
-            'addresses' => $addresses,
-            'limits' => array_intersect_key($server['limits'] ?? [], array_flip(['cpu', 'memory', 'disk'])),
-            'state' => !empty($server['suspended']) ? 'suspended' : ($server['status'] ?? $resources['current_state'] ?? null),
-            'usage' => array_intersect_key($resources['resources'] ?? [], array_flip(['cpu_absolute', 'memory_bytes', 'disk_bytes'])),
-        ];
+        return self::validPanelOrigin($origin) ? rtrim($origin, '/') . '/server/' . $identifier : null;
     }
 
     public function getClientActions(array $serviceData): array

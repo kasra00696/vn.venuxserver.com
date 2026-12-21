@@ -98,18 +98,8 @@ if (str_starts_with($path, '/api/application/servers/external/') && !empty($_SES
         http_response_code(404);
         echo '{}';
     } else {
-        echo json_encode(['attributes' => $_SESSION['game'] + [
-            'limits' => ['cpu' => 200, 'memory' => 4096, 'disk' => 40960],
-            'allocation' => 98, 'relationships' => ['allocations' => ['data' => [
-                ['attributes' => ['id' => 99, 'ip' => '192.0.2.1', 'port' => 27015]],
-                ['attributes' => ['id' => 98, 'ip' => '192.0.2.1', 'port' => 25565]],
-            ]]],
-        ]]);
+        echo json_encode(['attributes' => $_SESSION['game']]);
     }
-    exit;
-}
-if ($path === '/api/client/servers/abcd0701/resources') {
-    echo json_encode(['attributes' => ['current_state' => 'running', 'resources' => ['memory_bytes' => 10485760]]]);
     exit;
 }
 if ($path === '/api/application/servers/701' && !empty($_SESSION['game'])) {

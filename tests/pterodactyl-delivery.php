@@ -78,21 +78,22 @@ $login = json_decode($active['module_data'], true);
     $html = ob_get_clean();
     check(!$showOverview && $clientActions[0]['url'] === $servicePath . '?tab=panel'
         && str_contains($html, 'href="' . $servicePath . '?tab=panel" aria-current="page"')
-        && !str_contains($html, '<iframe') && str_contains($html, '4,096 MB')
-        && $gameDashboard['addresses'] === ['192.0.2.1:25565', '192.0.2.1:27015'], 'HTTP panel renders inside the service with primary address first');
-    check($driver->dashboard(['server_identifier' => 'abcd0909'] + $active) === null, 'Panel rejects mismatched server identity');
-    $withKey = new \VnServer\Modules\Pterodactyl\PterodactylModule([
-        'panel_url' => 'http://127.0.0.1:34928', 'api_key' => 'fixture', 'client_api_key' => 'private-fixture',
-    ]);
-    $gameDashboard = $withKey->dashboard($active);
-    $clientActions = $withKey->getClientActions($active);
-    $panelUrl = 'https://panel.example.test/server/abcd0701';
+        && !str_contains($html, '<iframe') && !str_contains($html, '4,096 MB'), 'HTTP API alone never embeds insecure content');
+    foreach (['http://panel.example.test', 'https://x@y.test', 'https://panel.test/a', 'https://panel.test?x=1'] as $bad) {
+        check(!$driver::validPanelOrigin($bad), 'Reject unsafe panel origin');
+    }
+    $db->insert('vn_settings', ['setting_key' => 'ptero_panel_url_' . $active['module_server_id'],
+        'setting_value' => 'https://panel.example.test:8443/']);
+    $_GET['tab'] = 'panel';
+    extract($page->context($driver, $active, 7));
+    check($page->context($driver, $active, 8)['embeddedPanelUrl'] === null, 'Panel requires service ownership');
+    $_GET = $before;
     ob_start();
     require $moduleView;
     $html = ob_get_clean();
-    check(str_contains($html, '<iframe src="' . $panelUrl) && str_contains($html, '10.0 MB')
-        && str_contains($html, '/action/restart') && str_contains($html, 'name="return_tab"')
-        && !str_contains($html, 'private-fixture'), 'HTTPS embed and live metrics with power controls keep the API key private');
+    check(str_contains($html, '<iframe src="https://panel.example.test:8443/server/abcd0701"')
+        && !str_contains($html, '127.0.0.1') && !str_contains($html, '4,096 MB'),
+        'Panel embeds the actual server page using the public HTTPS origin independently of HTTP API');
 })();
 check($login['panel_login_only'] && $login['ptero_username'] === 'venux_7',
     'Duplicate email creates an isolated account and reuses it on delivery retry');

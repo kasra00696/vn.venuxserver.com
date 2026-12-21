@@ -142,6 +142,13 @@ unset($_SESSION['flash_error']);
         </div>
       </div>
 
+      <div id="srv-panel-origin-row" class="space-y-1.5" hidden>
+        <label for="srv-panel-origin" class="block font-bold">آدرس HTTPS پنل کاربر (اختیاری)</label>
+        <input type="url" name="panel_origin" id="srv-panel-origin" class="panel-field w-full" dir="ltr"
+               placeholder="https://panel.example.com" maxlength="265">
+        <p class="text-xs text-[var(--text-muted)]">دامنهٔ امن همین پنل را بدون مسیر وارد کنید. مسیر هر سرور خودکار اضافه می‌شود. در صورت خالی بودن، آدرس اتصال در حالت HTTPS استفاده می‌شود. پنل باید اجازهٔ نمایش در سایت را بدهد.</p>
+      </div>
+
       <!-- Live Test Result Box -->
       <div id="live-test-result" class="hidden p-3.5 rounded-2xl text-xs"></div>
 
@@ -308,6 +315,7 @@ unset($_SESSION['flash_error']);
 
 <script>
 function openNewServerModal() {
+  document.getElementById('srv-panel-origin').value = '';
   document.getElementById('srv-id').value = '';
   document.getElementById('srv-name').value = '';
   document.getElementById('srv-module-select').value = <?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>;
@@ -331,6 +339,7 @@ function openNewServerModal() {
 }
 
 function editServer(srv) {
+  document.getElementById('srv-panel-origin').value = srv.panel_origin || '';
   document.getElementById('srv-id').value = srv.id;
   document.getElementById('srv-name').value = srv.name || '';
   document.getElementById('srv-module-select').value = srv.module || <?= json_encode(\VnServer\Core\ModuleRegistry::defaultSlug()) ?>;
@@ -381,6 +390,8 @@ function syncModulePort() {
 function adjustDefaultPorts() {
   const option = document.getElementById('srv-module-select').selectedOptions[0];
   if (!option) return;
+  document.getElementById('srv-panel-origin-row').hidden = option.value !== 'pterodactyl';
+  document.getElementById('srv-panel-origin').disabled = option.value !== 'pterodactyl';
   const editing = Boolean(document.getElementById('srv-id').value);
   const key = document.getElementById('srv-api-key');
   key.required = !editing;
