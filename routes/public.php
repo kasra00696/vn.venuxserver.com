@@ -3,7 +3,7 @@
 use VnServer\Controllers\LandingController;
 use VnServer\Core\PublicSite;
 
-foreach (PublicSite::paths() as $path) {
+foreach ($landingPaths ?? PublicSite::paths() as $path) {
     $slug = ltrim($path, '/');
     $handler = static fn() => LandingController::show($slug);
     $router->get($path, $handler)->head($path, $handler);

@@ -9,6 +9,10 @@
 </IfModule>
 
 <IfModule mod_headers.c>
+    # Versioned styles and scripts shared across pages.
+    <FilesMatch "^(?:(?:tailwind|vazirmatn|panel-forms|panel-type-radius|ui-type|venux-controls|admin-services|client-layout|client-billing|custom-order|group-builder|server-access)\.css|(?:panel-theme|panel-navigation|landing-offers|resource-quote|admin-products|server-access|ticket-attachments)\.js)$">
+        Header set Cache-Control "public, max-age=86400"
+    </FilesMatch>
     <FilesMatch "^(?:landing-navigation\.(css|js)|scroll-navigation\.js|vazirmatn-(arabic|latin)\.woff2|landing-[a-z0-9-]+\.(jpg|webp)|logo\.png|enamad\.png)$">
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>

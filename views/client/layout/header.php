@@ -10,12 +10,22 @@ $currentUser = $currentUser ?? $_SESSION['venux_user'] ?? [];
 $sidebarUserId = (int)($_SESSION['venux_user']['id'] ?? 0);
 $sidebarAccount = $_SESSION['venux_user'] ?? [];
 $profileName = null;
+$userServicesCount = null;
+$userOpenTicketsCount = 0;
 if ($sidebarUserId > 0) {
     try {
-        $profileName = \VnServer\Core\Database::getInstance()->fetchColumn(
-            'SELECT display_name FROM vn_users WHERE id = ?', [$sidebarUserId]
+        $sidebarStats = \VnServer\Core\Database::getInstance()->fetchOne(
+            "SELECT (SELECT display_name FROM vn_users WHERE id = ?) AS display_name,
+                    (SELECT COUNT(*) FROM vn_services WHERE user_id = ? AND status = 'active') AS active_services,
+                    (SELECT COUNT(*) FROM vn_tickets WHERE user_id = ? AND status != 'closed') AS open_tickets",
+            [$sidebarUserId, $sidebarUserId, $sidebarUserId]
         );
-    } catch (\Throwable $t) {}
+        $profileName = $sidebarStats['display_name'];
+        $userServicesCount = (int)$sidebarStats['active_services'];
+        $userOpenTicketsCount = (int)$sidebarStats['open_tickets'];
+    } catch (\Throwable $t) {
+        error_log('Client sidebar: account summary unavailable');
+    }
 }
 $displayName = 'مشتری گرامی';
 foreach ([$profileName, $currentUser['display_name'] ?? null, $sidebarAccount['display_name'] ?? null,
@@ -32,8 +42,6 @@ $balanceToman = (int)(($currentUser['balance_irr'] ?? 0) / 10);
 
 // استخراج داینامیک دسته‌بندی‌های محصولات جهت منوی تودرتوی سایدبار
 $sidebarProductGroups = [];
-$userServicesCount = null;
-$userOpenTicketsCount = 0;
 try {
     $dbInstance = \VnServer\Core\Database::getInstance();
     $sidebarProductGroups = $dbInstance->fetchAll("
@@ -43,23 +51,6 @@ try {
         ORDER BY `sort_order` ASC, `id` ASC
     ");
 } catch (\Throwable $t) {}
-
-if ($sidebarUserId > 0) {
-    try {
-        $userServicesCount = (int)\VnServer\Core\Database::getInstance()->fetchColumn(
-            "SELECT COUNT(*) FROM `vn_services` WHERE `user_id` = ? AND `status` = 'active'",
-            [$sidebarUserId]
-        );
-    } catch (\Throwable $t) {
-        error_log('Client sidebar: active service count unavailable');
-    }
-    try {
-        $userOpenTicketsCount = (int)\VnServer\Core\Database::getInstance()->fetchColumn(
-            "SELECT COUNT(*) FROM `vn_tickets` WHERE `user_id` = ? AND `status` != 'closed'",
-            [$sidebarUserId]
-        );
-    } catch (\Throwable $t) {}
-}
 
 // وضعیت بخش‌های فعال ناوبری
 $isServicesSectionActive = (strpos($currentUri, '/client/services') === 0 || strpos($currentUri, '/client/store') === 0);
@@ -78,8 +69,11 @@ $isMyServicesActive = (strpos($currentUri, '/client/services') === 0);
   <link rel="icon" type="image/png" href="/assets/images/logo.png">
   <link rel="apple-touch-icon" href="/assets/images/logo.png">
 
-  <link rel="stylesheet" href="/assets/fonts/vazirmatn.css">
-  <link rel="stylesheet" href="/assets/tailwind.css">
+  <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts/vazirmatn.css?v=1">
+  <link rel="stylesheet" href="/assets/tailwind.css?v=1">
+  <script src="/assets/js/panel-theme.js?v=20261217-theme" defer></script>
+  <script src="/assets/panel-navigation.js?v=1" defer></script>
   
   <link rel="stylesheet" href="/assets/css/client-layout.css?v=20261220-1">
   <?php if (!empty($customStorePage)): ?><link rel="stylesheet" href="/assets/css/custom-order.css?v=20261220-1"><?php endif; ?>

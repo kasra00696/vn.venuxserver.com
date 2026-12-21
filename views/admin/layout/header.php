@@ -29,10 +29,13 @@ try {
   <link rel="icon" type="image/png" href="/assets/images/logo.png">
   <link rel="apple-touch-icon" href="/assets/images/logo.png">
 
-  <link rel="stylesheet" href="/assets/fonts/vazirmatn.css">
-  <link rel="stylesheet" href="/assets/tailwind.css">
+  <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts/vazirmatn.css?v=1">
+  <link rel="stylesheet" href="/assets/tailwind.css?v=1">
+  <script src="/assets/js/panel-theme.js?v=20261217-theme" defer></script>
+  <script src="/assets/panel-navigation.js?v=1" defer></script>
   <?php if (!empty($needsChart)): ?>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
   <?php endif; ?>
   <style>
     

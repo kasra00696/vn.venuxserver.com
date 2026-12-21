@@ -65,13 +65,17 @@ try {
 
     $router = new Router();
 
-    require __DIR__ . '/routes/public.php';
-    if (!$publicLanding && !$landingOffersRequest) {
-        require __DIR__ . '/routes/orders.php';
-        require __DIR__ . '/routes/auth.php';
-        require __DIR__ . '/routes/client.php';
-        require __DIR__ . '/routes/admin.php';
-    }
+    // Only the catalog-validated path can become a landing template.
+    $landingPaths = $publicLanding ? [$requestPath] : [];
+    $section = explode('/', $requestPath, 3)[1];
+    $routeFile = $publicLanding ? 'public' : match ($section) {
+        'admin' => 'admin',
+        'client', 'ticket-attachments' => 'client',
+        'auth' => 'auth',
+        'order' => 'orders',
+        default => 'public',
+    };
+    require __DIR__ . '/routes/' . $routeFile . '.php';
 
     // اجرای روتر و تحویل خروجی
     $router->dispatch();

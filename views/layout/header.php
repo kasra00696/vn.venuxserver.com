@@ -50,7 +50,7 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <link rel="apple-touch-icon" href="/assets/images/logo.png">
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <style><?php readfile(dirname(__DIR__, 2) . '/assets/fonts/vazirmatn.css'); ?></style>
-  <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css"><?php endif; ?>
+  <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css?v=1"><?php endif; ?>
   <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261220-3">
   <?php if (!empty($publicLandingShell)): ?><script src="/assets/landing-offers.js?v=1" defer></script><?php endif; ?>
   <script src="/assets/landing-navigation.js?v=20261218-account" defer></script>

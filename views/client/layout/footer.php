@@ -13,8 +13,6 @@
 
   </div> <!-- Close Main Workspace Flex -->
 
-<script src="/assets/js/panel-theme.js?v=20261217-theme"></script>
 <a class="vn-client-top" data-back-top href="#client-top" aria-label="بازگشت به ابتدای صفحه" hidden>↑</a>
-<script src="/assets/panel-navigation.js" defer></script>
 </body>
 </html>
