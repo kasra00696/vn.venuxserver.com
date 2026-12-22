@@ -18,6 +18,10 @@ if ($path === '/api/auth.php') {
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && $auth === 'Service vnserver:' . str_repeat('a', 64)) {
         if ($action === 'login' && ($request['identifier'] ?? '') === 'fixture' && ($request['password'] ?? '') === 'fixture-password') {
             $hasFactor = ($request['otp'] ?? '') === '012345';
+            if ($hasFactor) {
+                // Each module-matrix run signs in again against the same fixture server.
+                unset($_SESSION['identity_revoked']);
+            }
             $status = $hasFactor ? 200 : 401;
             $result = $hasFactor ? ['success' => true, 'token_data' => ['token' => $token]]
                 : ['success' => false, 'error_code' => 'OTP_REQUIRED'];
