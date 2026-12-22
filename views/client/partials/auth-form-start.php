@@ -14,8 +14,5 @@ require dirname(__DIR__, 2) . '/layout/standalone.php';
   <?php if ($error !== ''): ?>
     <div class="login-error" role="alert"><?= htmlspecialchars($error) ?></div>
   <?php endif; ?>
-  <?php if ($showBrowserRetry): ?>
-    <a class="login-back" href="<?= htmlspecialchars('/auth/start?' . http_build_query(['form' => $form, 'next' => $next])) ?>">تلاش دوباره برای بررسی نشست ونوکس</a>
-  <?php endif; ?>
   <form method="post" action="<?= htmlspecialchars($action . $query) ?>">
     <?= \VnServer\Core\Csrf::field() ?>

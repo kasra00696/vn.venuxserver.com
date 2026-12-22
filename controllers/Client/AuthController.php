@@ -25,7 +25,6 @@ final class AuthController extends ClientController
         header('Cache-Control: no-store');
         $next = $this->accountNext();
         $form = $register ? 'register' : 'login';
-        $showBrowserRetry = self::acceptsBrowserCallback() && $this->browserChallenge() === null;
         $view = dirname(__DIR__, 2) . '/views/client/' . $form . '.php';
         if ($this->checkOnFirstVisit($next, $form)) {
             return;
@@ -61,7 +60,8 @@ final class AuthController extends ClientController
             if (!$captchaValid) {
                 $result = ['message' => 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.'];
             } elseif ($handoff === null) {
-                $result = ['message' => 'برای ادامه، بررسی نشست ونوکس را دوباره انجام دهید.'];
+                $this->retryFromForm($next, $form);
+                return;
             } elseif (strlen($password) > ($register ? 72 : 4096) || (!$register && strlen($fields['identifier']) > 764)) {
                 $result = ['message' => 'طول نام کاربری یا رمز عبور بیشتر از حد مجاز است.'];
             } elseif (!$register && !$this->validFactor($otp)) {
@@ -135,7 +135,13 @@ final class AuthController extends ClientController
     private function browserChallenge(): ?string
     {
         $browser = $_SESSION['venux_browser_check'] ?? [];
-        return ($browser['expires'] ?? 0) > time() ? ($browser['challenge'] ?? null) : null;
+        return !empty($browser['challenge']) && ($browser['expires'] ?? 0) > time() ? $browser['challenge'] : null;
+    }
+
+    private function retryFromForm(string $next, string $form): void
+    {
+        $_SESSION['account_notice'] = 'لطفاً فرم را دوباره تکمیل کنید.';
+        $this->checkCoreBrowser($next, $form);
     }
 
     private function finishSignIn(#[\SensitiveParameter] array $result, array $handoff, string $next, string $form): void
@@ -210,7 +216,6 @@ final class AuthController extends ClientController
         header('Cache-Control: no-store');
         $next = $this->accountNext();
         $form = 'sms';
-        $showBrowserRetry = self::acceptsBrowserCallback() && $this->browserChallenge() === null;
         if ($this->checkOnFirstVisit($next, $form)) {
             return;
         }
@@ -235,7 +240,8 @@ final class AuthController extends ClientController
             if (!$captchaValid) {
                 $error = 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.';
             } elseif ($handoff === null) {
-                $error = 'برای ادامه، بررسی نشست ونوکس را دوباره انجام دهید.';
+                $this->retryFromForm($next, $form);
+                return;
             } elseif ($sending) {
                 $error = $this->sendLoginSms($phone, $sms);
                 if ($error === '') {
