@@ -35,6 +35,20 @@ echo "[{$nowTime}] === شروع پردازش کران‌جاب زمان‌بند
 
 $delivery = new \VnServer\Core\OrderDelivery($db, $coreBridge);
 $errors = 0;
+$topups = new \VnServer\Core\WalletTopup($db, $coreBridge);
+$topupDeadline = microtime(true) + 10;
+foreach ($db->fetchAll('SELECT * FROM vn_wallet_topups
+    WHERE check_after <= NOW() AND credited_at IS NULL AND core_invoice_num IS NOT NULL
+    ORDER BY check_after, request_key LIMIT 10') as $topup) {
+    if (microtime(true) >= $topupDeadline) break;
+    try {
+        if ($topups->reconcile($topup) !== 'credit_pending') continue;
+    } catch (Throwable) {
+        // The invoice stays scheduled even if verification or receipt recording fails.
+    }
+    ++$errors;
+    error_log('Wallet top-up requires reconciliation: ' . $topup['request_key']);
+}
 foreach ($db->fetchAll("SELECT id FROM vn_orders WHERE payment_method = 'wallet' AND status = 'pending_payment'
     AND delivery_state = 'issuing' AND (check_after IS NULL OR check_after <= NOW())
     ORDER BY check_after, id LIMIT 6") as $pending) {

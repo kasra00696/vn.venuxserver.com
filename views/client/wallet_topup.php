@@ -16,10 +16,14 @@ require __DIR__ . '/../layout/standalone.php';
   <?php if ($balance !== null): ?>
     <p>موجودی کیف پول <strong><?= number_format((int)$balance / 10, (int)$balance % 10 === 0 ? 0 : 1) ?> تومان</strong></p>
   <?php endif; ?>
-  <form method="post" action="/client/wallet/topup">
-    <?php require __DIR__ . '/partials/wallet_topup_fields.php'; ?>
-    <button class="panel-button" type="submit">ادامه به درگاه پرداخت</button>
-  </form>
+  <?php if ($resumeFundingUrl !== ''): ?>
+    <a class="login-back" href="<?= htmlspecialchars($resumeFundingUrl) ?>">ادامه پرداخت همین فاکتور</a>
+  <?php elseif (!$fundingPending): ?>
+    <form method="post" action="/client/wallet/topup">
+      <?php require __DIR__ . '/partials/wallet_topup_fields.php'; ?>
+      <button class="panel-button" type="submit">ادامه به درگاه پرداخت</button>
+    </form>
+  <?php endif; ?>
   <nav class="account-links" aria-label="گزینه‌های کیف پول">
     <a class="login-back" href="/client/profile">پروفایل</a>
     <a class="login-back" href="/client/invoices">فاکتورها</a>

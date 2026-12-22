@@ -77,6 +77,16 @@ final class SchemaMigrations
                     }
                 },
                 25 => fn() => $this->ensureColumns('vn_users', ['core_uuid' => 'CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE']),
+                26 => fn() => $this->pdo->exec("CREATE TABLE IF NOT EXISTS vn_wallet_topups (
+                    request_key VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+                    user_id BIGINT UNSIGNED NOT NULL,
+                    amount_irr BIGINT UNSIGNED NOT NULL,
+                    core_invoice_num VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    check_after DATETIME NULL,
+                    credited_at DATETIME NULL,
+                    KEY wallet_topup_due (check_after, request_key)
+                ) ENGINE=InnoDB"),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

@@ -160,10 +160,11 @@ class VenuxCoreBridge
         return ($result['error_code'] ?? '') === 'TRANSACTION_NOT_FOUND';
     }
 
-    private function system(string $resource, string $action, array $fields): array
+    private function system(string $resource, string $action, array $fields, ?int &$status = null,
+        #[\SensitiveParameter] ?string $key = null): array
     {
         if ($this->systemRetryAfter > time()) return ['success' => false, 'error_code' => 'RATE_LIMITED'];
-        $key = SystemKey::read();
+        $key ??= SystemKey::read();
         if ($key === '') return ['success' => false, 'error_code' => 'SYSTEM_KEY_MISSING'];
         $response = $this->callApi('POST', '/api/system.php?resource=' . $resource,
             ['action' => $action] + $fields, httpStatus: $status, systemKey: $key);
@@ -188,24 +189,26 @@ class VenuxCoreBridge
             ? $result : ['success' => false];
     }
 
-    public function transfer(string $action, int $user, int $amount, string $reference, bool $lookupOnly = false): array
+    public function transfer(string $action, int $user, int $amount, string $reference, bool $lookupOnly = false,
+        #[\SensitiveParameter] ?string $key = null): array
     {
         $unknown = ['success' => false, 'error_code' => 'UNCONFIRMED'];
         if (!in_array($action, ['withdraw', 'deposit'], true) || $user <= 0 || $amount <= 0
             || !preg_match('/^[A-Za-z0-9_.:-]{1,100}$/D', $reference)) return $unknown;
 
         $params = ['user_id' => $user, 'reference_id' => $reference];
-        $receipt = $this->system('wallet', 'transaction_status', $params);
+        $key ??= SystemKey::read();
+        $receipt = $this->system('wallet', 'transaction_status', $params, key: $key);
         if (($receipt['error_code'] ?? '') === 'TRANSACTION_NOT_FOUND' && !$lookupOnly) {
             if (Database::getInstance()->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', [$reference])) {
                 return $unknown;
             }
             $result = $this->system('wallet', $action, $params + [
                 'amount_irr' => $amount, 'description' => 'VenuxServer ' . $reference,
-            ]);
+            ], key: $key);
             if (($result['error_code'] ?? '') === 'INSUFFICIENT_BALANCE') return $result;
             if (($result['success'] ?? false) !== true) return $unknown;
-            $receipt = $this->system('wallet', 'transaction_status', $params);
+            $receipt = $this->system('wallet', 'transaction_status', $params, key: $key);
             if (($receipt['transaction_id'] ?? null) !== ($result['transaction_id'] ?? null)) return $unknown;
         }
         if (($receipt['success'] ?? false) !== true || ($receipt['action'] ?? '') !== $action
@@ -219,6 +222,52 @@ class VenuxCoreBridge
         if (!$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ? AND transaction_id = ?
             AND user_id = ? AND direction = ? AND amount_irr = ?', $values)) return $unknown;
         return $receipt;
+    }
+
+    public function createWalletTopupInvoice(int $user, int $amount, string $order): array
+    {
+        $key = SystemKey::read();
+        if ($key === '' || !$this->canSettleWalletTopup($user, $key)) {
+            return ['success' => false, 'message' => 'شارژ آنلاین فعلاً در دسترس نیست. لطفاً بعداً دوباره تلاش کنید.'];
+        }
+        return $this->createInvoice($amount, 'شارژ کیف پول ونوکس سرور', VNSERVER_BASE_URL . '/order/callback',
+            $order, $user, $order, systemKey: $key);
+    }
+
+    private function canSettleWalletTopup(int $user, #[\SensitiveParameter] string $key): bool
+    {
+        // Core checks the System scope before validating the missing amount or invoice.
+        // These requests cannot create a transfer or verify an actual invoice.
+        $probe = $this->system('wallet', 'deposit', ['user_id' => $user], $status, $key);
+        if ($status !== 400 || ($probe['message'] ?? '') !== 'Invalid amount_irr' || !$this->acceptsSystemKey($key)) {
+            return false;
+        }
+        $probe = $this->system('invoices', 'verify', [], $status, $key);
+        return $status === 400 && ($probe['message'] ?? '') === 'شماره فاکتور یا شناسه درگاه لازم است.';
+    }
+
+    public function settleWalletTopup(string $invoice, string $order, int $user, int $amount): string
+    {
+        // A permission change or key rotation must not split verification and credit across services.
+        $key = SystemKey::read();
+        $response = $this->system('invoices', 'verify', ['invoice_num' => $invoice], key: $key);
+        if (($response['success'] ?? false) !== true || ($response['invoice_num'] ?? '') !== $invoice
+            || ($response['client_order_id'] ?? '') !== $order || ($response['amount_irr'] ?? null) !== $amount) {
+            return 'unconfirmed';
+        }
+        $status = $response['status'] ?? '';
+        if ($status === 'paid' && !empty($response['payment_ref_id'])) {
+            $receipt = $this->transfer('deposit', $user, $amount, 'vns.topup.' . $invoice, key: $key);
+            return $receipt['success'] === true ? 'credited' : 'credit_pending';
+        }
+        if (($response['verification_status'] ?? null) === 'not_confirmed') {
+            return match ($status) {
+                'pending', 'expired' => $status,
+                'failed', 'canceled', 'cancelled' => 'failed',
+                default => 'unconfirmed',
+            };
+        }
+        return 'unconfirmed';
     }
 
     private function credit(string $number, int $user, int $amount, string $purpose, bool $preview): bool
@@ -238,7 +287,8 @@ class VenuxCoreBridge
         return $this->credit($number, $user, $amount, 'resize:' . $key, $preview);
     }
 
-    public function createInvoice(int $amountIrr, string $description, string $callbackUrl, string $clientOrderId, int $userId, ?string $idempotencyKey = null, string $paymentKind = 'order'): array
+    public function createInvoice(int $amountIrr, string $description, string $callbackUrl, string $clientOrderId, int $userId,
+        ?string $idempotencyKey = null, string $paymentKind = 'order', #[\SensitiveParameter] ?string $systemKey = null): array
     {
         if (!PricingEngine::payable($amountIrr, false)) {
             return ['success' => false, 'message' => 'مبلغ درگاه باید حداقل ۱٬۰۰۰ تومان و به تومان کامل باشد.'];
@@ -256,11 +306,12 @@ class VenuxCoreBridge
             $payload['idempotency_key'] = $idempotencyKey;
         }
 
-        $res = $this->system('invoices', 'create', $payload);
+        $systemKey ??= SystemKey::read();
+        $res = $this->system('invoices', 'create', $payload, key: $systemKey);
         // Only recover first attempts. Replacement invoices share the local order number.
         if (($res['error_code'] ?? '') === 'CORE_UNAVAILABLE' && $clientOrderId
             && ($idempotencyKey === null || $idempotencyKey === $clientOrderId)) {
-            $found = $this->system('invoices', 'status', ['client_order_id' => $clientOrderId]);
+            $found = $this->system('invoices', 'status', ['client_order_id' => $clientOrderId], key: $systemKey);
             if (($found['error_code'] ?? '') === 'AMBIGUOUS_CLIENT_ORDER_ID') {
                 return ['success' => false, 'message' => 'چند فاکتور برای این سفارش پیدا شد. با پشتیبانی تماس بگیرید.'];
             }

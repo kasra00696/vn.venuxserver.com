@@ -64,7 +64,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 25) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 26) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);

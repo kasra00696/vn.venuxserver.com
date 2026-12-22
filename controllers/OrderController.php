@@ -433,7 +433,16 @@ class OrderController
         if (str_starts_with($number, 'INV-REN-')) {
             (new Client\BillingController())->confirmRenewal($number, $invoice);
         }
-        if (preg_match('/^WALLET-[a-f0-9]{32}$/D', $number) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)) {
+        $funding = \VnServer\Core\WalletTopup::validRequest($number);
+        if (($funding || preg_match('/^WALLET-[a-f0-9]{32}$/D', $number))
+            && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)) {
+            if ($funding) {
+                try {
+                    (new \VnServer\Core\WalletTopup($this->db, $this->coreBridge))->reconcileCallback($number, $invoice);
+                } catch (\Throwable) {
+                    error_log('Wallet top-up requires reconciliation: ' . $number);
+                }
+            }
             header('Location: /client/wallet/topup?' . http_build_query(['order' => $number, 'invoice' => $invoice]), true, 303);
             return;
         }

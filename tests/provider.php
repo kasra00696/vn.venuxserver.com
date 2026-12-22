@@ -5,6 +5,11 @@ header('Content-Type: application/json');
 session_id('billingfixture' . $_SERVER['SERVER_PORT']);
 session_start();
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if ($path === '/wallet-topup-fixture') {
+    $_SESSION['topup_fixture_state'] = $_GET['state'] ?? 'pending';
+    echo '{}';
+    exit;
+}
 if ($path === '/api/auth.php') {
     $action = $_GET['action'] ?? '';
     $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
@@ -99,19 +104,40 @@ if ($path === '/api/system.php') {
             if (!isset($_SESSION['receipts'][$ref])) http_response_code(404);
             echo json_encode($_SESSION['receipts'][$ref] ?? ['success'=>false,'error_code'=>'TRANSACTION_NOT_FOUND']);
         } elseif (in_array($action, ['withdraw','deposit'], true)) {
+            if ($action === 'deposit' && !isset($request['amount_irr'])) {
+                $allowed = ($_SESSION['topup_fixture_state'] ?? '') !== 'denied';
+                http_response_code($allowed ? 400 : 403);
+                echo json_encode(['success' => false, 'message' => $allowed ? 'Invalid amount_irr' : 'System scope required']);
+                exit;
+            }
+            if (str_starts_with($ref, 'vns.topup.')) {
+                if (!in_array($_SESSION['topup_fixture_state'] ?? '', ['paid', 'receipt_lost'], true) || isset($_SESSION['receipts'][$ref])
+                    || $user !== 7 || $request['amount_irr'] !== 125000) {
+                    http_response_code(409);
+                    echo json_encode(['success' => false]);
+                    exit;
+                }
+            }
             if ($request['amount_irr'] > 1000000) {
                 http_response_code(409);
                 echo json_encode(['success'=>false,'error_code'=>'INSUFFICIENT_BALANCE']);
                 exit;
             }
-            $id = count($_SESSION['receipts'] ?? []) + 1;
+            $id = $_SESSION['next_receipt_id'] = ($_SESSION['next_receipt_id'] ?? 0) + 1;
             $_SESSION['receipts'][$ref] = ['success'=>true,'transaction_id'=>$id,'status'=>'posted'] + $request;
-            if ($ref === 'lost') http_response_code(503);
+            if ($ref === 'lost' || (str_starts_with($ref, 'vns.topup.') && $_SESSION['topup_fixture_state'] === 'receipt_lost')) {
+                http_response_code(503);
+            }
             echo json_encode(['success'=>true,'transaction_id'=>$id]);
         }
         exit;
     }
     if ($resource !== 'invoices') exit;
+    if ($action === 'verify' && !isset($request['invoice_num'])) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'شماره فاکتور یا شناسه درگاه لازم است.']);
+        exit;
+    }
     if (($request['invoice_num'] ?? '') === 'expired') unset($_SESSION['receipts']);
     if ($action === 'list') {
         echo json_encode(['success'=>true,'user_id'=>$user,'invoices'=>[]]);
@@ -130,11 +156,14 @@ if ($path === '/api/system.php') {
         exit;
     }
     if ($action === 'create') {
-        if (($request['payment_kind'] ?? '') === 'wallet_topup'
+        if (($request['payment_kind'] ?? '') === 'order'
             && ($request['amount_irr'] ?? null) === 125000 && $user === 7
-            && preg_match('/^WALLET-[a-f0-9]{32}$/D', $request['client_order_id'] ?? '')
+            && preg_match('/^WALLET-FUND-[a-f0-9]{32}$/D', $request['client_order_id'] ?? '')
+            && ($request['callback_url'] ?? '') === 'https://portal.example.test/order/callback'
             && ($request['idempotency_key'] ?? '') === $request['client_order_id']) {
-            echo json_encode(['success' => true, 'invoice_num' => 'INV-' . substr($request['client_order_id'], 7)]);
+            $number = 'INV-' . substr($request['client_order_id'], 12);
+            $_SESSION['topup_fixture_invoices'][$number] = $request['client_order_id'];
+            echo json_encode(['success' => true, 'invoice_num' => $number, 'amount_irr' => 125000]);
             exit;
         }
         if (($request['idempotency_key'] ?? '') !== hash('sha256', 'INV-REN-LOCAL:expired')) {
@@ -144,6 +173,16 @@ if ($path === '/api/system.php') {
         echo json_encode(['success'=>true, 'invoice_num'=>'replacement', 'payment_url'=>'http://127.0.0.1:34928/pay']);
     } else {
         $ref = $request['invoice_num'] ?? $_GET['invoice_num'];
+        if (isset($_SESSION['topup_fixture_invoices'][$ref])) {
+            $state = $_SESSION['topup_fixture_state'] ?? 'pending';
+            $paid = in_array($state, ['paid', 'deposit_unavailable', 'wrong_amount', 'receipt_lost'], true);
+            echo json_encode(['success' => true, 'invoice_num' => $ref,
+                'client_order_id' => $_SESSION['topup_fixture_invoices'][$ref],
+                'status' => $paid ? 'paid' : 'pending', 'amount_irr' => $state === 'wrong_amount' ? 10000 : 125000,
+                'payment_ref_id' => $paid ? '12345' : null,
+                'verification_status' => $paid ? 'settled' : 'not_confirmed']);
+            exit;
+        }
         echo json_encode(['success'=>true, 'invoice_num'=>$ref, 'client_order_id'=>'INV-REN-LOCAL',
             'amount_irr'=>100000, 'status'=>$ref === 'expired' ? 'expired' : 'paid',
             'verification_status'=>$action === 'verify' ? 'not_confirmed' : null]);
@@ -151,7 +190,7 @@ if ($path === '/api/system.php') {
     exit;
 }
 if ($path === '/reset') {
-    $_SESSION = ['cpu' => 1, 'suspended' => false, 'deleted' => false];
+    $_SESSION = ['cpu' => 1, 'suspended' => false, 'deleted' => false, 'next_receipt_id' => $_SESSION['next_receipt_id'] ?? 0];
     exit;
 }
 $action = $_GET['act'] ?? basename($path);

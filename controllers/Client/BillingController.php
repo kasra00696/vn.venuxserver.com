@@ -5,6 +5,7 @@ namespace VnServer\Controllers\Client;
 use VnServer\Core\Csrf;
 use VnServer\Core\PageWindow;
 use VnServer\Core\PricingEngine;
+use VnServer\Core\WalletTopup;
 
 final class BillingController extends ClientController
 {
@@ -16,9 +17,24 @@ final class BillingController extends ClientController
         $error = '';
         $balance = null;
         $invoiceStatus = '';
+        $fundingPending = false;
+        $resumeFundingUrl = '';
         $invoice = $_GET['invoice'] ?? '';
         $order = $_GET['order'] ?? '';
-        if (is_string($invoice) && is_string($order) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)
+        if (is_string($invoice) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice) && is_string($order) && WalletTopup::validRequest($order)) {
+            $status = (new WalletTopup($this->db, $this->coreBridge))->status($order, $invoice, $userId);
+            $fundingPending = in_array($status, ['pending', 'credit_pending', 'unconfirmed'], true);
+            if ($status === 'pending') $resumeFundingUrl = VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $invoice]);
+            $invoiceStatus = match ($status) {
+                'credited' => 'پرداخت تأیید شد و کیف پول شارژ شد.',
+                'credit_pending' => 'پرداخت تأیید شد. ثبت شارژ کیف پول در حال پیگیری است و نیازی به پرداخت دوباره نیست.',
+                'pending' => 'این فاکتور هنوز پرداخت نشده است.',
+                'expired' => 'مهلت پرداخت فاکتور تمام شده است.',
+                'failed' => 'پرداخت انجام نشد.',
+                'not_found' => 'رسید شارژ برای این حساب پیدا نشد.',
+                default => 'وضعیت پرداخت در حال بررسی است. برای پیگیری همین صفحه را تازه‌سازی کنید.',
+            };
+        } elseif (is_string($invoice) && is_string($order) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)
             && preg_match('/^WALLET-[a-f0-9]{32}$/D', $order) && isset($_SESSION['wallet_topups'][$order]['amount']) && $token !== '') {
             $status = $this->coreBridge->getInvoiceStatus($invoice);
             if (($status['success'] ?? false) === true && ($status['client_order_id'] ?? '') === $order
@@ -61,7 +77,8 @@ final class BillingController extends ClientController
             $toman = filter_var($amount, FILTER_VALIDATE_INT, [
                 'options' => ['min_range' => 1000, 'max_range' => intdiv(PHP_INT_MAX, 10)],
             ]);
-            if (!isset($intents[$key])) {
+            if (!WalletTopup::validRequest($key) || !isset($intents[$key])) {
+                $key = '';
                 $error = 'مهلت این فرم تمام شده است. دوباره مبلغ را وارد کنید.';
             } elseif ($toman === false) {
                 $error = 'مبلغ را به تومان کامل و حداقل ۱٬۰۰۰ تومان وارد کنید.';
@@ -75,20 +92,20 @@ final class BillingController extends ClientController
                 unset($intents[$key]);
                 $intents[$key] = $intent + ['amount' => $toman];
                 $_SESSION['wallet_topups'] = $intents;
-                $result = $this->coreBridge->createInvoice(
-                    $toman * 10, 'شارژ کیف پول ونوکس سرور', VNSERVER_BASE_URL . '/order/callback',
-                    $key, $userId, idempotencyKey: $key, paymentKind: 'wallet_topup'
-                );
+                $result = (new WalletTopup($this->db, $this->coreBridge))->checkout($key, $userId, $toman * 10);
                 $number = $result['invoice_num'] ?? '';
-                if (($result['success'] ?? false) === true && is_string($number) && preg_match('/^INV-[a-f0-9]{32}$/D', $number)) {
-                    header('Location: ' . VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $number]), true, 303);
+                if ($number !== '') {
+                    $url = !empty($result['credited'])
+                        ? '/client/wallet/topup?' . http_build_query(['order' => $key, 'invoice' => $number])
+                        : VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $number]);
+                    header('Location: ' . $url, true, 303);
                     return null;
                 }
                 $error = $result['message'] ?? 'فاکتور شارژ صادر نشد. دوباره تلاش کنید.';
             }
         }
         if (!isset($intents[$key])) {
-            $key = 'WALLET-' . bin2hex(random_bytes(16));
+            $key = 'WALLET-FUND-' . bin2hex(random_bytes(16));
             $intents[$key] = ['expires' => $now + 1800];
         }
         // Browsing invoices creates new forms. Keep submitted requests available for payment callbacks.

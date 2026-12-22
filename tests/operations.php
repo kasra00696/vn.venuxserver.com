@@ -217,6 +217,7 @@ require dirname(__DIR__) . '/routes/public.php';
 require dirname(__DIR__) . '/routes/auth.php';
 require dirname(__DIR__) . '/routes/client.php';
 require dirname(__DIR__) . '/routes/admin.php';
+require dirname(__DIR__) . '/routes/orders.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 $invoiceForm = renderPage($invoicePath, $router->dispatch(...));
 $invoiceRequestKey = array_key_last($_SESSION['wallet_topups']);
@@ -240,6 +241,12 @@ check(str_contains($invoiceError, 'data-open-on-load') && str_contains($invoiceE
     && !isset($_SESSION['wallet_topups'][$invoiceRequestKey]['amount']), 'invoice dialog keeps the invalid amount and current filter');
 $_SESSION['venux_token'] = 'wallet-fixture';
 $_POST['amount'] = '۱۲۵۰۰';
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=denied');
+$depositDenied = renderPage($invoicePath, $router->dispatch(...));
+check(str_contains($depositDenied, 'شارژ آنلاین فعلاً در دسترس نیست')
+    && $db->fetchColumn('SELECT core_invoice_num FROM vn_wallet_topups WHERE request_key = ?', [$invoiceRequestKey]) === null,
+    'missing deposit scope blocks checkout before Core issues an invoice');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=pending');
 ob_start();
 $router->dispatch();
 $responseBody = ob_get_clean();
@@ -249,6 +256,42 @@ unset($_SESSION['venux_token']);
 http_response_code(200);
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_POST = [];
+$invoiceNumber = 'INV-' . substr($invoiceRequestKey, 12);
+$topupWhere = [$invoiceRequestKey];
+$receiptRef = 'vns.topup.' . $invoiceNumber;
+$callback = '/order/callback?' . http_build_query(['order_id' => $invoiceRequestKey, 'invoice_num' => $invoiceNumber, 'status' => 'success']);
+$resultUrl = $walletPath . '?' . http_build_query(['order' => $invoiceRequestKey, 'invoice' => $invoiceNumber]);
+$_SERVER['REQUEST_URI'] = $callback;
+parse_str(parse_url($callback, PHP_URL_QUERY), $_GET);
+$router->dispatch();
+check(http_response_code() === 303 && !$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', [$receiptRef]),
+    'a browser callback claiming success cannot credit an unpaid invoice');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=wrong_amount');
+renderPage($resultUrl, $router->dispatch(...));
+check(!$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', [$receiptRef]),
+    'paid invoice with a mismatched amount cannot credit a wallet');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=deposit_unavailable');
+$waitingCredit = renderPage($resultUrl, $router->dispatch(...));
+check(str_contains($waitingCredit, 'ثبت شارژ کیف پول در حال پیگیری است')
+    && $db->fetchColumn('SELECT check_after FROM vn_wallet_topups WHERE request_key = ?', $topupWhere) !== null
+    && !$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', [$receiptRef]),
+    'verified payment with unavailable deposit is queued and does not ask for repayment');
+$topups = new \VnServer\Core\WalletTopup($db, new \VnServer\Core\VenuxCoreBridge());
+$pendingTopup = $db->fetchOne('SELECT * FROM vn_wallet_topups WHERE request_key = ?', $topupWhere);
+check($topups->status($invoiceRequestKey, $invoiceNumber, 8) === 'not_found', 'wallet receipts are scoped to the issuing account');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=receipt_lost');
+check($topups->reconcile($pendingTopup) === 'credit_pending', 'a lost deposit response leaves credit pending until the receipt can be read');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=paid');
+check($topups->reconcile($pendingTopup) === 'credited' && $topups->reconcile($pendingTopup) === 'credited',
+    'retry settles a pending topup once, even with repeated reconciliation of the same state');
+$walletReceipt = $db->fetchOne('SELECT * FROM vn_wallet_receipts WHERE reference_id = ?', [$receiptRef]);
+$completedTopup = renderPage($resultUrl, $router->dispatch(...));
+check(str_contains($completedTopup, 'پرداخت تأیید شد و کیف پول شارژ شد')
+    && (int)$walletReceipt['user_id'] === 7 && (int)$walletReceipt['amount_irr'] === 125000
+    && $walletReceipt['direction'] === 'deposit'
+    && $db->fetchColumn('SELECT check_after FROM vn_wallet_topups WHERE request_key = ?', $topupWhere) === null,
+    'confirmed deposit records the correct account and amount and clears the retry schedule');
+http_response_code(200);
 foreach (['mobile', 'desktop'] as $menu) {
     foreach (['services', 'categories', 'billing'] as $section) {
         $id = "$menu-$section-menu";
