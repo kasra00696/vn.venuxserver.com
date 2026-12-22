@@ -30,6 +30,7 @@ $router->post('/client/tickets/{id}/close', [Client\TicketController::class, 'cl
 $router->get('/client/orders', [Client\BillingController::class, 'orders']);
 $router->post('/client/orders/{id}/pay', [OrderController::class, 'resumePayment']);
 $router->get('/client/invoices', [Client\BillingController::class, 'invoices']);
+$router->post('/client/invoices', [Client\BillingController::class, 'invoices']);
 $router->get('/client/wallet/topup', [Client\BillingController::class, 'walletTopup']);
 $router->post('/client/wallet/topup', [Client\BillingController::class, 'walletTopup']);
 $router->post('/client/invoices/{id}/pay', [Client\BillingController::class, 'payRenewal']);

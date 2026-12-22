@@ -17,12 +17,7 @@ require __DIR__ . '/../layout/standalone.php';
     <p>موجودی کیف پول <strong><?= number_format((int)$balance / 10, (int)$balance % 10 === 0 ? 0 : 1) ?> تومان</strong></p>
   <?php endif; ?>
   <form method="post" action="/client/wallet/topup">
-    <?= \VnServer\Core\Csrf::field() ?>
-    <input type="hidden" name="request_key" value="<?= htmlspecialchars($key) ?>">
-    <label>مبلغ شارژ (تومان)
-      <input class="panel-field" name="amount" value="<?= htmlspecialchars($amount) ?>" inputmode="numeric" required maxlength="18" dir="ltr" aria-describedby="amount-help">
-    </label>
-    <small id="amount-help">حداقل مبلغ شارژ ۱٬۰۰۰ تومان است.</small>
+    <?php require __DIR__ . '/partials/wallet_topup_fields.php'; ?>
     <button class="panel-button" type="submit">ادامه به درگاه پرداخت</button>
   </form>
   <nav class="account-links" aria-label="گزینه‌های کیف پول">

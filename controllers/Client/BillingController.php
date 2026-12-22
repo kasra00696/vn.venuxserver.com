@@ -14,7 +14,6 @@ final class BillingController extends ClientController
         header('Cache-Control: no-store');
         $token = (string)($_SESSION['venux_token'] ?? '');
         $error = '';
-        $amount = '';
         $balance = null;
         $invoiceStatus = '';
         $invoice = $_GET['invoice'] ?? '';
@@ -36,43 +35,9 @@ final class BillingController extends ClientController
             }
         }
 
-        $intents = array_filter($_SESSION['wallet_topups'] ?? [], static fn(array $intent): bool => $intent['expires'] > time());
-        $key = $this->formValue('request_key');
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::check();
-            $amount = self::asciiDigits(trim($this->formValue('amount')));
-            $toman = filter_var($amount, FILTER_VALIDATE_INT, [
-                'options' => ['min_range' => 1000, 'max_range' => intdiv(PHP_INT_MAX, 10)],
-            ]);
-            if (!isset($intents[$key])) {
-                $error = 'مهلت این فرم تمام شده است. دوباره مبلغ را وارد کنید.';
-            } elseif ($toman === false) {
-                $error = 'مبلغ را به تومان کامل و حداقل ۱٬۰۰۰ تومان وارد کنید.';
-            } elseif (isset($intents[$key]['amount']) && $intents[$key]['amount'] !== $toman) {
-                unset($intents[$key]);
-                $error = 'مبلغ درخواست قبلی تغییر کرده است. برای مبلغ جدید دوباره ادامه دهید.';
-            } elseif ($token === '') {
-                $error = 'برای شارژ کیف پول دوباره وارد حساب شوید.';
-            } else {
-                $intents[$key]['amount'] = $toman;
-                $_SESSION['wallet_topups'] = $intents;
-                $result = $this->coreBridge->createInvoice(
-                    $toman * 10, 'شارژ کیف پول ونوکس سرور', VNSERVER_BASE_URL . '/order/callback',
-                    $key, $userId, idempotencyKey: $key, paymentKind: 'wallet_topup'
-                );
-                $number = $result['invoice_num'] ?? '';
-                if (($result['success'] ?? false) === true && is_string($number) && preg_match('/^INV-[a-f0-9]{32}$/D', $number)) {
-                    header('Location: ' . VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $number]), true, 303);
-                    return;
-                }
-                $error = $result['message'] ?? 'فاکتور شارژ صادر نشد. دوباره تلاش کنید.';
-            }
-        }
-        if (!isset($intents[$key])) {
-            $key = 'WALLET-' . bin2hex(random_bytes(16));
-            $intents[$key] = ['expires' => time() + 1800];
-        }
-        $_SESSION['wallet_topups'] = array_slice($intents, -10, null, true);
+        $form = $this->walletTopupForm($userId);
+        if ($form === null) return;
+        $error = $form['error'] ?: $error;
 
         $balance = $this->coreBridge->balance($userId);
         if ($balance !== null) $_SESSION['venux_user']['balance_irr'] = $balance;
@@ -82,9 +47,63 @@ final class BillingController extends ClientController
         require dirname(__DIR__, 2) . '/views/client/wallet_topup.php';
     }
 
+    private function walletTopupForm(int $userId): ?array
+    {
+        $now = time();
+        $intents = array_filter($_SESSION['wallet_topups'] ?? [], static fn(array $intent): bool => $intent['expires'] > $now);
+        $key = '';
+        $error = '';
+        $amount = '';
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            Csrf::check();
+            $key = $this->formValue('request_key');
+            $amount = self::asciiDigits(trim($this->formValue('amount')));
+            $toman = filter_var($amount, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1000, 'max_range' => intdiv(PHP_INT_MAX, 10)],
+            ]);
+            if (!isset($intents[$key])) {
+                $error = 'مهلت این فرم تمام شده است. دوباره مبلغ را وارد کنید.';
+            } elseif ($toman === false) {
+                $error = 'مبلغ را به تومان کامل و حداقل ۱٬۰۰۰ تومان وارد کنید.';
+            } elseif (isset($intents[$key]['amount']) && $intents[$key]['amount'] !== $toman) {
+                $key = '';
+                $error = 'مبلغ درخواست قبلی تغییر کرده است. برای مبلغ جدید دوباره ادامه دهید.';
+            } elseif ((string)($_SESSION['venux_token'] ?? '') === '') {
+                $error = 'برای شارژ کیف پول دوباره وارد حساب شوید.';
+            } else {
+                $intent = $intents[$key];
+                unset($intents[$key]);
+                $intents[$key] = $intent + ['amount' => $toman];
+                $_SESSION['wallet_topups'] = $intents;
+                $result = $this->coreBridge->createInvoice(
+                    $toman * 10, 'شارژ کیف پول ونوکس سرور', VNSERVER_BASE_URL . '/order/callback',
+                    $key, $userId, idempotencyKey: $key, paymentKind: 'wallet_topup'
+                );
+                $number = $result['invoice_num'] ?? '';
+                if (($result['success'] ?? false) === true && is_string($number) && preg_match('/^INV-[a-f0-9]{32}$/D', $number)) {
+                    header('Location: ' . VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $number]), true, 303);
+                    return null;
+                }
+                $error = $result['message'] ?? 'فاکتور شارژ صادر نشد. دوباره تلاش کنید.';
+            }
+        }
+        if (!isset($intents[$key])) {
+            $key = 'WALLET-' . bin2hex(random_bytes(16));
+            $intents[$key] = ['expires' => $now + 1800];
+        }
+        // Browsing invoices creates new forms. Keep submitted requests available for payment callbacks.
+        $submitted = array_filter($intents, static fn(array $intent): bool => isset($intent['amount']));
+        $_SESSION['wallet_topups'] = array_slice($submitted, -10, null, true)
+            + array_slice(array_diff_key($intents, $submitted), -10, null, true);
+        return compact('key', 'error', 'amount');
+    }
+
     public function invoices(): void
     {
         $userId = $this->requireAuth();
+        header('Cache-Control: no-store');
+        $form = $this->walletTopupForm($userId);
+        if ($form === null) return;
 
         $balance = $this->coreBridge->balance($userId);
         if ($balance !== null) $_SESSION['venux_user']['balance_irr'] = $balance;
@@ -102,7 +121,7 @@ final class BillingController extends ClientController
             ORDER BY i.id DESC " . $page->limitSql(), [$userId, $status, $status]));
 
         $_SESSION['renewal_csrf'] ??= bin2hex(random_bytes(32));
-        require_once dirname(__DIR__, 2) . '/views/client/invoices.php';
+        require dirname(__DIR__, 2) . '/views/client/invoices.php';
     }
 
     public function orders(): void

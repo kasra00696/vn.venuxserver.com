@@ -130,6 +130,13 @@ if ($path === '/api/system.php') {
         exit;
     }
     if ($action === 'create') {
+        if (($request['payment_kind'] ?? '') === 'wallet_topup'
+            && ($request['amount_irr'] ?? null) === 125000 && $user === 7
+            && preg_match('/^WALLET-[a-f0-9]{32}$/D', $request['client_order_id'] ?? '')
+            && ($request['idempotency_key'] ?? '') === $request['client_order_id']) {
+            echo json_encode(['success' => true, 'invoice_num' => 'INV-' . substr($request['client_order_id'], 7)]);
+            exit;
+        }
         if (($request['idempotency_key'] ?? '') !== hash('sha256', 'INV-REN-LOCAL:expired')) {
             http_response_code(400);
             exit;

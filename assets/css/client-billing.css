@@ -49,6 +49,44 @@
 .billing-button-primary { border-color: transparent; background: var(--accent-vivid-soft); }
 .billing-page :is(a, button, summary):focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: -2px; }
 
+.wallet-topup-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 5vw, 1.5rem);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.125rem;
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+.wallet-topup-dialog::backdrop { background: rgb(8 15 28 / 72%); }
+.wallet-topup-dialog h2 { margin-block-end: 1rem; font-size: 1.125rem; font-weight: 800; }
+.wallet-topup-dialog form { display: grid; gap: .5rem; }
+.wallet-topup-dialog label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 650; }
+.wallet-topup-dialog small { color: var(--text-secondary); font-size: .8rem; }
+.wallet-topup-dialog input[name="amount"] {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: .65rem;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 1rem;
+  user-select: text;
+}
+.wallet-topup-dialog input[name="amount"]:focus-visible { outline: 2px solid var(--accent-vivid); }
+.wallet-topup-error {
+  margin-block-end: .85rem;
+  padding: .6rem .75rem;
+  border-inline-start: 2px solid var(--accent-vivid);
+  background: var(--bg-surface);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.wallet-topup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
+.wallet-topup-actions button { min-height: 2.75rem; }
+
 .billing-order-columns { background: var(--bg-surface); color: var(--text-secondary); font-size: .78rem; }
 .billing-panel > nav:not(.invoice-filters) { padding: 1rem 1.25rem; border-block-start: 1px solid var(--border-subtle); }
 .billing-empty { padding: 1.25rem; color: var(--text-secondary); text-align: center; }

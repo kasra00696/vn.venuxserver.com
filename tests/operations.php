@@ -211,6 +211,17 @@ preg_match('~ORD-REPLACED</bdi>(.*?)</article>~s', $orders, $replacementRow);
 check(str_contains($replacementRow[1] ?? '', 'سرویس آماده است')
     && str_contains($replacementRow[1], '/client/services/' . $activeReplacement . '"'), 'order links to the available service even when a newer row is terminated');
 $walletPath = '/client/wallet/topup';
+$invoicePath = '/client/invoices?status=paid';
+$router = new \VnServer\Core\Router();
+require dirname(__DIR__) . '/routes/public.php';
+require dirname(__DIR__) . '/routes/auth.php';
+require dirname(__DIR__) . '/routes/client.php';
+require dirname(__DIR__) . '/routes/admin.php';
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$invoiceForm = renderPage($invoicePath, $router->dispatch(...));
+$invoiceRequestKey = array_key_last($_SESSION['wallet_topups']);
+check(str_contains($invoiceForm, 'id="wallet-topup"') && str_contains($invoiceForm, 'aria-controls="wallet-topup"')
+    && str_contains($invoiceForm, 'name="request_key" value="' . $invoiceRequestKey . '"'), 'invoice page renders the wallet dialog and request key');
 $wallet = (new Client\BillingController())->walletTopup(...);
 $topup = renderPage($walletPath, $wallet);
 $requestKey = array_key_last($_SESSION['wallet_topups']);
@@ -222,6 +233,20 @@ $_POST = ['csrf' => $_SESSION['csrf'], 'request_key' => $requestKey, 'amount' =>
 $topup = renderPage($walletPath, $wallet);
 check(str_contains($topup, 'role="alert"') && str_contains($topup, 'name="amount" value="999"')
     && !isset($_SESSION['wallet_topups'][$requestKey]['amount']), 'normalize wallet amount and reject amounts below the minimum');
+$_POST['request_key'] = $invoiceRequestKey;
+$invoiceError = renderPage($invoicePath, $router->dispatch(...));
+check(str_contains($invoiceError, 'data-open-on-load') && str_contains($invoiceError, 'class="wallet-topup-error" role="alert"')
+    && str_contains($invoiceError, 'name="amount" value="999"') && str_contains($invoiceError, '/client/invoices?status=paid" aria-current="true"')
+    && !isset($_SESSION['wallet_topups'][$invoiceRequestKey]['amount']), 'invoice dialog keeps the invalid amount and current filter');
+$_SESSION['venux_token'] = 'wallet-fixture';
+$_POST['amount'] = '۱۲۵۰۰';
+ob_start();
+$router->dispatch();
+$responseBody = ob_get_clean();
+check(http_response_code() === 303 && $responseBody === '' && $_SESSION['wallet_topups'][$invoiceRequestKey]['amount'] === 12500,
+    'invoice dialog submits a wallet topup and redirects to the gateway');
+unset($_SESSION['venux_token']);
+http_response_code(200);
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_POST = [];
 foreach (['mobile', 'desktop'] as $menu) {
@@ -243,12 +268,6 @@ check(str_contains($cards, "href=\"/client/services/$waiting\"") && str_contains
     && !str_contains($cards, '?cancel=1') && !\VnServer\Core\ServiceCancellation::customerAllowed($service($waiting) + ['cancel_policy'=>'cancel']),
     'cards open service details and pending services are ineligible for cancellation');
 renderPage('/client/tickets', (new Client\TicketController())->tickets(...));
-$router = new \VnServer\Core\Router();
-require dirname(__DIR__) . '/routes/public.php';
-require dirname(__DIR__) . '/routes/auth.php';
-require dirname(__DIR__) . '/routes/client.php';
-require dirname(__DIR__) . '/routes/admin.php';
-$_SERVER['SCRIPT_NAME'] = '/index.php';
 check(str_contains($groupProducts, '/products/reorder?page=1&amp;group=' . $mainGroup)
     && str_contains($groupProducts, 'data-reorder-grip'), 'product order controls are available on a filtered list');
 $_SERVER['REQUEST_METHOD'] = 'POST';
