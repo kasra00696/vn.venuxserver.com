@@ -13,7 +13,7 @@
       <a href="/client/profile">پروفایل من</a>
       <form class="vn-account-logout" action="/auth/logout" method="post">
         <?= \VnServer\Core\Csrf::field() ?>
-        <button type="submit">خروج از حساب</button>
+        <button type="submit" title="خروج از همهٔ سایت‌ها و دستگاه‌ها">خروج سراسری</button>
       </form>
     </div>
   </details>

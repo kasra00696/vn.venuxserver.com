@@ -4,6 +4,10 @@ use VnServer\Controllers\Client;
 
 $router->get('/auth/login', [Client\AuthController::class, 'startLogin']);
 $router->post('/auth/login', [Client\AuthController::class, 'startLogin']);
+$router->get('/auth/start', [Client\AuthController::class, 'restartSignIn']);
+$router->get('/auth/login/sms', [Client\AuthController::class, 'smsLogin']);
+$router->post('/auth/login/sms/request', [Client\AuthController::class, 'requestSms']);
+$router->post('/auth/login/sms/verify', [Client\AuthController::class, 'verifySms']);
 $router->get('/auth/register', [Client\AuthController::class, 'startRegister']);
 $router->post('/auth/register', [Client\AuthController::class, 'startRegister']);
 $router->get('/auth/forgot-password', [Client\AuthController::class, 'forgotPassword']);

@@ -8,6 +8,8 @@ use VnServer\Core\ClientSessions;
 
 final class AuthController extends ClientController
 {
+    private const FORMS = ['login' => '/auth/login', 'register' => '/auth/register', 'sms' => '/auth/login/sms'];
+
     public function startLogin(): void
     {
         $this->accountForm(false);
@@ -22,18 +24,20 @@ final class AuthController extends ClientController
     {
         header('Cache-Control: no-store');
         $next = $this->accountNext();
-        $captchaAction = $register ? 'register' : 'login';
-        $view = dirname(__DIR__, 2) . '/views/client/' . ($register ? 'register.php' : 'login.php');
-        $browser = $_SESSION['venux_browser_check'] ?? [];
-        if ($_SERVER['REQUEST_METHOD'] === 'GET' && self::acceptsBrowserCallback()
-            && ($browser['expires'] ?? 0) <= time()) {
-            $this->checkCoreBrowser($next, $register ? '/auth/register' : '/auth/login');
+        $form = $register ? 'register' : 'login';
+        $showBrowserRetry = self::acceptsBrowserCallback() && $this->browserChallenge() === null;
+        $view = dirname(__DIR__, 2) . '/views/client/' . $form . '.php';
+        if ($this->checkOnFirstVisit($next, $form)) {
             return;
         }
         $fields = [];
         $error = '';
-        $notice = $_SESSION['account_notice'] ?? '';
-        unset($_SESSION['account_notice']);
+        $notice = $this->takeNotice();
+        $mfa = $_SESSION['account_login_mfa'] ?? [];
+        $requiresOtp = !$register && ($mfa['expires'] ?? 0) > time();
+        if ($requiresOtp) {
+            $fields['identifier'] = $mfa['identifier'];
+        }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Csrf::check();
             $password = $this->formValue('password');
@@ -46,69 +50,253 @@ final class AuthController extends ClientController
                 $fields['identifier'] = trim($this->formValue('identifier'));
             }
 
-            $captchaValid = AccountCaptcha::consume(
-                $captchaAction,
-                $this->formValue('captcha_id'),
-                self::asciiDigits(trim($this->formValue('captcha_answer')))
-            );
+            $captchaValid = $this->consumeCaptcha($form);
             if ($this->formValue('refresh_captcha') === '1') {
-                $captcha = AccountCaptcha::issue($captchaAction);
+                $captcha = AccountCaptcha::issue($form);
                 require $view;
                 return;
             }
-            $state = bin2hex(random_bytes(32));
-            $handoff = $this->coreBridge->canCreateBrowserSession()
-                && !empty($browser['challenge']) && $browser['expires'] > time()
-                ? ['browser_handoff' => ['redirect_uri' => $this->coreBridge->browserCallback(),
-                    'browser_challenge' => $browser['challenge'], 'state' => $state]]
-                : [];
+            $handoff = $this->browserHandoff();
+            $otp = self::asciiDigits(trim($this->formValue('otp')));
             if (!$captchaValid) {
                 $result = ['message' => 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.'];
-            } elseif ($this->coreBridge->canCreateBrowserSession()
-                && !empty($browser['challenge']) && $browser['expires'] <= time()) {
-                $_SESSION['account_notice'] = 'مهلت فرم تمام شد. لطفاً اطلاعات ورود را دوباره وارد کنید.';
-                $this->checkCoreBrowser($next, $register ? '/auth/register' : '/auth/login');
-                return;
+            } elseif ($handoff === null) {
+                $result = ['message' => 'برای ادامه، بررسی نشست ونوکس را دوباره انجام دهید.'];
+            } elseif (strlen($password) > ($register ? 72 : 4096) || (!$register && strlen($fields['identifier']) > 764)) {
+                $result = ['message' => 'طول نام کاربری یا رمز عبور بیشتر از حد مجاز است.'];
+            } elseif (!$register && !$this->validFactor($otp)) {
+                $result = ['message' => 'کد شش‌رقمی برنامهٔ رمزساز یا کد بازیابی ۲۰ کاراکتری را وارد کنید.'];
             } elseif ($register) {
                 $result = $password === $this->formValue('password_confirmation')
                     ? $this->coreBridge->register($fields + ['password' => $password], $handoff)
                     : ['message' => 'رمز عبور و تکرار آن یکسان نیستند.'];
             } else {
-                $result = $this->coreBridge->login($fields['identifier'], $password, $handoff);
+                $result = $this->coreBridge->login($fields['identifier'], $password, $otp, $handoff);
             }
 
             if (($result['success'] ?? false) === true) {
-                $token = $result['token_data']['token'] ?? '';
-                if (is_string($token) && $token !== '' && $this->openAccountSession($token)) {
-                    $code = $result['browser_handoff']['code'] ?? null;
-                    if ($handoff && is_string($code) && preg_match('/^[a-f0-9]{64}$/D', $code)) {
-                        $_SESSION['venux_handoff'] = ['state' => $state, 'next' => $next, 'expires' => time() + 90];
-                        $this->sendCoreHandoff($code, $state);
+                $this->finishSignIn($result, $handoff, $next, $form);
+                return;
+            }
+            if (!$register && ($result['error_code'] ?? '') === 'OTP_REQUIRED') {
+                $requiresOtp = true;
+                $_SESSION['account_login_mfa'] = ['identifier' => $fields['identifier'], 'expires' => time() + 600];
+            }
+            if ($register && ($result['error_code'] ?? '') === 'CORE_UNAVAILABLE') {
+                $this->signInFailed($next, $form);
+                return;
+            }
+            $error = $result['message'] ?? 'درخواست حساب انجام نشد.';
+        }
+        $captcha = AccountCaptcha::issue($form);
+        require $view;
+    }
+
+    private function checkOnFirstVisit(string $next, string $form): bool
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'GET' || !self::acceptsBrowserCallback()
+            || isset($_SESSION['venux_browser_check']) || !empty($_SESSION['venux_user'])) {
+            return false;
+        }
+        $this->checkCoreBrowser($next, $form);
+        return true;
+    }
+
+    public function restartSignIn(): void
+    {
+        $form = $_GET['form'] ?? 'login';
+        if (!is_string($form) || !isset(self::FORMS[$form])) {
+            $form = 'login';
+        }
+        $next = $this->accountNext();
+        if (!self::acceptsBrowserCallback()) {
+            $this->redirectToForm($next, $form);
+            return;
+        }
+        $this->checkCoreBrowser($next, $form);
+    }
+
+    private function browserHandoff(): ?array
+    {
+        if (!self::acceptsBrowserCallback()) {
+            return [];
+        }
+        $challenge = $this->browserChallenge();
+        if ($challenge === null) {
+            return null;
+        }
+        return ['browser_handoff' => [
+            'redirect_uri' => $this->coreBridge->browserCallback(),
+            'browser_challenge' => $challenge,
+            'state' => bin2hex(random_bytes(32)),
+        ]];
+    }
+
+    private function browserChallenge(): ?string
+    {
+        $browser = $_SESSION['venux_browser_check'] ?? [];
+        return ($browser['expires'] ?? 0) > time() ? ($browser['challenge'] ?? null) : null;
+    }
+
+    private function finishSignIn(#[\SensitiveParameter] array $result, array $handoff, string $next, string $form): void
+    {
+        $token = $result['token_data']['token'] ?? '';
+        if (is_string($token) && preg_match('/^[a-f0-9]{64}$/iD', $token)) {
+            if (!$handoff && $this->openAccountSession($token)) {
+                header('Location: ' . $next, true, 303);
+                return;
+            }
+            $code = $result['browser_handoff']['code'] ?? '';
+            if ($handoff && !isset($result['browser_handoff_error']) && is_string($code) && preg_match('/^[a-f0-9]{64}$/D', $code)) {
+                $state = $handoff['browser_handoff']['state'];
+                $expiresIn = min(90, max(1, (int)($result['browser_handoff']['expires_in'] ?? 90)));
+                $_SESSION['venux_handoff'] = compact('state', 'token', 'next', 'form') + ['expires' => time() + $expiresIn];
+                $this->sendCoreHandoff($code, $state);
+                return;
+            }
+        }
+        $this->signInFailed($next, $form);
+    }
+
+    private function signInFailed(string $next, string $form): void
+    {
+        $_SESSION['venux_browser_check'] = [];
+        $_SESSION['account_notice'] = $form === 'register'
+            ? 'ممکن است حساب ساخته شده باشد. برای ادامه از فرم ورود استفاده کنید.'
+            : 'نشست ونوکس تکمیل نشد. بررسی نشست را دوباره انجام دهید.';
+        $this->redirectToForm($next, $form === 'register' ? 'login' : $form);
+    }
+
+    private function redirectToForm(string $next, string $form): void
+    {
+        header('Location: ' . self::FORMS[$form] . '?' . http_build_query(['next' => $next]), true, 303);
+    }
+
+    private function takeNotice(): string
+    {
+        $notice = $_SESSION['account_notice'] ?? '';
+        unset($_SESSION['account_notice']);
+        return $notice;
+    }
+
+    private function consumeCaptcha(string $form): bool
+    {
+        return AccountCaptcha::consume($form, $this->formValue('captcha_id'),
+            self::asciiDigits(trim($this->formValue('captcha_answer'))));
+    }
+
+    private function validFactor(string $otp): bool
+    {
+        return $otp === '' || preg_match('/^(?:[0-9]{6}|[a-f0-9]{20})$/D', $otp) === 1;
+    }
+
+    public function smsLogin(): void
+    {
+        $this->smsForm();
+    }
+
+    public function requestSms(): void
+    {
+        $this->smsForm(true);
+    }
+
+    public function verifySms(): void
+    {
+        $this->smsForm(false);
+    }
+
+    private function smsForm(?bool $requestCode = null): void
+    {
+        header('Cache-Control: no-store');
+        $next = $this->accountNext();
+        $form = 'sms';
+        $showBrowserRetry = self::acceptsBrowserCallback() && $this->browserChallenge() === null;
+        if ($this->checkOnFirstVisit($next, $form)) {
+            return;
+        }
+
+        $sms = $_SESSION['account_sms'] ?? [];
+        $active = ($sms['expires'] ?? 0) > time();
+        $sending = !$active || ($_GET['resend'] ?? '') === '1';
+        $phone = $sms['phone'] ?? '';
+        $notice = $this->takeNotice();
+        $error = '';
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            Csrf::check();
+            $sending = $requestCode;
+            $phone = $sending ? self::asciiDigits(trim($this->formValue('phone'))) : $phone;
+            $captchaValid = $this->consumeCaptcha($form);
+            $handoff = $this->browserHandoff();
+            if ($this->formValue('refresh_captcha') === '1') {
+                $captcha = AccountCaptcha::issue($form);
+                require dirname(__DIR__, 2) . '/views/client/login_sms.php';
+                return;
+            }
+            if (!$captchaValid) {
+                $error = 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.';
+            } elseif ($handoff === null) {
+                $error = 'برای ادامه، بررسی نشست ونوکس را دوباره انجام دهید.';
+            } elseif ($sending) {
+                $error = $this->sendLoginSms($phone, $sms);
+                if ($error === '') {
+                    $this->redirectToForm($next, $form);
+                    return;
+                }
+            } elseif (!$active) {
+                $sending = true;
+                $error = 'مهلت کد پیامک تمام شده است. کد تازه بگیرید.';
+            } else {
+                $code = self::asciiDigits(trim($this->formValue('code')));
+                $otp = self::asciiDigits(trim($this->formValue('otp')));
+                if (!preg_match('/^[0-9]{6}$/D', $code) || !$this->validFactor($otp)) {
+                    $error = 'کد پیامک و کد دومرحله‌ای را بررسی کنید.';
+                } else {
+                    $result = $this->coreBridge->verifyLoginSms($sms['id'], $code, $otp, $handoff);
+                    if (($result['success'] ?? false) === true) {
+                        unset($_SESSION['account_sms']);
+                        $this->finishSignIn($result, $handoff, $next, $form);
                         return;
                     }
-                    if ($handoff) {
-                        error_log('Venux SSO: Core did not issue a browser handoff.');
+                    if (($result['error_code'] ?? '') === 'OTP_REQUIRED') {
+                        $_SESSION['account_sms']['mfa'] = $sms['mfa'] = true;
                     }
-                    header('Location: ' . $next, true, 303);
-                    return;
-                }
-                if ($register) {
-                    $_SESSION['account_notice'] = 'حساب ساخته شد. برای ادامه وارد شوید.';
-                    header('Location: /auth/login?' . http_build_query(['next' => $next]), true, 303);
-                    return;
+                    $error = $result['message'] ?? 'بررسی کد پیامک انجام نشد.';
                 }
             }
-            $error = !empty($result['success'])
-                ? 'نشست ورود ایجاد نشد. دوباره تلاش کنید.'
-                : ($result['message'] ?? 'درخواست حساب انجام نشد.');
         }
-        $captcha = AccountCaptcha::issue($captchaAction);
-        require $view;
+
+        $captcha = AccountCaptcha::issue($form);
+        require dirname(__DIR__, 2) . '/views/client/login_sms.php';
+    }
+
+    private function sendLoginSms(string $phone, array $sms): string
+    {
+        if (($sms['retry'] ?? 0) > time()) {
+            return 'برای درخواست دوباره، ' . ($sms['retry'] - time()) . ' ثانیه صبر کنید.';
+        }
+        if (!preg_match('/^09[0-9]{9}$/D', $phone)) {
+            return 'شماره موبایل را با ۰۹ و ۱۱ رقم وارد کنید.';
+        }
+        $result = $this->coreBridge->requestLoginSms($phone);
+        $id = $result['request_id'] ?? '';
+        if (($result['success'] ?? false) !== true || !is_string($id) || !preg_match('/^[a-f0-9]{48}$/D', $id)) {
+            return $result['message'] ?? 'درخواست کد پیامک انجام نشد.';
+        }
+        $now = time();
+        $_SESSION['account_sms'] = [
+            'id' => $id,
+            'phone' => $phone,
+            'expires' => $now + min(180, max(1, (int)($result['expires_in'] ?? 180))),
+            'retry' => $now + max(60, (int)($result['retry_after'] ?? 60)),
+        ];
+        $_SESSION['account_notice'] = 'اگر این شماره در حساب ونوکس تأیید شده باشد، پیامک ورود را دریافت می‌کنید.';
+        return '';
     }
 
     public static function shouldCheckPublicSession(): bool
     {
         return self::acceptsBrowserCallback() && empty($_SESSION['venux_user']) && empty($_SESSION['venux_sso_paused'])
+            && !isset($_SESSION['venux_browser_check'])
             && ($_SESSION['venux_sso_retry_at'] ?? 0) <= time();
     }
 
@@ -143,7 +331,9 @@ final class AuthController extends ClientController
         $flows = array_filter($_SESSION['venux_sso_flows'] ?? [], static fn(array $flow): bool => $flow['expires'] > $now);
         $flows[$state] = ['next' => $next, 'form' => $form, 'verifier' => $verifier, 'expires' => $now + 120];
         $_SESSION['venux_sso_flows'] = array_slice($flows, -8, null, true);
+        $_SESSION['venux_browser_check'] ??= [];
         session_write_close();
+        header('Referrer-Policy: no-referrer');
         header('Location: ' . $this->coreBridge->browserSessionUrl() . '?' . http_build_query([
             'prompt' => 'none',
             'redirect_uri' => $this->coreBridge->browserCallback(),
@@ -232,8 +422,7 @@ final class AuthController extends ClientController
                 }
                 if ($step === 'complete_reset') {
                     (new ClientSessions($this->db))->forgetCurrent();
-                    unset($_SESSION['account_reset'], $_SESSION['venux_user'], $_SESSION['venux_token'],
-                        $_SESSION['venux_core_sso_confirmed_at'], $_SESSION['wallet_topups']);
+                    ClientSessions::clearIdentity();
                     $_SESSION['account_notice'] = 'رمز عبور تغییر کرد. با رمز جدید وارد شوید.';
                     header('Location: /auth/login' . $query, true, 303);
                     return;
@@ -253,78 +442,79 @@ final class AuthController extends ClientController
         $handoff = $_SESSION['venux_handoff'] ?? [];
         if (is_string($state) && isset($handoff['state']) && hash_equals($handoff['state'], $state)) {
             unset($_SESSION['venux_handoff']);
-            if (($handoff['expires'] ?? 0) < time() || ($_GET['session'] ?? '') !== 'created') {
-                error_log('Venux SSO: Core browser handoff did not complete.');
+            if (($handoff['expires'] ?? 0) > time() && ($_GET['session'] ?? '') === 'created'
+                && !isset($_GET['error']) && $this->openAccountSession($handoff['token'] ?? '')) {
+                header('Location: ' . $handoff['next'], true, 303);
+                return;
             }
-            header('Location: ' . $handoff['next'], true, 303);
+            $this->signInFailed($handoff['next'], $handoff['form'] ?? 'login');
             return;
         }
-        $flow = [];
-        if (is_string($state) && preg_match('/^[a-f0-9]{64}$/D', $state)) {
-            $legacyFlow = $_SESSION['venux_sso'] ?? [];
-            $flow = $_SESSION['venux_sso_flows'][$state] ?? [];
-            if (!$flow && hash_equals($legacyFlow['state'] ?? '', $state)) {
-                $flow = $legacyFlow;
-            }
-        }
-        if (($flow['expires'] ?? 0) < time()) {
-            $_SESSION['flash_error'] = 'درخواست ورود معتبر نیست. لطفاً دوباره وارد شوید.';
-            header('Location: /');
-            exit;
-        }
 
-        unset($_SESSION['venux_sso_flows'][$state], $_SESSION['venux_sso']);
-        if (array_key_exists('form', $flow)) {
+        $flow = is_string($state) && preg_match('/^[a-f0-9]{64}$/D', $state)
+            ? ($_SESSION['venux_sso_flows'][$state] ?? []) : [];
+        if (!$flow) {
+            $_SESSION['venux_browser_check'] ??= [];
+            $_SESSION['account_notice'] = 'درخواست ورود معتبر نیست. بررسی نشست را دوباره انجام دهید.';
+            $this->redirectToForm('/client', 'login');
+            return;
+        }
+        unset($_SESSION['venux_sso_flows'][$state]);
+        $form = $flow['form'];
+        $next = $flow['next'];
+        if ($flow['expires'] > time() && ($_GET['error'] ?? '') === 'login_required' && !isset($_GET['code'])) {
             $challenge = $_GET['browser_challenge'] ?? '';
-            $validChallenge = is_string($challenge) && preg_match('/^[a-f0-9]{64}$/D', $challenge);
-            $_SESSION['venux_browser_check'] = ['challenge' => $validChallenge ? $challenge : '',
-                'expires' => time() + ($validChallenge ? 840 : 120)];
-        }
-        $exchange = is_string($code) && preg_match('/^[a-f0-9]{64}$/D', $code)
-            && empty($_SESSION['venux_sso_paused'])
-            ? $this->coreBridge->exchangeCode($code, $flow['verifier'] ?? null) : [];
-        $token = ($exchange['success'] ?? false) === true
-            ? ($exchange['token_data']['token'] ?? $exchange['token'] ?? $exchange['access_token'] ?? '')
-            : '';
-        if (is_string($token) && $token !== '' && $this->openAccountSession($token)) {
-            header('Location: ' . $flow['next'], true, 303);
-            return;
-        }
-        if (array_key_exists('form', $flow)) {
-            $destination = $flow['form'] === null ? $flow['next']
-                : $flow['form'] . '?' . http_build_query(['next' => $flow['next']]);
-            header('Location: ' . $destination, true, 303);
-            return;
-        }
-        if (!is_string($token) || $token === '') {
-            $_SESSION['flash_error'] = 'تبادل کد ورود با هسته ونوکس انجام نشد. لطفاً از دکمه ورود دوباره شروع کنید.';
-            header('Location: /');
-            exit;
+            if (is_string($challenge) && preg_match('/^[a-f0-9]{64}$/D', $challenge)) {
+                $_SESSION['venux_browser_check'] = ['challenge' => $challenge, 'expires' => time() + 600];
+                if ($form === null) {
+                    header('Location: ' . $next, true, 303);
+                } else {
+                    $this->redirectToForm($next, $form);
+                }
+                return;
+            }
+        } elseif ($flow['expires'] > time() && !isset($_GET['error'])
+            && is_string($code) && preg_match('/^[a-f0-9]{64}$/D', $code)) {
+            $exchange = $this->coreBridge->exchangeCode($code, $flow['verifier']);
+            $token = $exchange['token_data']['token'] ?? '';
+            if (($exchange['success'] ?? false) === true && is_string($token) && $this->openAccountSession($token)) {
+                header('Location: ' . $next, true, 303);
+                return;
+            }
         }
 
-        $_SESSION['flash_error'] = 'اعتبارسنجی توکن با شکست مواجه شد. لطفاً مجدداً وارد شوید.';
-        header('Location: /');
+        $_SESSION['venux_browser_check'] = [];
+        $_SESSION['account_notice'] = 'بررسی نشست ونوکس کامل نشد. دوباره تلاش کنید.';
+        $this->redirectToForm($next, $form ?? 'login');
     }
 
-    private function openAccountSession(string $token): bool
+    private function openAccountSession(#[\SensitiveParameter] string $token): bool
     {
         $res = $this->coreBridge->verifyToken($token);
-        if (!empty($res['success']) && !empty($res['user']['id'])) {
-            session_regenerate_id(true);
+        if (($res['success'] ?? false) === true) {
             $sessions = new ClientSessions($this->db);
+            if (!$sessions->bindIdentity($res['user'])) {
+                error_log('Venux SSO: Core identity conflicts with the local account binding.');
+                return false;
+            }
+            if (!session_regenerate_id(true)) {
+                return false;
+            }
             $sessions->forgetCurrent();
             $signedInAt = time();
             $sessions->open((int)$res['user']['id'], $signedInAt);
-            unset($_SESSION['account_reset'], $_SESSION['wallet_topups'], $_SESSION['csrf'],
-                $_SESSION['venux_sso_paused'], $_SESSION['venux_sso_flows'], $_SESSION['venux_handoff']);
+            unset($_SESSION['account_reset'], $_SESSION['wallet_topups'], $_SESSION['order_checkouts'], $_SESSION['csrf'],
+                $_SESSION['venux_sso_paused'], $_SESSION['venux_sso_flows'], $_SESSION['venux_handoff'],
+                $_SESSION['venux_browser_check'], $_SESSION['account_login_mfa'], $_SESSION['account_sms']);
             $_SESSION['venux_core_sso_confirmed_at'] = $signedInAt;
+            $_SESSION['venux_identity_bound'] = true;
             $_SESSION['venux_token'] = $token;
             $_SESSION['venux_user']  = $res['user'];
             try {
                 $this->db->query(
                     'INSERT INTO vn_users (id, username, display_name, email, phone, last_vnserver_login_at) VALUES (?, ?, ?, ?, ?, NOW())
-                     ON DUPLICATE KEY UPDATE username = VALUES(username), display_name = VALUES(display_name),
-                         email = VALUES(email), phone = VALUES(phone), last_vnserver_login_at = NOW()',
+                     ON DUPLICATE KEY UPDATE username = VALUES(username), display_name = COALESCE(display_name, VALUES(display_name)),
+                         email = COALESCE(VALUES(email), email), phone = COALESCE(VALUES(phone), phone), last_vnserver_login_at = NOW()',
                     [(int)$res['user']['id'], $res['user']['username'] ?? null, $res['user']['display_name'] ?? null,
                         $res['user']['email'] ?? null, $res['user']['phone'] ?? null]
                 );
@@ -344,11 +534,21 @@ final class AuthController extends ClientController
     public function logout(): void
     {
         Csrf::check();
+        $revoked = $this->coreBridge->logout($_SESSION['venux_token'] ?? '');
+        if ($revoked === null) {
+            $retryLogout = true;
+            require dirname(__DIR__, 2) . '/views/client/core_unavailable.php';
+            return;
+        }
         (new ClientSessions($this->db))->forgetCurrent();
-        $_SESSION = ['venux_sso_paused' => true];
-        session_regenerate_id(true);
-        header('Location: /');
-        exit;
+        ClientSessions::clearIdentity();
+        if (!$revoked) {
+            $_SESSION['venux_browser_check'] = [];
+            $_SESSION['account_notice'] = 'نشست قبلی فعال نبود. برای ورود دوباره، بررسی نشست را آغاز کنید.';
+            $this->redirectToForm('/client', 'login');
+            return;
+        }
+        header('Location: /', true, 303);
     }
 
     /**

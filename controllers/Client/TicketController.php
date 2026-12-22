@@ -254,7 +254,8 @@ final class TicketController extends ClientController
 
     public function downloadTicketAttachment(array $params): void
     {
-        $userId = !empty($_SESSION['venux_core_sso_confirmed_at']) ? (int)($_SESSION['venux_user']['id'] ?? 0) : 0;
+        $identity = \VnServer\Core\ClientSessions::verifyCurrent();
+        $userId = $identity === 'active' ? (int)$_SESSION['venux_user']['id'] : 0;
         [$staffScope, $staffParams] = StaffAccess::ticketScope(StaffAccess::account(), 't.department');
         $reply = $this->db->fetchOne(
             "SELECT r.attachment_path, r.attachments FROM vn_ticket_replies r JOIN vn_tickets t ON t.id = r.ticket_id
@@ -264,6 +265,10 @@ final class TicketController extends ClientController
         $fileIndex = filter_var($_GET['file'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
         $file = $reply && $fileIndex !== false ? (TicketAttachments::forReply($reply)[$fileIndex] ?? null) : null;
         if (!$file) {
+            if ($identity === 'unavailable') {
+                require dirname(__DIR__, 2) . '/views/client/core_unavailable.php';
+                return;
+            }
             http_response_code(404);
             return;
         }

@@ -3,6 +3,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 CREATE TABLE IF NOT EXISTS `vn_users` (
   `id` BIGINT UNSIGNED NOT NULL,
+  `core_uuid` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE,
   `username` VARCHAR(100) NULL,
   `display_name` VARCHAR(150) NULL,
   `email` VARCHAR(191) NULL,

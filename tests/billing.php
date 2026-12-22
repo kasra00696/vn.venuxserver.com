@@ -16,8 +16,9 @@ putenv('VNSERVER_ADMIN_TOTP_1');
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_SERVER['REQUEST_URI'] = '/';
 define('VENUX_CORE_URL', 'http://127.0.0.1:34928');
+define('VNSERVER_BASE_URL', 'https://portal.example.test');
 putenv('VENUX_SYSTEM_API_KEY=vns_' . str_repeat('a', 64));
-define('VENUX_API_SECRET', 'fixture');
+define('VENUX_API_SECRET', str_repeat('a', 64));
 require dirname(__DIR__) . '/core/bootstrap.php';
 function check(bool $ok, string $message): void
 {
@@ -63,7 +64,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 24) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 25) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -94,6 +95,44 @@ $sessions->forgetCurrent();
 $_SESSION = [];
 check(!$sessions->activeFor(7), 'signing out removes the current browser from the list');
 $http = new VenuxCoreBridge();
+$token = str_repeat('c', 64);
+$auth = new \VnServer\Controllers\Client\AuthController();
+$sms = $http->requestLoginSms('09123456789');
+check(($http->login('fixture', 'fixture-password', '', [])['error_code'] ?? '') === 'OTP_REQUIRED'
+    && $http->login('fixture', 'fixture-password', '012345', [])['success']
+    && $http->verifyLoginSms($sms['request_id'], '001234', '', [])['success'],
+    'Managed Core service sends password MFA and SMS proofs as strings');
+check($http->verifyToken(str_repeat('d', 64))['error_code'] === 'INVALID_TOKEN'
+    && $http->verifyToken(str_repeat('e', 64))['error_code'] === 'CORE_UNAVAILABLE',
+    'Core identity rejects tokens issued to another service and distinguishes upstream outage');
+check($http->exchangeCode(str_repeat('b', 64), str_repeat('a', 64))['success']
+    && !$http->exchangeCode(str_repeat('b', 64), str_repeat('f', 64))['success'], 'SSO exchange sends the original PKCE verifier');
+$db->query('INSERT INTO vn_users (id, display_name) VALUES (417, ?)', ['Local name']);
+$handoffState = str_repeat('a', 64);
+$pending = ['state' => $handoffState, 'token' => $token, 'next' => '/client', 'form' => 'login', 'expires' => time() + 90];
+$_SESSION['venux_handoff'] = $pending;
+$_GET = ['state' => $handoffState, 'error' => 'invalid_handoff'];
+$auth->authCallback();
+check(empty($_SESSION['venux_user']) && !isset($_SESSION['venux_handoff']), 'Failed browser handoff consumes the state without authenticating');
+$_GET = ['state' => $handoffState, 'session' => 'created'];
+$auth->authCallback();
+check(!isset($_SESSION['venux_user']), 'A consumed handoff callback cannot be replayed');
+$_SESSION['venux_handoff'] = $pending;
+$oldSessionId = session_id();
+$auth->authCallback();
+check(session_id() !== $oldSessionId && ClientSessions::verifyCurrent() === 'active'
+    && $db->fetchColumn('SELECT core_uuid FROM vn_users WHERE id = 417') === 'e29284df-eee8-4ed1-b182-f19916aabfa5'
+    && $db->fetchColumn('SELECT display_name FROM vn_users WHERE id = 417') === 'Local name'
+    && !$sessions->bindIdentity(['id' => 418, 'uuid' => 'e29284df-eee8-4ed1-b182-f19916aabfa5']),
+    'Confirmed handoff rotates the session and binds the legacy customer without transferring ownership');
+$_SESSION['venux_token'] = str_repeat('e', 64);
+check(ClientSessions::verifyCurrent() === 'unavailable' && (int)$_SESSION['venux_user']['id'] === 417
+    && $http->logout($_SESSION['venux_token']) === null, 'A Core outage preserves the session for retry');
+$_SESSION['venux_token'] = $token;
+check($http->logout($token) === true && $http->logout($token) === false
+    && ClientSessions::verifyCurrent() === 'guest' && !isset($_SESSION['venux_token']),
+    'Global logout invalidates access on the next protected request and reports already revoked credentials');
+$_SESSION = $_GET = [];
 $testConfig = sys_get_temp_dir() . '/vn-config-' . bin2hex(random_bytes(6));
 mkdir($testConfig, 0700);
 $originalConfig = getenv('VNSERVER_CONFIG_DIR');

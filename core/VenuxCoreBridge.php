@@ -24,24 +24,14 @@ class VenuxCoreBridge
         $this->timeout   = defined('VENUX_CORE_TIMEOUT') ? VENUX_CORE_TIMEOUT : 15;
     }
 
-    public function exchangeCode(string $code, ?string $verifier = null): array
+    public function exchangeCode(#[\SensitiveParameter] string $code, #[\SensitiveParameter] string $verifier): array
     {
-        if ($verifier === null && !preg_match('/^[a-f0-9]{64}$/D', $this->apiSecret)) {
-            error_log('Venux SSO: VENUX_API_SECRET is missing or malformed.');
-            return ['success' => false];
-        }
-
-        $data = ['code' => $code, 'redirect_uri' => $this->browserCallback()];
-        if ($verifier !== null) {
-            $data['client_id'] = $this->clientId;
-            $data['code_verifier'] = $verifier;
-        }
-        $response = $this->callApi('POST', '/api/auth.php?action=exchange_code', $data,
-            httpStatus: $httpStatus, sendServiceAuth: $verifier === null);
-        if (($response['success'] ?? false) !== true) {
-            error_log('Venux SSO: Core rejected code exchange (HTTP ' . $httpStatus . ').');
-        }
-        return $response ?? ['success' => false];
+        return $this->callApi('POST', '/api/auth.php?action=exchange_code', [
+            'client_id' => $this->clientId,
+            'redirect_uri' => $this->browserCallback(),
+            'code' => $code,
+            'code_verifier' => $verifier,
+        ], sendServiceAuth: false) ?? ['success' => false];
     }
 
     public function browserCallback(): string
@@ -54,30 +44,53 @@ class VenuxCoreBridge
         return rtrim($this->coreUrl, '/') . '/sso_session.php';
     }
 
-    public function canCreateBrowserSession(): bool
+    public function login(string $identifier, #[\SensitiveParameter] string $password, #[\SensitiveParameter] string $otp, array $browser): array
     {
-        return preg_match('/^[a-f0-9]{64}$/D', $this->apiSecret) === 1;
+        $fields = compact('identifier', 'password');
+        if ($otp !== '') {
+            $fields['otp'] = $otp;
+        }
+        return $this->identityRequest('login', $fields + $browser);
     }
 
-    public function login(string $identifier, string $password, array $browser = []): array
+    public function register(#[\SensitiveParameter] array $fields, array $browser): array
     {
-        return $this->accountRequest('/api/auth.php?action=login', compact('identifier', 'password') + $browser);
+        return $this->identityRequest('register', $fields + $browser);
     }
 
-    public function register(array $fields, array $browser = []): array
+    public function requestLoginSms(string $phone): array
     {
-        return $this->accountRequest('/api/auth.php?action=register', $fields + $browser);
+        return $this->identityRequest('sms_request', ['phone' => $phone]);
     }
 
-    public function resetPassword(string $action, array $fields): array
+    public function verifyLoginSms(string $requestId, #[\SensitiveParameter] string $code, #[\SensitiveParameter] string $otp, array $browser): array
+    {
+        $fields = ['request_id' => $requestId, 'code' => $code];
+        if ($otp !== '') {
+            $fields['otp'] = $otp;
+        }
+        return $this->identityRequest('sms_verify', $fields + $browser);
+    }
+
+    private function identityRequest(string $action, #[\SensitiveParameter] array $fields): array
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/D', $this->apiSecret)) {
+            error_log('Venux SSO: VENUX_API_SECRET is missing or malformed.');
+            return ['success' => false, 'message' => 'ورود و ثبت‌نام ونوکس موقتاً در دسترس نیست.'];
+        }
+        return $this->accountRequest('/api/auth.php?action=' . $action, $fields, $action === 'sms_request' ? 25 : null);
+    }
+
+    public function resetPassword(string $action, #[\SensitiveParameter] array $fields): array
     {
         return $this->accountRequest('/forgot_password.php?format=json', ['action' => $action] + $fields);
     }
 
-    private function accountRequest(string $endpoint, array $fields): array
+    private function accountRequest(string $endpoint, #[\SensitiveParameter] array $fields, ?int $timeout = null): array
     {
-        return $this->callApi('POST', $endpoint, $fields, sendClientIp: true) ?? [
+        return $this->callApi('POST', $endpoint, $fields, sendClientIp: true, timeout: $timeout) ?? [
             'success' => false,
+            'error_code' => 'CORE_UNAVAILABLE',
             'message' => 'سرویس حساب ونوکس موقتاً در دسترس نیست. دوباره تلاش کنید.',
         ];
     }
@@ -86,22 +99,45 @@ class VenuxCoreBridge
      * استعلام و اعتبارسنجی توکن کاربر (verify_token)
      * مشخصات کاربر، وضعیت احراز هویت و مانده زنده کیف پول را بازمی‌گرداند
      */
-    public function verifyToken(string $token): array
+    public function verifyToken(#[\SensitiveParameter] string $token): array
     {
-        if (empty($token)) {
-            return ['success' => false, 'message' => 'توکن ارائه نشده است.'];
+        if (!preg_match('/^[a-f0-9]{64}$/iD', $token)) {
+            return ['success' => false, 'error_code' => 'INVALID_TOKEN'];
         }
 
-        $endpoint = '/api/auth.php?action=verify_token';
-        $payload = ['token' => $token];
-
-        $response = $this->callApi('POST', $endpoint, $payload, $token);
-
-        if (!$response) {
-            return ['success' => false, 'message' => 'عدم پاسخگویی از سرور هسته ونوکس (Core Connection Failed).'];
+        $response = $this->callApi('POST', '/api/auth.php?action=verify_token', bearerToken: $token, httpStatus: $status);
+        if ($status === 401) {
+            return ['success' => false, 'error_code' => 'INVALID_TOKEN'];
         }
+        if ($status !== 200 || ($response['success'] ?? null) !== true) {
+            return ['success' => false, 'error_code' => 'CORE_UNAVAILABLE'];
+        }
+        if (($response['client_id'] ?? null) !== $this->clientId) {
+            return ['success' => false, 'error_code' => 'INVALID_TOKEN'];
+        }
+        $user = $response['user'] ?? null;
+        if (!is_array($user)
+            || filter_var($user['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false
+            || !is_string($user['uuid'] ?? null) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iD', $user['uuid'])) {
+            return ['success' => false, 'error_code' => 'CORE_UNAVAILABLE'];
+        }
+        $response['user']['uuid'] = strtolower($user['uuid']);
 
         return $response;
+    }
+
+    public function logout(#[\SensitiveParameter] string $token): ?bool
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/iD', $token)) {
+            return false;
+        }
+        $response = $this->callApi('POST', '/api/auth.php?action=logout', bearerToken: $token, httpStatus: $status);
+        if ($status === 401) {
+            return false;
+        }
+        return $status === 200 && ($response['success'] ?? null) === true
+            && ($response['scope'] ?? null) === 'global' && is_bool($response['revoked'] ?? null)
+            ? $response['revoked'] : null;
     }
 
     public function acceptsSystemKey(#[\SensitiveParameter] string $key): bool
@@ -289,7 +325,7 @@ class VenuxCoreBridge
     /**
      * متد مشترک ارسال درخواست HTTP cURL با استانداردهای امنیتی
      */
-    private function callApi(string $method, string $endpoint, array $data = [], ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false, #[\SensitiveParameter] ?string $systemKey = null): ?array
+    private function callApi(string $method, string $endpoint, #[\SensitiveParameter] array $data = [], #[\SensitiveParameter] ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false, #[\SensitiveParameter] ?string $systemKey = null, ?int $timeout = null): ?array
     {
         $url = rtrim($this->coreUrl, '/') . '/' . ltrim($endpoint, '/');
 
@@ -314,14 +350,27 @@ class VenuxCoreBridge
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, $this->timeout);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(5, $this->timeout));
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout ?? $this->timeout);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
 
+        $requestId = '';
+        curl_setopt($ch, CURLOPT_HEADERFUNCTION, static function ($handle, string $line) use (&$requestId): int {
+            if (preg_match('/^X-Request-ID:\s*([a-z0-9_.-]{1,80})\s*$/iD', $line, $match)) {
+                $requestId = $match[1];
+            }
+            return strlen($line);
+        });
         if (strtoupper($method) === 'POST') {
             curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data, JSON_UNESCAPED_UNICODE));
+            $json = json_encode((object)$data, JSON_UNESCAPED_UNICODE);
+            if ($json === false) {
+                $httpStatus = 0;
+                return null;
+            }
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $json);
         }
 
         $response = curl_exec($ch);
@@ -334,6 +383,10 @@ class VenuxCoreBridge
         }
 
         $decoded = json_decode($response, true);
+        if ((str_starts_with($endpoint, '/api/auth.php?') || str_starts_with($endpoint, '/forgot_password.php?'))
+            && ($httpCode >= 400 || ($decoded['success'] ?? null) !== true) && $requestId !== '') {
+            error_log("Venux identity: {$endpoint} HTTP {$httpCode}, X-Request-ID {$requestId}");
+        }
         if ($decoded === null && !empty($response)) {
             error_log("VenuxCoreBridge Non-JSON response from {$url} (HTTP {$httpCode})");
         }

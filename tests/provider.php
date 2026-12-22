@@ -5,6 +5,57 @@ header('Content-Type: application/json');
 session_id('billingfixture' . $_SERVER['SERVER_PORT']);
 session_start();
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if ($path === '/api/auth.php') {
+    $action = $_GET['action'] ?? '';
+    $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    $raw = file_get_contents('php://input');
+    $request = json_decode($raw, true);
+    $token = str_repeat('c', 64);
+    $wrongClient = str_repeat('d', 64);
+    $outage = str_repeat('e', 64);
+    $status = 400;
+    $result = ['success' => false];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $auth === 'Service vnserver:' . str_repeat('a', 64)) {
+        if ($action === 'login' && ($request['identifier'] ?? '') === 'fixture' && ($request['password'] ?? '') === 'fixture-password') {
+            $hasFactor = ($request['otp'] ?? '') === '012345';
+            $status = $hasFactor ? 200 : 401;
+            $result = $hasFactor ? ['success' => true, 'token_data' => ['token' => $token]]
+                : ['success' => false, 'error_code' => 'OTP_REQUIRED'];
+        } elseif ($action === 'sms_request' && ($request['phone'] ?? '') === '09123456789') {
+            $status = 200;
+            $result = ['success' => true, 'request_id' => str_repeat('f', 48), 'expires_in' => 180, 'retry_after' => 60];
+        } elseif ($action === 'sms_verify' && ($request['request_id'] ?? '') === str_repeat('f', 48)
+            && ($request['code'] ?? '') === '001234') {
+            $status = 200;
+            $result = ['success' => true, 'token_data' => ['token' => $token]];
+        }
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'exchange_code' && $auth === ''
+        && ($request['client_id'] ?? '') === 'vnserver' && ($request['code'] ?? '') === str_repeat('b', 64)
+        && ($request['code_verifier'] ?? '') === str_repeat('a', 64)
+        && ($request['redirect_uri'] ?? '') === 'https://portal.example.test/auth/callback') {
+        $status = 200;
+        $result = ['success' => true, 'token_data' => ['token' => $token]];
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $raw === '{}') {
+        if ($auth === 'Bearer ' . $outage) {
+            $status = 503;
+        } elseif ($action === 'verify_token') {
+            $status = 401;
+            if ($auth === 'Bearer ' . $wrongClient || ($auth === 'Bearer ' . $token && empty($_SESSION['identity_revoked']))) {
+                $status = 200;
+                $result = ['success' => true, 'client_id' => $auth === 'Bearer ' . $token ? 'vnserver' : 'other',
+                    'user' => ['id' => 417, 'uuid' => 'e29284df-eee8-4ed1-b182-f19916aabfa5', 'username' => 'fixture']];
+            }
+        } elseif ($action === 'logout' && $auth === 'Bearer ' . $token) {
+            $status = 200;
+            $result = ['success' => true, 'scope' => 'global', 'revoked' => empty($_SESSION['identity_revoked'])];
+            $_SESSION['identity_revoked'] = true;
+        }
+    }
+    header('X-Request-ID: fixture-identity');
+    http_response_code($status);
+    echo json_encode($result);
+    exit;
+}
 if ($path === '/api/system.php') {
     $request = json_decode(file_get_contents('php://input'), true);
     $action = $request['action'];

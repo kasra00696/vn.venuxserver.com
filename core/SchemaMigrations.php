@@ -76,6 +76,7 @@ final class SchemaMigrations
                         $this->pdo->exec("UPDATE $table SET legacy_refund_hold = 1 WHERE $where");
                     }
                 },
+                25 => fn() => $this->ensureColumns('vn_users', ['core_uuid' => 'CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE']),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

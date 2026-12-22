@@ -47,7 +47,7 @@ $timezone = new DateTimeZone('Asia/Tehran');
               <input type="hidden" name="session_id" value="<?= (int)$session['id'] ?>">
             <?php endif; ?>
             <button type="submit" class="px-3.5 py-2 rounded-xl border border-rose-500/20 bg-rose-500/10 text-xs font-bold text-rose-700 dark:text-rose-300 hover:opacity-90 transition-opacity cursor-pointer">
-              <?= $isCurrent ? 'خروج از نشست فعلی' : 'خروج از این نشست' ?>
+              <?= $isCurrent ? 'خروج از همهٔ سایت‌ها و دستگاه‌ها' : 'خروج از این نشست' ?>
             </button>
           </form>
         </li>

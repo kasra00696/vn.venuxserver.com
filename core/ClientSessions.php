@@ -38,12 +38,56 @@ final class ClientSessions
             }
         }
 
+        self::clearIdentity();
+    }
+
+    public static function clearIdentity(): void
+    {
         unset($_SESSION['venux_user'], $_SESSION['venux_token'], $_SESSION['venux_core_sso_confirmed_at'],
-            $_SESSION['venux_client_session_id'], $_SESSION['wallet_topups'], $_SESSION['csrf'],
-            $_SESSION['venux_sso'], $_SESSION['venux_sso_flows'], $_SESSION['venux_handoff'],
-            $_SESSION['venux_browser_check']);
+            $_SESSION['venux_client_session_id'], $_SESSION['venux_identity_bound'], $_SESSION['wallet_topups'],
+            $_SESSION['order_checkouts'], $_SESSION['venux_sso'], $_SESSION['venux_sso_flows'], $_SESSION['venux_handoff'],
+            $_SESSION['venux_browser_check'], $_SESSION['account_sms'], $_SESSION['account_login_mfa'],
+            $_SESSION['account_reset'], $_SESSION['csrf']);
         $_SESSION['venux_sso_paused'] = true;
         session_regenerate_id(true);
+    }
+
+    public static function verifyCurrent(): string
+    {
+        $local = $_SESSION['venux_user'] ?? [];
+        if (empty($local['id'])) {
+            return 'guest';
+        }
+
+        $identity = (new VenuxCoreBridge())->verifyToken($_SESSION['venux_token'] ?? '');
+        if (($identity['error_code'] ?? '') === 'CORE_UNAVAILABLE') {
+            return 'unavailable';
+        }
+        $sessions = new self(Database::getInstance());
+        $user = $identity['user'] ?? [];
+        if (empty($_SESSION['venux_core_sso_confirmed_at']) || ($identity['success'] ?? false) !== true
+            || (int)$user['id'] !== (int)$local['id']
+            || (isset($local['uuid']) && strcasecmp($local['uuid'], $user['uuid']) !== 0)
+            || (empty($_SESSION['venux_identity_bound']) && !$sessions->bindIdentity($user))) {
+            $sessions->forgetCurrent();
+            self::clearIdentity();
+            return 'guest';
+        }
+        $_SESSION['venux_identity_bound'] = true;
+        $_SESSION['venux_user']['uuid'] = $user['uuid'];
+        $_SESSION['venux_user']['is_verified'] = $user['is_verified'] ?? null;
+        return 'active';
+    }
+
+    public function bindIdentity(array $user): bool
+    {
+        // A legacy row can claim its UUID once. A duplicate UUID on another row cannot change either owner.
+        $this->db->query(
+            'INSERT INTO vn_users (id, core_uuid) VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE core_uuid = IF(id = VALUES(id), COALESCE(core_uuid, VALUES(core_uuid)), core_uuid)',
+            [(int)$user['id'], $user['uuid']]
+        );
+        return (int)$this->db->fetchColumn('SELECT id FROM vn_users WHERE core_uuid = ?', [$user['uuid']]) === (int)$user['id'];
     }
 
     public function open(int $userId, int $signedInAt): void

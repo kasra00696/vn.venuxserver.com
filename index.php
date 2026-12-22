@@ -42,7 +42,7 @@ try {
             'use_strict_mode' => 1, 'use_only_cookies' => 1, 'cookie_httponly' => 1,
             'cookie_secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
                 || in_array($_SERVER['SERVER_NAME'] ?? '', ['new.venuxserver.com', 'venuxserver.com'], true),
-            'cookie_samesite' => 'Lax',
+            'cookie_samesite' => 'Lax', 'cookie_domain' => '',
         ]);
     }
 
@@ -58,7 +58,7 @@ try {
                 session_abort();
                 $_SESSION = [];
             }
-        } elseif (!$landingOffersRequest) {
+        } elseif (!$landingOffersRequest && $requestPath !== '/auth/logout') {
             ClientSessions::refreshCurrent();
         }
     }
@@ -75,10 +75,15 @@ try {
         'order' => 'orders',
         default => 'public',
     };
-    require __DIR__ . '/routes/' . $routeFile . '.php';
-
-    // اجرای روتر و تحویل خروجی
-    $router->dispatch();
+    $customerRequest = in_array($routeFile, ['client', 'orders'], true)
+        && $section !== 'ticket-attachments' && $requestPath !== '/order/callback'
+        && !preg_match('~^/client/news(?:/|$)~D', $requestPath);
+    if ($customerRequest && ClientSessions::verifyCurrent() === 'unavailable') {
+        require __DIR__ . '/views/client/core_unavailable.php';
+    } else {
+        require __DIR__ . '/routes/' . $routeFile . '.php';
+        $router->dispatch();
+    }
 
 } catch (\Throwable $e) {
     if (ob_get_level() > 0) {
