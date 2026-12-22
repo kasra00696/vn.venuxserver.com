@@ -29,9 +29,24 @@ jobs:
           php8.3 tests/custom-build.php
           bash tests/release.sh
       - run: |
+          run_integration_check() {
+            local log="$RUNNER_TEMP/integration.log"
+            if "$@" > "$log" 2>&1; then
+              cat "$log"
+              return
+            fi
+            cat "$log"
+            local detail
+            detail="$(tail -n 20 "$log")"
+            detail="${detail//%/%25}"
+            detail="${detail//$'\r'/%0D}"
+            detail="${detail//$'\n'/%0A}"
+            printf '::error title=Integration check failed::%s\n' "$detail"
+            return 1
+          }
           php8.3 -S 127.0.0.1:34928 tests/provider.php > "$RUNNER_TEMP/provider.log" 2>&1 &
           fixture=$!
           trap 'kill "$fixture"' EXIT
-          curl --retry 5 --retry-connrefused --fail http://127.0.0.1:34928/reset
-          php8.3 tests/billing.php 34927
-          bash tests/module-matrix.sh php8.3 34927
+          run_integration_check curl --retry 5 --retry-connrefused --fail http://127.0.0.1:34928/reset
+          run_integration_check php8.3 tests/billing.php 34927
+          run_integration_check bash tests/module-matrix.sh php8.3 34927
