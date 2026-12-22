@@ -132,6 +132,15 @@ $_SESSION['venux_token'] = $token;
 check($http->logout($token) === true && $http->logout($token) === false
     && ClientSessions::verifyCurrent() === 'guest' && !isset($_SESSION['venux_token']),
     'Global logout invalidates access on the next protected request and reports already revoked credentials');
+$fileClientToken = str_repeat('b', 64);
+check($http->verifyToken($fileClientToken)['error_code'] === 'INVALID_TOKEN'
+    && $http->verifyToken(str_repeat('d', 64), true)['error_code'] === 'INVALID_TOKEN',
+    'An unbound token or a token for another client cannot use file-client compatibility');
+$_SESSION['venux_handoff'] = array_replace($pending, ['token' => $fileClientToken]);
+$auth->authCallback();
+check(!empty($_SESSION['venux_file_identity']) && ClientSessions::verifyCurrent() === 'active',
+    'Confirmed browser handoff can use an audience-less token issued for the file-configured client');
+$sessions->forgetCurrent();
 $_SESSION = $_GET = [];
 $testConfig = sys_get_temp_dir() . '/vn-config-' . bin2hex(random_bytes(6));
 mkdir($testConfig, 0700);

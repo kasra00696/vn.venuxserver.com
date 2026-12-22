@@ -44,7 +44,7 @@ final class ClientSessions
     public static function clearIdentity(): void
     {
         unset($_SESSION['venux_user'], $_SESSION['venux_token'], $_SESSION['venux_core_sso_confirmed_at'],
-            $_SESSION['venux_client_session_id'], $_SESSION['venux_identity_bound'], $_SESSION['wallet_topups'],
+            $_SESSION['venux_client_session_id'], $_SESSION['venux_identity_bound'], $_SESSION['venux_file_identity'], $_SESSION['wallet_topups'],
             $_SESSION['order_checkouts'], $_SESSION['venux_sso'], $_SESSION['venux_sso_flows'], $_SESSION['venux_handoff'],
             $_SESSION['venux_browser_check'], $_SESSION['account_sms'], $_SESSION['account_login_mfa'],
             $_SESSION['account_reset'], $_SESSION['csrf']);
@@ -59,7 +59,7 @@ final class ClientSessions
             return 'guest';
         }
 
-        $identity = (new VenuxCoreBridge())->verifyToken($_SESSION['venux_token'] ?? '');
+        $identity = (new VenuxCoreBridge())->verifyToken($_SESSION['venux_token'] ?? '', !empty($_SESSION['venux_file_identity']));
         if (($identity['error_code'] ?? '') === 'CORE_UNAVAILABLE') {
             return 'unavailable';
         }

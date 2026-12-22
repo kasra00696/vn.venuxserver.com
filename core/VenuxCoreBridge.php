@@ -99,7 +99,7 @@ class VenuxCoreBridge
      * استعلام و اعتبارسنجی توکن کاربر (verify_token)
      * مشخصات کاربر، وضعیت احراز هویت و مانده زنده کیف پول را بازمی‌گرداند
      */
-    public function verifyToken(#[\SensitiveParameter] string $token): array
+    public function verifyToken(#[\SensitiveParameter] string $token, bool $issuedForThisClient = false): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/iD', $token)) {
             return ['success' => false, 'error_code' => 'INVALID_TOKEN'];
@@ -112,7 +112,10 @@ class VenuxCoreBridge
         if ($status !== 200 || ($response['success'] ?? null) !== true) {
             return ['success' => false, 'error_code' => 'CORE_UNAVAILABLE'];
         }
-        if (($response['client_id'] ?? null) !== $this->clientId) {
+        // Core omits the audience value for file-configured clients, even after a client-bound exchange.
+        $clientMatches = ($response['client_id'] ?? null) === $this->clientId;
+        $legacyToken = $issuedForThisClient && array_key_exists('client_id', $response) && $response['client_id'] === null;
+        if (!$clientMatches && !$legacyToken) {
             return ['success' => false, 'error_code' => 'INVALID_TOKEN'];
         }
         $user = $response['user'] ?? null;

@@ -11,6 +11,7 @@ if ($path === '/api/auth.php') {
     $raw = file_get_contents('php://input');
     $request = json_decode($raw, true);
     $token = str_repeat('c', 64);
+    $legacy = str_repeat('b', 64);
     $wrongClient = str_repeat('d', 64);
     $outage = str_repeat('e', 64);
     $status = 400;
@@ -44,9 +45,15 @@ if ($path === '/api/auth.php') {
             $status = 503;
         } elseif ($action === 'verify_token') {
             $status = 401;
-            if ($auth === 'Bearer ' . $wrongClient || ($auth === 'Bearer ' . $token && empty($_SESSION['identity_revoked']))) {
+            if ($auth === 'Bearer ' . $wrongClient || $auth === 'Bearer ' . $legacy
+                || ($auth === 'Bearer ' . $token && empty($_SESSION['identity_revoked']))) {
                 $status = 200;
-                $result = ['success' => true, 'client_id' => $auth === 'Bearer ' . $token ? 'vnserver' : 'other',
+                $clientId = match ($auth) {
+                    'Bearer ' . $token => 'vnserver',
+                    'Bearer ' . $legacy => null,
+                    default => 'other',
+                };
+                $result = ['success' => true, 'client_id' => $clientId,
                     'user' => ['id' => 417, 'uuid' => 'e29284df-eee8-4ed1-b182-f19916aabfa5', 'username' => 'fixture']];
             }
         } elseif ($action === 'logout' && $auth === 'Bearer ' . $token) {

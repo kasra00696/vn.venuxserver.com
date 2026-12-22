@@ -268,7 +268,7 @@ class OrderController
         }
         $product['server_id'] = (int)$target['id'];
         if ($checkout::NEEDS_EMAIL) {
-            $identity = $this->coreBridge->verifyToken($_SESSION['venux_token'] ?? '');
+            $identity = $this->coreBridge->verifyToken($_SESSION['venux_token'] ?? '', !empty($_SESSION['venux_file_identity']));
             $email = $identity['user']['email'] ?? '';
             if ((int)($identity['user']['id'] ?? 0) !== $userId || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $this->result(false, 'برای تحویل سرور یک ایمیل معتبر در حساب ونوکس لازم است.', '/client/profile', 400);

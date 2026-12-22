@@ -449,7 +449,7 @@ final class AuthController extends ClientController
         if (is_string($state) && isset($handoff['state']) && hash_equals($handoff['state'], $state)) {
             unset($_SESSION['venux_handoff']);
             if (($handoff['expires'] ?? 0) > time() && ($_GET['session'] ?? '') === 'created'
-                && !isset($_GET['error']) && $this->openAccountSession($handoff['token'] ?? '')) {
+                && !isset($_GET['error']) && $this->openAccountSession($handoff['token'] ?? '', issuedForThisClient: true)) {
                 header('Location: ' . $handoff['next'], true, 303);
                 return;
             }
@@ -483,7 +483,8 @@ final class AuthController extends ClientController
             && is_string($code) && preg_match('/^[a-f0-9]{64}$/D', $code)) {
             $exchange = $this->coreBridge->exchangeCode($code, $flow['verifier']);
             $token = $exchange['token_data']['token'] ?? '';
-            if (($exchange['success'] ?? false) === true && is_string($token) && $this->openAccountSession($token)) {
+            if (($exchange['success'] ?? false) === true && is_string($token)
+                && $this->openAccountSession($token, issuedForThisClient: true)) {
                 header('Location: ' . $next, true, 303);
                 return;
             }
@@ -494,9 +495,9 @@ final class AuthController extends ClientController
         $this->redirectToForm($next, $form ?? 'login');
     }
 
-    private function openAccountSession(#[\SensitiveParameter] string $token): bool
+    private function openAccountSession(#[\SensitiveParameter] string $token, bool $issuedForThisClient = false): bool
     {
-        $res = $this->coreBridge->verifyToken($token);
+        $res = $this->coreBridge->verifyToken($token, $issuedForThisClient);
         if (($res['success'] ?? false) === true) {
             $sessions = new ClientSessions($this->db);
             if (!$sessions->bindIdentity($res['user'])) {
@@ -514,6 +515,7 @@ final class AuthController extends ClientController
                 $_SESSION['venux_browser_check'], $_SESSION['account_login_mfa'], $_SESSION['account_sms']);
             $_SESSION['venux_core_sso_confirmed_at'] = $signedInAt;
             $_SESSION['venux_identity_bound'] = true;
+            $_SESSION['venux_file_identity'] = $res['client_id'] === null;
             $_SESSION['venux_token'] = $token;
             $_SESSION['venux_user']  = $res['user'];
             try {
