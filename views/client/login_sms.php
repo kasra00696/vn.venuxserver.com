@@ -15,6 +15,7 @@ require __DIR__ . '/partials/auth-form-start.php';
                autocomplete="<?= empty($sms['mfa']) ? 'one-time-code' : 'off' ?>" dir="ltr">
       </label>
       <?php if (!empty($sms['mfa'])): ?>
+        <?php $otpRequired = true; ?>
         <?php require __DIR__ . '/partials/auth-otp.php'; ?>
       <?php endif; ?>
     <?php endif; ?>

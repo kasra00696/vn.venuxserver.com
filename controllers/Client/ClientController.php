@@ -3,6 +3,7 @@
 namespace VnServer\Controllers\Client;
 
 use VnServer\Core\Database;
+use VnServer\Core\Router;
 use VnServer\Core\VenuxCoreBridge;
 
 abstract class ClientController
@@ -22,9 +23,13 @@ abstract class ClientController
 
     protected function requireAuth(): int
     {
-        $next = $_SERVER['REQUEST_URI'] ?? '/client';
         if (empty($_SESSION['venux_user']['id']) || empty($_SESSION['venux_core_sso_confirmed_at'])) {
-            header('Location: /auth/login?next=' . rawurlencode($next));
+            if (Router::isJsonRequest()) {
+                Router::json(['success' => false, 'message' => 'برای ادامه دوباره وارد حساب شوید.'], 401);
+            }
+            $next = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
+                ? ($_SERVER['REQUEST_URI'] ?? '/client') : '/client';
+            header('Location: /auth/login?next=' . rawurlencode($next), true, 303);
             exit;
         }
         return (int)$_SESSION['venux_user']['id'];

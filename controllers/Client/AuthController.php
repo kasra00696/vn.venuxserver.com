@@ -47,6 +47,10 @@ final class AuthController extends ClientController
                 $fields['phone'] = self::asciiDigits($fields['phone']);
             } else {
                 $fields['identifier'] = trim($this->formValue('identifier'));
+                if ($requiresOtp && $mfa['identifier'] !== $fields['identifier']) {
+                    $requiresOtp = false;
+                    unset($_SESSION['account_login_mfa']);
+                }
             }
 
             $captchaValid = $this->consumeCaptcha($form);
@@ -169,7 +173,7 @@ final class AuthController extends ClientController
         $_SESSION['venux_browser_check'] = [];
         $_SESSION['account_notice'] = $form === 'register'
             ? 'ممکن است حساب ساخته شده باشد. برای ادامه از فرم ورود استفاده کنید.'
-            : 'نشست ونوکس تکمیل نشد. بررسی نشست را دوباره انجام دهید.';
+            : 'نشست ونوکس تکمیل نشد. دوباره وارد شوید.';
         $this->redirectToForm($next, $form === 'register' ? 'login' : $form);
     }
 
@@ -461,7 +465,7 @@ final class AuthController extends ClientController
             ? ($_SESSION['venux_sso_flows'][$state] ?? []) : [];
         if (!$flow) {
             $_SESSION['venux_browser_check'] ??= [];
-            $_SESSION['account_notice'] = 'درخواست ورود معتبر نیست. بررسی نشست را دوباره انجام دهید.';
+            $_SESSION['account_notice'] = 'مهلت درخواست ورود تمام شده یا درخواست معتبر نیست. دوباره وارد شوید.';
             $this->redirectToForm('/client', 'login');
             return;
         }
@@ -491,7 +495,7 @@ final class AuthController extends ClientController
         }
 
         $_SESSION['venux_browser_check'] = [];
-        $_SESSION['account_notice'] = 'بررسی نشست ونوکس کامل نشد. دوباره تلاش کنید.';
+        $_SESSION['account_notice'] = 'بررسی نشست ونوکس کامل نشد. دوباره وارد شوید.';
         $this->redirectToForm($next, $form ?? 'login');
     }
 

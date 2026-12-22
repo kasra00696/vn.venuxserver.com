@@ -26,6 +26,12 @@ if ($path === '/api/auth.php') {
             $status = $hasFactor ? 200 : 401;
             $result = $hasFactor ? ['success' => true, 'token_data' => ['token' => $token]]
                 : ['success' => false, 'error_code' => 'OTP_REQUIRED'];
+            $handoff = $request['browser_handoff'] ?? [];
+            if ($hasFactor && ($handoff['redirect_uri'] ?? '') === 'https://portal.example.test/auth/callback'
+                && ($handoff['browser_challenge'] ?? '') === str_repeat('a', 64)
+                && preg_match('/^[a-f0-9]{64}$/D', $handoff['state'] ?? '')) {
+                $result['browser_handoff'] = ['code' => str_repeat('d', 64), 'expires_in' => 90];
+            }
         } elseif ($action === 'sms_request' && ($request['phone'] ?? '') === '09123456789') {
             $status = 200;
             $result = ['success' => true, 'request_id' => str_repeat('f', 48), 'expires_in' => 180, 'retry_after' => 60];
@@ -41,6 +47,12 @@ if ($path === '/api/auth.php') {
         $status = 200;
         $result = ['success' => true, 'token_data' => ['token' => $token]];
     } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $raw === '{}') {
+        if ($auth === 'Bearer ' . str_repeat('f', 64)) {
+            http_response_code(401);
+            header('Content-Type: text/html');
+            echo '<p>Upstream authentication error</p>';
+            exit;
+        }
         if ($auth === 'Bearer ' . $outage) {
             $status = 503;
         } elseif ($action === 'verify_token') {

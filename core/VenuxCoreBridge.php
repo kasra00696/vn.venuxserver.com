@@ -88,7 +88,14 @@ class VenuxCoreBridge
 
     private function accountRequest(string $endpoint, #[\SensitiveParameter] array $fields, ?int $timeout = null): array
     {
-        return $this->callApi('POST', $endpoint, $fields, sendClientIp: true, timeout: $timeout) ?? [
+        $response = $this->callApi('POST', $endpoint, $fields, httpStatus: $status, sendClientIp: true, timeout: $timeout);
+        if (is_bool($response['success'] ?? null) && $response['success'] === ($status < 300)) {
+            if (isset($response['message']) && !is_string($response['message'])) {
+                unset($response['message']);
+            }
+            return $response;
+        }
+        return [
             'success' => false,
             'error_code' => 'CORE_UNAVAILABLE',
             'message' => 'سرویس حساب ونوکس موقتاً در دسترس نیست. دوباره تلاش کنید.',
@@ -106,7 +113,7 @@ class VenuxCoreBridge
         }
 
         $response = $this->callApi('POST', '/api/auth.php?action=verify_token', bearerToken: $token, httpStatus: $status);
-        if ($status === 401) {
+        if ($status === 401 && ($response['success'] ?? null) === false) {
             return ['success' => false, 'error_code' => 'INVALID_TOKEN'];
         }
         if ($status !== 200 || ($response['success'] ?? null) !== true) {
@@ -135,7 +142,7 @@ class VenuxCoreBridge
             return false;
         }
         $response = $this->callApi('POST', '/api/auth.php?action=logout', bearerToken: $token, httpStatus: $status);
-        if ($status === 401) {
+        if ($status === 401 && ($response['success'] ?? null) === false) {
             return false;
         }
         return $status === 200 && ($response['success'] ?? null) === true

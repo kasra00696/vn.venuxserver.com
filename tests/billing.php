@@ -108,16 +108,39 @@ check($http->verifyToken(str_repeat('d', 64))['error_code'] === 'INVALID_TOKEN'
 check($http->exchangeCode(str_repeat('b', 64), str_repeat('a', 64))['success']
     && !$http->exchangeCode(str_repeat('b', 64), str_repeat('f', 64))['success'], 'SSO exchange sends the original PKCE verifier');
 $db->query('INSERT INTO vn_users (id, display_name) VALUES (417, ?)', ['Local name']);
-$handoffState = str_repeat('a', 64);
-$pending = ['state' => $handoffState, 'token' => $token, 'next' => '/client', 'form' => 'login', 'expires' => time() + 90];
-$_SESSION['venux_handoff'] = $pending;
+$_SERVER['HTTP_HOST'] = 'portal.example.test';
+$submitLogin = static function () use ($auth): string {
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $_SESSION['venux_browser_check'] = ['challenge' => str_repeat('a', 64), 'expires' => time() + 600];
+    $captchaId = \VnServer\Core\AccountCaptcha::issue('login')['id'];
+    $_POST = [
+        'identifier' => 'fixture', 'password' => 'fixture-password', 'otp' => '012345',
+        'csrf' => \VnServer\Core\Csrf::token(), 'captcha_id' => $captchaId,
+        'captcha_answer' => $_SESSION['account_captcha'][$captchaId]['code'],
+    ];
+    ob_start();
+    $auth->startLogin();
+    $html = ob_get_clean();
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $_POST = [];
+    return $html;
+};
+$handoffPage = $submitLogin();
+$handoffState = $_SESSION['venux_handoff']['state'] ?? '';
+check(str_contains($handoffPage, 'name="handoff_code"') && !str_contains($handoffPage, $token)
+    && $handoffState !== '' && !isset($_SESSION['venux_user']), 'Password form starts browser handoff without exposing the token or opening a local session');
 $_GET = ['state' => $handoffState, 'error' => 'invalid_handoff'];
 $auth->authCallback();
 check(empty($_SESSION['venux_user']) && !isset($_SESSION['venux_handoff']), 'Failed browser handoff consumes the state without authenticating');
 $_GET = ['state' => $handoffState, 'session' => 'created'];
 $auth->authCallback();
 check(!isset($_SESSION['venux_user']), 'A consumed handoff callback cannot be replayed');
-$_SESSION['venux_handoff'] = $pending;
+$submitLogin();
+$pending = $_SESSION['venux_handoff'];
+$_GET = ['state' => $pending['state'], 'session' => 'created'];
 $oldSessionId = session_id();
 $auth->authCallback();
 check(session_id() !== $oldSessionId && ClientSessions::verifyCurrent() === 'active'
@@ -128,6 +151,9 @@ check(session_id() !== $oldSessionId && ClientSessions::verifyCurrent() === 'act
 $_SESSION['venux_token'] = str_repeat('e', 64);
 check(ClientSessions::verifyCurrent() === 'unavailable' && (int)$_SESSION['venux_user']['id'] === 417
     && $http->logout($_SESSION['venux_token']) === null, 'A Core outage preserves the session for retry');
+$_SESSION['venux_token'] = str_repeat('f', 64);
+check(ClientSessions::verifyCurrent() === 'unavailable' && (int)$_SESSION['venux_user']['id'] === 417
+    && $http->logout($_SESSION['venux_token']) === null, 'A non-API 401 response cannot invalidate the local session');
 $_SESSION['venux_token'] = $token;
 check($http->logout($token) === true && $http->logout($token) === false
     && ClientSessions::verifyCurrent() === 'guest' && !isset($_SESSION['venux_token']),
