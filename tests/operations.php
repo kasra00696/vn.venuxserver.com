@@ -272,11 +272,22 @@ foreach (['wrong_amount', 'wrong_type'] as $state) {
     check($topups->reconcile($directTopup) === 'unconfirmed', 'direct topup rejects ' . $state);
 }
 file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=recover_paid');
+$redirectsAfterTopup = static function (string $url) use ($router): bool {
+    http_response_code(200);
+    unset($_SESSION['flash_success']);
+    $_SERVER['REQUEST_URI'] = $url;
+    parse_str(parse_url($url, PHP_URL_QUERY), $_GET);
+    ob_start();
+    $router->dispatch();
+    $body = ob_get_clean();
+    return http_response_code() === 303 && $body === ''
+        && ($_SESSION['flash_success'] ?? '') === 'پرداخت تأیید شد و کیف پول شارژ شد.';
+};
 check($topups->reconcile($directTopup) === 'credited' && $topups->reconcile($directTopup) === 'credited'
-    && str_contains(renderPage($directResult, $router->dispatch(...)), 'پرداخت تأیید شد و کیف پول شارژ شد')
+    && $redirectsAfterTopup($directResult)
     && !$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', ['vns.topup.' . $directInvoice])
     && $db->fetchColumn('SELECT check_after FROM vn_wallet_topups WHERE request_key = ?', [$directKey]) === null,
-    'direct topup recovers and displays Core credit without a second deposit');
+    'direct topup recovers and redirects after Core credit without a second deposit');
 
 // Keep exercising topups issued under the previous API.
 $invoiceRequestKey = 'WALLET-FUND-' . bin2hex(random_bytes(16));
@@ -317,8 +328,7 @@ file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=paid');
 check($topups->reconcile($pendingTopup) === 'credited' && $topups->reconcile($pendingTopup) === 'credited',
     'retry settles a pending topup once, even with repeated reconciliation of the same state');
 $walletReceipt = $db->fetchOne('SELECT * FROM vn_wallet_receipts WHERE reference_id = ?', [$receiptRef]);
-$completedTopup = renderPage($resultUrl, $router->dispatch(...));
-check(str_contains($completedTopup, 'پرداخت تأیید شد و کیف پول شارژ شد')
+check($redirectsAfterTopup($resultUrl)
     && (int)$walletReceipt['user_id'] === 7 && (int)$walletReceipt['amount_irr'] === 125000
     && $walletReceipt['direction'] === 'deposit'
     && $db->fetchColumn('SELECT check_after FROM vn_wallet_topups WHERE request_key = ?', $topupWhere) === null,
@@ -331,6 +341,7 @@ foreach (['mobile', 'desktop'] as $menu) {
             "unique $menu $section menu and control");
     }
 }
+unset($_SESSION['flash_success']);
 renderPage('/client', (new Client\DashboardController())->dashboard(...));
 $oneTime = $db->insert('vn_services', ['module'=>'manual','is_recurring'=>0] + $baseService);
 $db->update('vn_products', ['cancel_policy'=>'cancel'], 'id = ?', [$product['id']]);

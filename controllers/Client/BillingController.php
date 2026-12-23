@@ -23,10 +23,13 @@ final class BillingController extends ClientController
         $order = $_GET['order'] ?? '';
         if (is_string($invoice) && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice) && is_string($order) && WalletTopup::validRequest($order)) {
             $status = (new WalletTopup($this->db, $this->coreBridge))->status($order, $invoice, $userId);
+            if ($status === 'credited') {
+                $this->returnToDashboardAfterTopup();
+                return;
+            }
             $fundingPending = in_array($status, ['pending', 'credit_pending', 'unconfirmed'], true);
             if ($status === 'pending') $resumeFundingUrl = VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $invoice]);
             $invoiceStatus = match ($status) {
-                'credited' => 'پرداخت تأیید شد و کیف پول شارژ شد.',
                 'credit_pending' => 'پرداخت تأیید شد. ثبت شارژ کیف پول در حال پیگیری است و نیازی به پرداخت دوباره نیست.',
                 'pending' => 'این فاکتور هنوز پرداخت نشده است.',
                 'expired' => 'مهلت پرداخت فاکتور تمام شده است.',
@@ -40,8 +43,11 @@ final class BillingController extends ClientController
             if (($status['success'] ?? false) === true && ($status['client_order_id'] ?? '') === $order
                 && ($status['invoice_num'] ?? '') === $invoice
                 && ($status['amount_irr'] ?? null) === 10 * $_SESSION['wallet_topups'][$order]['amount']) {
+                if (($status['status'] ?? '') === 'paid') {
+                    $this->returnToDashboardAfterTopup();
+                    return;
+                }
                 $invoiceStatus = match ($status['status'] ?? '') {
-                    'paid' => 'پرداخت تأیید شد و کیف پول شارژ شد.',
                     'expired' => 'مهلت پرداخت فاکتور تمام شده است.',
                     'failed', 'canceled', 'cancelled' => 'پرداخت انجام نشد.',
                     default => 'پرداخت هنوز تأیید نشده است.',
@@ -61,6 +67,12 @@ final class BillingController extends ClientController
         $before = filter_var($_GET['before'] ?? null, FILTER_VALIDATE_INT);
         $history = $this->coreBridge->history($userId, $showInvoices, $before > 0 ? $before : null);
         require dirname(__DIR__, 2) . '/views/client/wallet_topup.php';
+    }
+
+    private function returnToDashboardAfterTopup(): void
+    {
+        $_SESSION['flash_success'] = 'پرداخت تأیید شد و کیف پول شارژ شد.';
+        header('Location: /client', true, 303);
     }
 
     private function walletTopupForm(int $userId): ?array
