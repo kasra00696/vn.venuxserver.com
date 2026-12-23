@@ -31,7 +31,16 @@ document.getElementById('product-group-filter')?.addEventListener('change', even
       if (response.redirected) throw new Error('پاسخ ذخیره معتبر نبود. وضعیت ورود خود را بررسی کنید.');
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'ذخیرهٔ پلن انجام نشد.');
-      window.location.assign(result.redirect);
+      const current = new URL(window.location.href);
+      const destination = new URL(result.redirect, current);
+      closeProductModal();
+      if (destination.origin === current.origin && destination.pathname === current.pathname && destination.search === current.search) {
+        // A fragment-only navigation leaves the current product list in place.
+        window.history.replaceState(window.history.state, '', destination);
+        window.location.reload();
+      } else {
+        window.location.assign(destination);
+      }
     } catch (error) {
       alertBox.textContent = error instanceof SyntaxError ? 'سرور پاسخ معتبر برای ذخیرهٔ پلن برنگرداند.' : error.message;
       alertBox.hidden = false;

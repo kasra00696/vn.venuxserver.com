@@ -282,6 +282,6 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=17"></script>
+<script src="/assets/js/admin-products.js?v=18"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>
