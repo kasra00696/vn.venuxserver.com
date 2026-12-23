@@ -154,9 +154,9 @@ class VenuxCoreBridge
     {
         if (!SystemKey::valid($key)) return false;
         // A missing random receipt verifies read access without moving funds or reading a user account.
-        $result = $this->callApi('POST', '/api/system.php?resource=wallet', [
-            'action' => 'transaction_status', 'reference_id' => 'probe.' . bin2hex(random_bytes(16)),
-        ], systemKey: $key);
+        $result = $this->system('wallet', 'transaction_status', [
+            'reference_id' => 'probe.' . bin2hex(random_bytes(16)),
+        ], key: $key);
         return ($result['error_code'] ?? '') === 'TRANSACTION_NOT_FOUND';
     }
 
@@ -167,7 +167,7 @@ class VenuxCoreBridge
         $key ??= SystemKey::read();
         if ($key === '') return ['success' => false, 'error_code' => 'SYSTEM_KEY_MISSING'];
         $response = $this->callApi('POST', '/api/system.php?resource=' . $resource,
-            ['action' => $action] + $fields, httpStatus: $status, systemKey: $key);
+            ['action' => $action, 'client_id' => $this->clientId] + $fields, httpStatus: $status, systemKey: $key);
         if ($status === 429) $this->systemRetryAfter = time() + 60;
         return $response ?? ['success' => false, 'error_code' => 'CORE_UNAVAILABLE'];
     }

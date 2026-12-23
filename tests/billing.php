@@ -95,6 +95,7 @@ $sessions->forgetCurrent();
 $_SESSION = [];
 check(!$sessions->activeFor(7), 'signing out removes the current browser from the list');
 $http = new VenuxCoreBridge();
+check($http->acceptsSystemKey('vns_' . str_repeat('a', 64)), 'System key validation uses the registered service');
 $token = str_repeat('c', 64);
 $auth = new \VnServer\Controllers\Client\AuthController();
 $sms = $http->requestLoginSms('09123456789');
@@ -254,6 +255,14 @@ check($directDelivery->gatewayPaid($directOrder)
     && !$directDelivery->gatewayPaid(['order_number' => 'ORD-OTHER'] + $directOrder)
     && !$directDelivery->gatewayPaid(['total_amount_irr' => 12345] + $directOrder),
     'direct orders accept only the paid invoice for their account, order and amount');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=verify_wrong_order');
+check($directDelivery->gatewayStatus($directOrder, verifyPending: true) === 'pending',
+    'gateway recovery rejects a receipt for a different order');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=recover_expired');
+check($directDelivery->gatewayStatus($directOrder) === 'expired'
+    && $directDelivery->gatewayStatus($directOrder, verifyPending: true) === 'paid',
+    'scheduled gateway verification recovers payment even after the checkout link expires');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=pending');
 $db->update('vn_orders', ['direct_checkout' => 0], 'id = ?', [$id]);
 $order = $db->fetchOne('SELECT * FROM vn_orders WHERE id = ?', [$id]);
 $bridge->responses['late'] = ['status'=>'paid','client_order_id'=>$order['order_number'],'amount_irr'=>$r['total_irr']];

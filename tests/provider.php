@@ -88,6 +88,7 @@ if ($path === '/api/system.php') {
     $request = json_decode(file_get_contents('php://input'), true);
     $action = $request['action'];
     if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'System vns_' . str_repeat('a', 64)
+        || ($request['client_id'] ?? null) !== 'vnserver'
         || isset($request['user_token']) || isset($request['token']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
         http_response_code(403);
         exit;
@@ -108,7 +109,7 @@ if ($path === '/api/system.php') {
             } else {
                 $paid = in_array($state, ['paid', 'wrong_amount', 'wrong_type'], true);
                 unset($payment['user_id']);
-                $payment['status'] = $paid ? 'paid' : 'pending';
+                $payment['status'] = $paid ? 'paid' : (in_array($state, ['expired', 'recover_expired'], true) ? 'expired' : 'pending');
                 $payment['payment_ref_id'] = $paid ? '12345' : null;
                 if ($state === 'wrong_amount') $payment['amount_irr']++;
                 if ($state === 'wrong_type') $payment['type'] = 'purchase';
@@ -218,10 +219,12 @@ if ($path === '/api/system.php') {
         $ref = $request['invoice_num'] ?? $_GET['invoice_num'];
         if (isset($_SESSION['direct_fixture_payments'][$ref])) {
             $payment = $_SESSION['direct_fixture_payments'][$ref];
-            $paid = ($_SESSION['topup_fixture_state'] ?? '') === 'recover_paid';
-            if ($paid) $_SESSION['topup_fixture_state'] = 'paid';
-            echo json_encode(['success' => true, 'invoice_num' => $ref, 'client_order_id' => $payment['order_id'],
-                'amount_irr' => $payment['amount_irr'], 'status' => $paid ? 'paid' : 'pending',
+            $state = $_SESSION['topup_fixture_state'] ?? '';
+            $paid = $action === 'verify' && in_array($state, ['recover_paid', 'recover_expired', 'verify_wrong_order'], true);
+            if ($paid && $state !== 'verify_wrong_order') $_SESSION['topup_fixture_state'] = 'paid';
+            echo json_encode(['success' => true, 'invoice_num' => $ref,
+                'client_order_id' => $state === 'verify_wrong_order' ? 'ORD-OTHER' : $payment['order_id'],
+                'amount_irr' => $payment['amount_irr'], 'status' => $paid ? 'paid' : ($state === 'expired' ? 'expired' : 'pending'),
                 'payment_ref_id' => $paid ? '12345' : null, 'verification_status' => $paid ? 'settled' : 'not_confirmed']);
             exit;
         }

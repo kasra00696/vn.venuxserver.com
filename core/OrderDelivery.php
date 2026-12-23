@@ -68,7 +68,7 @@ final class OrderDelivery
         return $this->gatewayStatus($order) === 'paid';
     }
 
-    public function gatewayStatus(array $order): ?string
+    public function gatewayStatus(array $order, bool $verifyPending = false): ?string
     {
         if (empty($order['core_invoice_num'])) {
             return null;
@@ -81,7 +81,19 @@ final class OrderDelivery
                 || (($payment['status'] ?? null) === 'paid' && empty($payment['payment_ref_id']))) {
                 return null;
             }
-            return $payment['status'] ?? null;
+            $status = $payment['status'] ?? null;
+            if ($verifyPending && in_array($status, ['pending', 'expired'], true)) {
+                // Core's payment status endpoint only reads the invoice. Recover a missed gateway callback.
+                $verified = $this->bridge->verifyInvoice($order['core_invoice_num'])['invoice'];
+                if (($verified['success'] ?? false) === true && ($verified['status'] ?? null) === 'paid'
+                    && ($verified['invoice_num'] ?? null) === $order['core_invoice_num']
+                    && ($verified['client_order_id'] ?? null) === $order['order_number']
+                    && ($verified['amount_irr'] ?? null) === (int)$order['total_amount_irr']
+                    && !empty($verified['payment_ref_id'])) {
+                    return 'paid';
+                }
+            }
+            return $status;
         }
         $result = $this->bridge->getInvoiceStatus($order['core_invoice_num']);
         $invoice = $result['invoice'] ?? [];

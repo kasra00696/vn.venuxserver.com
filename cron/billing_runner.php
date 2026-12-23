@@ -105,12 +105,12 @@ $processPayments = static function (array $orders, int $seconds) use ($db, $deli
     foreach ($orders as $order) {
         if (microtime(true) >= $deadline) break;
         try {
-            $gatewayStatus = $order['payment_method'] === 'gateway' ? $delivery->gatewayStatus($order) : null;
+            $gatewayStatus = $order['payment_method'] === 'gateway' ? $delivery->gatewayStatus($order, verifyPending: true) : null;
             if ($order['payment_method'] === 'free' || $gatewayStatus === 'paid') {
                 $delivery->recordPayment((int)$order['id']);
             } elseif ($gatewayStatus === 'expired') {
                 $db->update('vn_orders', ['delivery_state' => 'payment_expired'], "id = ? AND status = 'pending_payment'", [$order['id']]);
-            } elseif (in_array($gatewayStatus, ['cancelled', 'failed'], true)) {
+            } elseif (in_array($gatewayStatus, ['canceled', 'cancelled', 'failed'], true)) {
                 $db->update('vn_orders', ['status' => 'cancelled'], "id = ? AND status = 'pending_payment'", [$order['id']]);
             }
         } catch (\Throwable $error) {
