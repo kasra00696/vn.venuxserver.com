@@ -94,6 +94,49 @@ if ($path === '/api/system.php') {
     }
     $user = $request['user_id'] ?? 0;
     $resource = $_GET['resource'];
+    if ($resource === 'payments') {
+        $state = $_SESSION['topup_fixture_state'] ?? 'pending';
+        if ($action === 'status') {
+            $number = $request['invoice_num'] ?? '';
+            $payment = $_SESSION['direct_fixture_payments'][$number] ?? null;
+            if ($state === 'denied') {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'System scope required']);
+            } elseif (!$payment || $user !== $payment['user_id']) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Payment not found']);
+            } else {
+                $paid = in_array($state, ['paid', 'wrong_amount', 'wrong_type'], true);
+                unset($payment['user_id']);
+                $payment['status'] = $paid ? 'paid' : 'pending';
+                $payment['payment_ref_id'] = $paid ? '12345' : null;
+                if ($state === 'wrong_amount') $payment['amount_irr']++;
+                if ($state === 'wrong_type') $payment['type'] = 'purchase';
+                echo json_encode(['success' => true] + $payment);
+            }
+            exit;
+        }
+        $key = $request['idempotency_key'] ?? '';
+        $order = $request['order_id'] ?? null;
+        $valid = match ($action) {
+            'topup' => preg_match('/^WALLET-CORE-[a-f0-9]{32}$/D', $key) && $order === null,
+            'purchase' => $order === $key && str_starts_with($key, 'ORD-'),
+            default => false,
+        };
+        if (!$valid || $user !== 7 || ($request['return_url'] ?? '') !== 'https://portal.example.test/order/callback') {
+            http_response_code(400);
+            echo json_encode(['success' => false]);
+            exit;
+        }
+        $number = 'INV-' . md5($key);
+        $payment = ['type' => $action, 'order_id' => $order, 'user_id' => $user,
+            'invoice_num' => $number, 'amount_irr' => $request['amount_irr']];
+        $_SESSION['direct_fixture_payments'][$number] ??= $payment;
+        unset($payment['user_id']);
+        echo json_encode(['success' => true, 'payable' => true, 'status' => 'pending',
+            'payment_url' => 'https://sandbox.zarinpal.com/pg/StartPay/A123'] + $payment);
+        exit;
+    }
     if ($resource === 'wallet') {
         $ref = $request['reference_id'] ?? '';
         if ($action === 'balance') {
@@ -173,6 +216,15 @@ if ($path === '/api/system.php') {
         echo json_encode(['success'=>true, 'invoice_num'=>'replacement', 'payment_url'=>'http://127.0.0.1:34928/pay']);
     } else {
         $ref = $request['invoice_num'] ?? $_GET['invoice_num'];
+        if (isset($_SESSION['direct_fixture_payments'][$ref])) {
+            $payment = $_SESSION['direct_fixture_payments'][$ref];
+            $paid = ($_SESSION['topup_fixture_state'] ?? '') === 'recover_paid';
+            if ($paid) $_SESSION['topup_fixture_state'] = 'paid';
+            echo json_encode(['success' => true, 'invoice_num' => $ref, 'client_order_id' => $payment['order_id'],
+                'amount_irr' => $payment['amount_irr'], 'status' => $paid ? 'paid' : 'pending',
+                'payment_ref_id' => $paid ? '12345' : null, 'verification_status' => $paid ? 'settled' : 'not_confirmed']);
+            exit;
+        }
         if (isset($_SESSION['topup_fixture_invoices'][$ref])) {
             $state = $_SESSION['topup_fixture_state'] ?? 'pending';
             $paid = in_array($state, ['paid', 'deposit_unavailable', 'wrong_amount', 'receipt_lost'], true);

@@ -104,6 +104,7 @@ final class OrderPlacement
                 'discount_amount_irr' => $calc['coupon_discount_irr'],
                 'total_amount_irr' => $amount,
                 'payment_method' => $free ? 'free' : ($wallet ? 'wallet' : 'gateway'),
+                'direct_checkout' => $free ? 0 : 1,
                 'delivery_state' => !$free && $wallet ? 'issuing' : null,
             ]);
             if (!$free) {

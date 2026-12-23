@@ -95,9 +95,9 @@ final class BillingController extends ClientController
                 $result = (new WalletTopup($this->db, $this->coreBridge))->checkout($key, $userId, $toman * 10);
                 $number = $result['invoice_num'] ?? '';
                 if ($number !== '') {
-                    $url = !empty($result['credited'])
+                    $url = !empty($result['show_status'])
                         ? '/client/wallet/topup?' . http_build_query(['order' => $key, 'invoice' => $number])
-                        : VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $number]);
+                        : ($result['payment_url'] ?? VENUX_CORE_URL . '/pay.php?' . http_build_query(['invoice' => $number]));
                     header('Location: ' . $url, true, 303);
                     return null;
                 }
@@ -105,7 +105,7 @@ final class BillingController extends ClientController
             }
         }
         if (!isset($intents[$key])) {
-            $key = 'WALLET-FUND-' . bin2hex(random_bytes(16));
+            $key = 'WALLET-CORE-' . bin2hex(random_bytes(16));
             $intents[$key] = ['expires' => $now + 1800];
         }
         // Browsing invoices creates new forms. Keep submitted requests available for payment callbacks.

@@ -73,6 +73,16 @@ final class OrderDelivery
         if (empty($order['core_invoice_num'])) {
             return null;
         }
+        if (!empty($order['direct_checkout'])) {
+            $payment = $this->bridge->paymentStatus((int)$order['user_id'], $order['core_invoice_num']);
+            if (($payment['success'] ?? false) !== true || ($payment['invoice_num'] ?? null) !== $order['core_invoice_num']
+                || ($payment['order_id'] ?? null) !== $order['order_number'] || ($payment['type'] ?? null) !== 'purchase'
+                || ($payment['amount_irr'] ?? null) !== (int)$order['total_amount_irr']
+                || (($payment['status'] ?? null) === 'paid' && empty($payment['payment_ref_id']))) {
+                return null;
+            }
+            return $payment['status'] ?? null;
+        }
         $result = $this->bridge->getInvoiceStatus($order['core_invoice_num']);
         $invoice = $result['invoice'] ?? [];
         if (($result['success'] ?? false) !== true

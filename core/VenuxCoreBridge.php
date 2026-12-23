@@ -224,7 +224,80 @@ class VenuxCoreBridge
         return $receipt;
     }
 
+    public function createPurchase(int $user, int $amount, string $order): array
+    {
+        return $this->createPayment('purchase', $user, $amount, $order, ['order_id' => $order]);
+    }
+
     public function createWalletTopupInvoice(int $user, int $amount, string $order): array
+    {
+        return $this->createPayment('topup', $user, $amount, $order);
+    }
+
+    private function createPayment(string $action, int $user, int $amount, string $request, array $fields = []): array
+    {
+        if (!PricingEngine::payable($amount, false) || $user <= 0) return ['success' => false];
+        $key = SystemKey::read();
+        // Confirm the same key can read the resulting payment before issuing a payable invoice.
+        $probe = $this->system('payments', 'status', [
+            'user_id' => $user, 'invoice_num' => 'INV-' . bin2hex(random_bytes(16)),
+        ], $status, $key);
+        if ($status !== 404 || ($probe['message'] ?? null) !== 'Payment not found') {
+            return ['success' => false, 'message' => 'پرداخت آنلاین فعلاً در دسترس نیست. لطفاً بعداً دوباره تلاش کنید.'];
+        }
+        $response = $this->system('payments', $action, [
+            'user_id' => $user,
+            'amount_irr' => $amount,
+            'return_url' => VNSERVER_BASE_URL . '/order/callback',
+            'idempotency_key' => $request,
+        ] + $fields, key: $key);
+        if (($response['success'] ?? false) !== true) return $response;
+
+        $number = $response['invoice_num'] ?? null;
+        if (!is_string($number) || !preg_match('/^INV-[a-f0-9]{32}$/D', $number)
+            || ($response['amount_irr'] ?? null) !== $amount || ($response['type'] ?? null) !== $action
+            || !array_key_exists('order_id', $response) || $response['order_id'] !== ($fields['order_id'] ?? null)) {
+            return ['success' => false];
+        }
+
+        $url = $response['payment_url'] ?? null;
+        $response['payment_url'] = is_string($url)
+            && preg_match('~^https://(?:payment|sandbox)\.zarinpal\.com/pg/StartPay/[A-Za-z0-9_-]+$~D', $url)
+            ? $url : null;
+        return $response;
+    }
+
+    public function paymentStatus(int $user, string $invoice): array
+    {
+        return $this->system('payments', 'status', ['user_id' => $user, 'invoice_num' => $invoice]);
+    }
+
+    public function reconcileCoreTopup(string $invoice, int $user, int $amount): string
+    {
+        $payment = $this->paymentStatus($user, $invoice);
+        if (($payment['success'] ?? false) !== true || ($payment['invoice_num'] ?? null) !== $invoice
+            || ($payment['amount_irr'] ?? null) !== $amount || ($payment['type'] ?? null) !== 'topup') {
+            return 'unconfirmed';
+        }
+        $status = $payment['status'] ?? '';
+        if ($status === 'paid') return !empty($payment['payment_ref_id']) ? 'credited' : 'unconfirmed';
+        if (in_array($status, ['failed', 'canceled'], true)) return 'failed';
+        if (!in_array($status, ['pending', 'expired'], true)) return 'unconfirmed';
+
+        // Recover gateway payments even when the browser never returns.
+        $response = $this->verifyInvoice($invoice)['invoice'];
+        if (($response['success'] ?? false) !== true || ($response['invoice_num'] ?? null) !== $invoice
+            || ($response['amount_irr'] ?? null) !== $amount) {
+            return 'unconfirmed';
+        }
+        $status = $response['status'] ?? '';
+        if ($status === 'paid') return !empty($response['payment_ref_id']) ? 'credited' : 'unconfirmed';
+        if ($status === 'pending') return 'pending';
+        return $status === 'expired' && ($response['verification_status'] ?? null) === 'not_confirmed'
+            ? 'expired' : 'unconfirmed';
+    }
+
+    public function createLegacyWalletTopupInvoice(int $user, int $amount, string $order): array
     {
         $key = SystemKey::read();
         if ($key === '' || !$this->canSettleWalletTopup($user, $key)) {
@@ -246,7 +319,7 @@ class VenuxCoreBridge
         return $status === 400 && ($probe['message'] ?? '') === 'شماره فاکتور یا شناسه درگاه لازم است.';
     }
 
-    public function settleWalletTopup(string $invoice, string $order, int $user, int $amount): string
+    public function settleLegacyWalletTopup(string $invoice, string $order, int $user, int $amount): string
     {
         // A permission change or key rotation must not split verification and credit across services.
         $key = SystemKey::read();

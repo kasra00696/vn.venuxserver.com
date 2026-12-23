@@ -387,22 +387,26 @@ class OrderController
         if (!$delivery->beginIssuance((int)$order['id'])) {
             $this->result(false, 'مهلت رزرو یا وضعیت سفارش تغییر کرده است.', '/client/orders', 409);
         }
-        $response = $this->coreBridge->createInvoice(
-            (int)$order['total_amount_irr'],
-            "Order $reference",
-            VNSERVER_BASE_URL . '/order/callback',
-            $reference,
-            (int)$order['user_id'],
-            $reference
-        );
-        $invoice = $response['invoice'] ?? [];
+        $direct = !empty($order['direct_checkout']);
+        $response = $direct
+            ? $this->coreBridge->createPurchase((int)$order['user_id'], (int)$order['total_amount_irr'], $reference)
+            : $this->coreBridge->createInvoice(
+                (int)$order['total_amount_irr'],
+                "Order $reference",
+                VNSERVER_BASE_URL . '/order/callback',
+                $reference,
+                (int)$order['user_id'],
+                $reference
+            );
+        $invoice = $direct ? $response : ($response['invoice'] ?? []);
         if (empty($response['success']) || empty($invoice['invoice_num'])) {
             $this->result(false, "صدور فاکتور سفارش $reference تأیید نشد. از «ادامه پرداخت» در صفحهٔ پیگیری سفارش‌ها برای تلاش دوباره روی همین سفارش استفاده کنید.", '/client/orders', 503);
         }
         if (!$delivery->attachInvoice((int)$order['id'], $invoice['invoice_num'])) {
             $this->result(false, 'وضعیت رزرو تغییر کرده است. سفارش را در صفحهٔ پیگیری سفارش‌ها بررسی کنید.', '/client/orders', 409);
         }
-        $this->result(true, "فاکتور سفارش $reference صادر شد.", $this->paymentUrl($invoice['invoice_num']));
+        $url = $direct ? ($invoice['payment_url'] ?? null) : null;
+        $this->result(true, "فاکتور سفارش $reference صادر شد.", $url ?? $this->paymentUrl($invoice['invoice_num']));
     }
 
     private function paymentUrl(string $invoice): string
@@ -434,13 +438,12 @@ class OrderController
             (new Client\BillingController())->confirmRenewal($number, $invoice);
         }
         $funding = \VnServer\Core\WalletTopup::validRequest($number);
-        if (($funding || preg_match('/^WALLET-[a-f0-9]{32}$/D', $number))
+        if (($number === '' || $funding || preg_match('/^WALLET-[a-f0-9]{32}$/D', $number))
             && preg_match('/^INV-[a-f0-9]{32}$/D', $invoice)) {
-            if ($funding) {
-                try {
-                    (new \VnServer\Core\WalletTopup($this->db, $this->coreBridge))->reconcileCallback($number, $invoice);
-                } catch (\Throwable) {
-                    error_log('Wallet top-up requires reconciliation: ' . $number);
+            if ($number === '' || $funding) {
+                $number = (new \VnServer\Core\WalletTopup($this->db, $this->coreBridge))->reconcileCallback($number, $invoice);
+                if ($number === null) {
+                    $this->result(false, 'فاکتور پیدا نشد.', '/client/wallet/topup', 404);
                 }
             }
             header('Location: /client/wallet/topup?' . http_build_query(['order' => $number, 'invoice' => $invoice]), true, 303);

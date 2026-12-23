@@ -87,6 +87,8 @@ final class SchemaMigrations
                     credited_at DATETIME NULL,
                     KEY wallet_topup_due (check_after, request_key)
                 ) ENGINE=InnoDB"),
+                // Existing orders must retry against the API that first received their idempotency key.
+                27 => fn() => $this->ensureColumns('vn_orders', ['direct_checkout' => 'TINYINT(1) NOT NULL DEFAULT 0']),
             ];
             foreach ($migrations as $version => $migration) {
                 if (in_array($version, array_map('intval', $versions), true)) {

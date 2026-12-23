@@ -64,7 +64,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 26) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 27) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -238,6 +238,23 @@ check(!$delivery->attachInvoice($id, 'late') && !$delivery->beginIssuance($id), 
 $next = $place();
 check($delivery->beginIssuance($next) && $delivery->attachInvoice($next, 'new') && !$delivery->attachInvoice($next, 'other'),
     'capacity, hostname and coupon released, single reference retained');
+$directOrder = $db->fetchOne('SELECT * FROM vn_orders WHERE id = ?', [$next]);
+$purchase = $http->createPurchase(7, (int)$directOrder['total_amount_irr'], $directOrder['order_number']);
+check((int)$directOrder['direct_checkout'] === 1 && $purchase['success']
+    && $purchase['payment_url'] === 'https://sandbox.zarinpal.com/pg/StartPay/A123'
+    && $http->createPurchase(7, (int)$directOrder['total_amount_irr'], $directOrder['order_number'])['invoice_num'] === $purchase['invoice_num'],
+    'new orders use direct Core checkout with a stable retry key');
+$directOrder['core_invoice_num'] = $purchase['invoice_num'];
+$directDelivery = new OrderDelivery($db, $http);
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=pending');
+check($directDelivery->gatewayStatus($directOrder) === 'pending', 'direct order can resume an unpaid invoice');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=paid');
+check($directDelivery->gatewayPaid($directOrder)
+    && !$directDelivery->gatewayPaid(['user_id' => 8] + $directOrder)
+    && !$directDelivery->gatewayPaid(['order_number' => 'ORD-OTHER'] + $directOrder)
+    && !$directDelivery->gatewayPaid(['total_amount_irr' => 12345] + $directOrder),
+    'direct orders accept only the paid invoice for their account, order and amount');
+$db->update('vn_orders', ['direct_checkout' => 0], 'id = ?', [$id]);
 $order = $db->fetchOne('SELECT * FROM vn_orders WHERE id = ?', [$id]);
 $bridge->responses['late'] = ['status'=>'paid','client_order_id'=>$order['order_number'],'amount_irr'=>$r['total_irr']];
 check($delivery->confirmCallback($order, 'late') && $delivery->recordPayment($id) && !$delivery->recordPayment($id)

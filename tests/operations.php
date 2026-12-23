@@ -242,16 +242,49 @@ check(str_contains($invoiceError, 'data-open-on-load') && str_contains($invoiceE
 $_SESSION['venux_token'] = 'wallet-fixture';
 $_POST['amount'] = '۱۲۵۰۰';
 file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=denied');
-$depositDenied = renderPage($invoicePath, $router->dispatch(...));
-check(str_contains($depositDenied, 'شارژ آنلاین فعلاً در دسترس نیست')
+$statusDenied = renderPage($invoicePath, $router->dispatch(...));
+check(str_contains($statusDenied, 'پرداخت آنلاین فعلاً در دسترس نیست')
     && $db->fetchColumn('SELECT core_invoice_num FROM vn_wallet_topups WHERE request_key = ?', [$invoiceRequestKey]) === null,
-    'missing deposit scope blocks checkout before Core issues an invoice');
+    'missing payment status scope blocks checkout before Core issues an invoice');
 file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=pending');
 ob_start();
 $router->dispatch();
 $responseBody = ob_get_clean();
 check(http_response_code() === 303 && $responseBody === '' && $_SESSION['wallet_topups'][$invoiceRequestKey]['amount'] === 12500,
     'invoice dialog submits a wallet topup and redirects to the gateway');
+$directKey = $invoiceRequestKey;
+$directInvoice = 'INV-' . md5($directKey);
+$directResult = $walletPath . '?' . http_build_query(['order' => $directKey, 'invoice' => $directInvoice]);
+$directTopup = $db->fetchOne('SELECT * FROM vn_wallet_topups WHERE request_key = ?', [$directKey]);
+$topups = new \VnServer\Core\WalletTopup($db, new \VnServer\Core\VenuxCoreBridge());
+check(str_starts_with($directKey, 'WALLET-CORE-') && $directTopup['core_invoice_num'] === $directInvoice
+    && $topups->checkout($directKey, 7, 125000)['invoice_num'] === $directInvoice
+    && $topups->status($directKey, $directInvoice, 8) === 'not_found',
+    'direct topup persists one invoice and keeps status scoped to its account');
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI'] = '/order/callback?invoice_num=' . $directInvoice . '&status=success';
+$_GET = ['invoice_num' => $directInvoice, 'status' => 'success'];
+$router->dispatch();
+check(http_response_code() === 303 && !$db->fetchColumn('SELECT credited_at FROM vn_wallet_topups WHERE request_key = ?', [$directKey]),
+    'invoice-only callback checks Core instead of trusting browser success');
+foreach (['wrong_amount', 'wrong_type'] as $state) {
+    file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=' . $state);
+    check($topups->reconcile($directTopup) === 'unconfirmed', 'direct topup rejects ' . $state);
+}
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=recover_paid');
+check($topups->reconcile($directTopup) === 'credited' && $topups->reconcile($directTopup) === 'credited'
+    && str_contains(renderPage($directResult, $router->dispatch(...)), 'پرداخت تأیید شد و کیف پول شارژ شد')
+    && !$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', ['vns.topup.' . $directInvoice])
+    && $db->fetchColumn('SELECT check_after FROM vn_wallet_topups WHERE request_key = ?', [$directKey]) === null,
+    'direct topup recovers and displays Core credit without a second deposit');
+
+// Keep exercising topups issued under the previous API.
+$invoiceRequestKey = 'WALLET-FUND-' . bin2hex(random_bytes(16));
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=denied');
+check(!isset($topups->checkout($invoiceRequestKey, 7, 125000)['invoice_num']), 'legacy topup still checks deposit scope');
+file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=pending');
+$legacyCheckout = $topups->checkout($invoiceRequestKey, 7, 125000);
+check($legacyCheckout['invoice_num'] === 'INV-' . substr($invoiceRequestKey, 12), 'legacy request keeps its original invoice API');
 unset($_SESSION['venux_token']);
 http_response_code(200);
 $_SERVER['REQUEST_METHOD'] = 'GET';
@@ -276,7 +309,6 @@ check(str_contains($waitingCredit, 'ثبت شارژ کیف پول در حال پ
     && $db->fetchColumn('SELECT check_after FROM vn_wallet_topups WHERE request_key = ?', $topupWhere) !== null
     && !$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', [$receiptRef]),
     'verified payment with unavailable deposit is queued and does not ask for repayment');
-$topups = new \VnServer\Core\WalletTopup($db, new \VnServer\Core\VenuxCoreBridge());
 $pendingTopup = $db->fetchOne('SELECT * FROM vn_wallet_topups WHERE request_key = ?', $topupWhere);
 check($topups->status($invoiceRequestKey, $invoiceNumber, 8) === 'not_found', 'wallet receipts are scoped to the issuing account');
 file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=receipt_lost');
