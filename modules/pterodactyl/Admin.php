@@ -18,10 +18,7 @@ final class Admin
         $moduleConfig = [
             'nest_id'            => (int)($_POST['ptero_nest_id'] ?? ($custom ? 0 : 1)),
             'egg_id'             => (int)($_POST['ptero_egg_id'] ?? ($custom ? 0 : 1)),
-            'cpu_limit'          => (int)($_POST['ptero_cpu_limit'] ?? 100),
-            'memory_mb'          => (int)($_POST['ptero_memory_mb'] ?? 2048),
             'swap_mb'            => (int)($_POST['ptero_swap_mb'] ?? 0),
-            'disk_mb'            => (int)($_POST['ptero_disk_mb'] ?? 10240),
             'io_weight'          => (int)($_POST['ptero_io_weight'] ?? 500),
             'docker_image'       => trim($_POST['ptero_docker_image'] ?? 'ghcr.io/pterodactyl/yolks:java_21'),
             'startup'            => $startup === '[object Object]' ? '' : $startup,
@@ -46,7 +43,13 @@ final class Admin
             }
             $moduleConfig['network_type'] = $type;
             $moduleConfig['max_customer_ports'] = $max;
-            unset($moduleConfig['cpu_limit'], $moduleConfig['memory_mb'], $moduleConfig['disk_mb']);
+        }
+        foreach (['cpu_limit', 'memory_mb', 'disk_mb'] as $field) {
+            $limit = filter_var($_POST['ptero_' . $field] ?? null, FILTER_VALIDATE_INT);
+            if ($limit === false || $limit < 0) {
+                $fail('سقف CPU، رم و دیسک را به‌صورت عدد صحیح نامنفی وارد کنید.');
+            }
+            $moduleConfig[$field] = $limit;
         }
         return $moduleConfig;
     }
@@ -63,13 +66,18 @@ final class Admin
     private function refreshedConfig(array $product, array $order): string
     {
         $specs = json_decode($order['specs'], true, 512, JSON_THROW_ON_ERROR);
-        $current = $this->db->fetchOne("SELECT module, server_id, custom_delivery_config FROM vn_product_groups
-            WHERE id = ? AND is_active = 1 AND allow_custom_specs = 1 AND custom_config_ready = 1", [$product['group_id'] ?? 0]);
-        if (empty($specs['is_custom']) || !$current || !$current['custom_delivery_config'] || $current['module'] !== 'pterodactyl'
-            || (int)$current['server_id'] !== (int)$product['server_id']) {
-            throw new \DomainException('تنظیمات جدید فقط برای همان گروه روی پنل مقصد سفارش قابل استفاده‌اند.');
+        if (!empty($specs['is_custom'])) {
+            $current = $this->db->fetchOne("SELECT module, server_id, custom_delivery_config AS module_config FROM vn_product_groups
+                WHERE id = ? AND is_active = 1 AND allow_custom_specs = 1 AND custom_config_ready = 1", [$product['group_id'] ?? 0]);
+        } else {
+            $current = $this->db->fetchOne("SELECT module, server_id, module_config FROM vn_products
+                WHERE id = ? AND archived_at IS NULL AND custom_only = 0", [$order['product_id']]);
         }
-        return $current['custom_delivery_config'];
+        $target = $current && $current['module'] === 'pterodactyl' ? (new ModuleRegistry($this->db))->target($current) : null;
+        if (!$target || (int)$target['id'] !== (int)$product['server_id'] || empty($current['module_config'])) {
+            throw new \DomainException('تنظیمات جدید فقط برای همان پلن یا گروه روی پنل مقصد سفارش قابل استفاده‌اند.');
+        }
+        return $current['module_config'];
     }
 
     public function retry(array $product, ?array $service, array $order, int $id, array &$patch): void

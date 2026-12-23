@@ -21,6 +21,12 @@ class PterodactylModule extends BaseServiceModule
     public const KEY_LABEL = 'کلید اختصاصی اپلیکیشن پتروداکتیل';
     public const SECRET_LABEL = 'کلید Client API پنل اختصاصی (ptlc_)';
 
+    private const RESOURCE_FIELDS = [
+        'cpu' => ['cpu', 100, 'cpu_limit'],
+        'ram_gb' => ['memory', 1024, 'memory_mb'],
+        'disk_gb' => ['disk', 1024, 'disk_mb'],
+    ];
+
     public static function connect(array $target, array $config): ?static
     {
         $secret = $target['api_secret'] ?? '';
@@ -230,9 +236,7 @@ class PterodactylModule extends BaseServiceModule
 
     public static function migrateCustomConfig(array $preset, array $overrides, int $defaultIps, string $diskType): array
     {
-        $config = self::customBuildConfig($preset, $overrides, $diskType);
-        unset($config['cpu_limit'], $config['memory_mb'], $config['disk_mb']);
-        return $config;
+        return self::customBuildConfig($preset, $overrides, $diskType);
     }
 
     public static function customConfigComplete(array $config): bool
@@ -340,7 +344,24 @@ class PterodactylModule extends BaseServiceModule
             }
         }
         $config['resolved_environment'] = $environment;
+        self::resourceLimits($config);
         return $config;
+    }
+
+    private static function resourceLimits(array $config): array
+    {
+        $limits = [
+            'swap' => (int)($config['swap_mb'] ?? 0),
+            'io' => (int)($config['io_weight'] ?? 500),
+        ];
+        foreach (self::RESOURCE_FIELDS as [$field, , $setting]) {
+            $limit = filter_var($config[$setting] ?? null, FILTER_VALIDATE_INT);
+            if ($limit === false || $limit < 0) {
+                throw new \DomainException('سقف CPU، رم و دیسک را در تنظیمات تحویل ماژول پتروداکتیل وارد کنید.');
+            }
+            $limits[$field] = $limit;
+        }
+        return $limits;
     }
 
     private static function portRanges(array $config): array
@@ -382,16 +403,6 @@ class PterodactylModule extends BaseServiceModule
     {
         $specs = $serviceData['specs'] ?? [];
         $productConfig = json_decode($serviceData['product']['module_config'] ?? '{}', true) ?: [];
-        if (!empty($specs['is_custom'])) {
-            unset($productConfig['cpu_limit'], $productConfig['memory_mb'], $productConfig['disk_mb']);
-        }
-
-        // محاسبات منابع سخت‌افزاری
-        $cpuPercent = (int)$specs['cpu'] * 100;
-        $ramMb = (int)$specs['ram_gb'] * 1024;
-        $swapMb     = (int)($productConfig['swap_mb'] ?? 0);
-        $diskMb = (int)$specs['disk_gb'] * 1024;
-        $ioWeight   = (int)($productConfig['io_weight'] ?? 500);
 
         // پیکربندی بازی
         try {
@@ -401,6 +412,7 @@ class PterodactylModule extends BaseServiceModule
                 $productConfig = $this->prepareModuleConfig($serviceData['product']);
             }
             $portRanges = self::portRanges($productConfig);
+            $limits = self::resourceLimits($productConfig);
         } catch (\DomainException $error) {
             return ['success' => false, 'message' => $error->getMessage()];
         }
@@ -442,13 +454,7 @@ class PterodactylModule extends BaseServiceModule
             'docker_image' => $dockerImage,
             'startup'      => $startupCmd,
             'environment'  => (object)$envVariables,
-            'limits' => [
-                'memory' => $ramMb,
-                'swap'   => $swapMb,
-                'disk'   => $diskMb,
-                'io'     => $ioWeight,
-                'cpu'    => $cpuPercent
-            ],
+            'limits' => $limits,
             'feature_limits' => [
                 'databases'   => $databasesLimit,
                 'backups'     => $backupsLimit,
@@ -560,13 +566,29 @@ class PterodactylModule extends BaseServiceModule
             throw new \DomainException('هویت یا وضعیت فعال سرور در Pterodactyl تأیید نشد.');
         }
 
-        $fields = ['cpu' => ['cpu', 100], 'ram_gb' => ['memory', 1024], 'disk_gb' => ['disk', 1024]];
         if ($checkOnly) {
             $saved = json_decode($service['specs'], true);
-            foreach ($fields as $key => [$field, $factor]) {
-                if ((int)($server['limits'][$field] ?? 0) !== (int)$saved[$key] * $factor) {
+            $order = null;
+            foreach (self::RESOURCE_FIELDS as $key => [$field, $factor, $setting]) {
+                $limit = $server['limits'][$field] ?? null;
+                if (is_numeric($limit) && (int)$limit === (int)$saved[$key] * $factor) {
+                    continue;
+                }
+                // Provisioned limits can use finer units than the resources on the order.
+                $order ??= $this->db->fetchOne(
+                    'SELECT specs, product_snapshot FROM vn_orders WHERE id = ?', [$service['order_id'] ?? 0]
+                ) ?? [];
+                $ordered = json_decode($order['specs'] ?? '{}', true);
+                $product = json_decode($order['product_snapshot'] ?? '{}', true);
+                $config = json_decode($product['module_config'] ?? '{}', true);
+                if (!is_numeric($limit) || !isset($ordered[$key], $config[$setting])
+                    || (int)$ordered[$key] !== (int)$saved[$key] || (int)$config[$setting] !== (int)$limit) {
                     throw new \DomainException('منابع فعلی پنل بازی با سرویس یکسان نیست. با پشتیبانی تماس بگیرید.');
                 }
+            }
+            if (isset($resources['disk_gb']) && ((int)$server['limits']['disk'] === 0
+                || $resources['disk_gb'] * 1024 < (int)$server['limits']['disk'])) {
+                throw new \DomainException('کاهش سقف فضای دیسک سرور از این مسیر مجاز نیست.');
             }
             if (isset($resources['ram_gb']) && ($server['resources']['memory_bytes'] ?? 0) > $resources['ram_gb'] * 1073741824) {
                 throw new \DomainException('ابتدا مصرف رم بازی را کاهش دهید.');
@@ -575,7 +597,7 @@ class PterodactylModule extends BaseServiceModule
                 $node = $this->callPanelApi('GET', $this->panelUrl . '/api/application/nodes/' . (int)$server['node'],
                     $headers, null, 8)['attributes'] ?? [];
                 foreach (['memory' => 'ram_gb', 'disk' => 'disk_gb'] as $field => $key) {
-                    $extra = (($resources[$key] ?? $saved[$key]) - $saved[$key]) * 1024;
+                    $extra = isset($resources[$key]) ? $resources[$key] * 1024 - (int)$server['limits'][$field] : 0;
                     $over = $node[$field . '_overallocate'] ?? -1;
                     if ($extra > 0 && $over >= 0 && isset($node[$field], $node['allocated_resources'][$field])
                         && $node['allocated_resources'][$field] + $extra > $node[$field] * (1 + $over / 100)) {
@@ -586,7 +608,7 @@ class PterodactylModule extends BaseServiceModule
         }
         $desired = [];
         foreach ($resources as $key => $value) {
-            [$field, $factor] = $fields[$key];
+            [$field, $factor] = self::RESOURCE_FIELDS[$key];
             $desired[$field] = $value * $factor;
         }
         $confirmed = static function (array $record) use ($matches, $desired): bool {

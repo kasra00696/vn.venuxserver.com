@@ -81,21 +81,17 @@
     </div>
 
     <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-    <?php if (!$custom): ?>
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-[var(--text-primary)] block">(%) CPU Limit:</label>
-        <input type="number" name="ptero_cpu_limit" id="<?= $prefix ?>ptero_cpu_limit" value="200" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="200">
+        <input type="number" min="0" required name="ptero_cpu_limit" id="<?= $prefix ?>ptero_cpu_limit" value="200" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="200">
         <span class="text-[9px] text-[var(--text-muted)] block">۲۰۰ = ۲ هسته (۰=نامحدود)</span>
       </div>
-    <?php endif; ?>
 
-    <?php if (!$custom): ?>
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-[var(--text-primary)] block">Memory (MB):</label>
-        <input type="number" name="ptero_memory_mb" id="<?= $prefix ?>ptero_memory_mb" value="4096" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="4096">
+        <input type="number" min="0" required name="ptero_memory_mb" id="<?= $prefix ?>ptero_memory_mb" value="4096" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="4096">
         <span class="text-[9px] text-[var(--text-muted)] block">حافظه رم بر حسب MB</span>
       </div>
-    <?php endif; ?>
 
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-[var(--text-primary)] block">Swap (MB):</label>
@@ -103,13 +99,11 @@
         <span class="text-[9px] text-[var(--text-muted)] block">۰ برای غیرفعال</span>
       </div>
 
-    <?php if (!$custom): ?>
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-[var(--text-primary)] block">Disk Space (MB):</label>
-        <input type="number" name="ptero_disk_mb" id="<?= $prefix ?>ptero_disk_mb" value="40960" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="40960">
+        <input type="number" min="0" required name="ptero_disk_mb" id="<?= $prefix ?>ptero_disk_mb" value="40960" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="40960">
         <span class="text-[9px] text-[var(--text-muted)] block">فضای هارد بر حسب MB</span>
       </div>
-    <?php endif; ?>
 
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-[var(--text-primary)] block">Block IO Weight:</label>
@@ -541,10 +535,10 @@ function loadPterodactylConfig(mcfg) {
     const opt = [...field('ptero_egg_select').options].find(option => option.value === String(mcfg.egg_id));
     if (opt) field('ptero_egg_select').value = mcfg.egg_id;
   }
-  if (field('ptero_cpu_limit') && mcfg.cpu_limit !== undefined) field('ptero_cpu_limit').value = mcfg.cpu_limit;
-  if (field('ptero_memory_mb') && mcfg.memory_mb !== undefined) field('ptero_memory_mb').value = mcfg.memory_mb;
+  field('ptero_cpu_limit').value = mcfg.cpu_limit ?? '';
+  field('ptero_memory_mb').value = mcfg.memory_mb ?? '';
   if (mcfg.swap_mb !== undefined) field('ptero_swap_mb').value = mcfg.swap_mb;
-  if (field('ptero_disk_mb') && mcfg.disk_mb !== undefined) field('ptero_disk_mb').value = mcfg.disk_mb;
+  field('ptero_disk_mb').value = mcfg.disk_mb ?? '';
   if (mcfg.io_weight !== undefined) field('ptero_io_weight').value = mcfg.io_weight;
   if (mcfg.docker_image !== undefined) field('ptero_docker_image').value = mcfg.docker_image;
   if (mcfg.startup !== undefined) field('ptero_startup').value = mcfg.startup;

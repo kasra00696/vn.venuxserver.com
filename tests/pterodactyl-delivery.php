@@ -12,10 +12,12 @@ check($resolve(82, 'race@example.test')['panel_login_only'] === false, 'Concurre
 check($resolve(83, 'unique@example.test')['panel_login_only'], 'Unique validation rule confirms an email conflict');
 $gameAdmin = $registry->admin('pterodactyl');
 check(str_contains($products, 'group-ptero_default_variables') && str_contains($products, 'ptero_default_variables')
-    && !str_contains($products, 'group-ptero_cpu_limit'), 'Shared group module form keeps delivery options while sourcing CPU from the customer');
+    && str_contains($products, 'group-ptero_cpu_limit') && str_contains($products, 'group-ptero_memory_mb')
+    && str_contains($products, 'group-ptero_disk_mb'), 'Shared group module form shows the configured provider limits');
 $invalidLegacy = $driver->onProvision(['product' => ['module_config' => '{}'], 'specs' => $resources]);
 check(!$invalidLegacy['success'] && str_contains($invalidLegacy['message'], 'Nest'), 'Legacy delivery reports missing Egg configuration before creating a user');
 $gameFields = [
+    'cpu_limit' => '5', 'memory_mb' => '256', 'disk_mb' => '256', 'swap_mb' => '0', 'io_weight' => '500',
     'nest_id' => '3', 'egg_id' => '7', 'location_id' => '6', 'allocations' => '2', 'max_customer_ports' => '4',
     'default_variables' => "JAR=paper.jar\nVERSION=latest", 'server_name_tpl' => 'Game {name}',
     'dedicated_ip' => '1', 'disable_oom_killer' => '1', 'port_range_mode' => 'range',
@@ -30,10 +32,11 @@ foreach ($gameFields + ['network_type' => 'port'] as $name => $value) {
 $groupConfig = new ReflectionMethod(\VnServer\Controllers\Admin\ProductController::class, 'groupDeliveryConfig');
 $controller = new \VnServer\Controllers\Admin\ProductController();
 $configured = $groupConfig->invoke($controller, 'pterodactyl', $node);
-check($configured['egg_id'] === 7 && $configured['max_customer_ports'] === 4 && !isset($configured['cpu_limit']),
-    'Shared Pterodactyl admin form saves validated group settings without fixed CPU');
+check($configured['egg_id'] === 7 && $configured['max_customer_ports'] === 4 && $configured['cpu_limit'] === 5
+    && $configured['memory_mb'] === 256 && $configured['disk_mb'] === 256,
+    'Shared Pterodactyl admin form saves the exact provider limits for custom orders');
 $_POST = $groupPost;
-foreach (['default_variables' => '', 'port_ranges' => '27015-20000'] as $field => $bad) {
+foreach (['default_variables' => '', 'port_ranges' => '27015-20000', 'cpu_limit' => ''] as $field => $bad) {
     $config = $gameSettings([$field => $bad] + $gameFields);
     check(rejected(fn() => $driver->prepareModuleConfig(['module_config' => $config])), "Reject invalid delivery input $field");
 }
