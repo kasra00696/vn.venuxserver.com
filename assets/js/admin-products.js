@@ -154,14 +154,13 @@ function updateIntervals(disks) {
   groupModal.querySelectorAll('[data-build-interval]').forEach(input => {
     const disk = input.dataset.buildInterval === 'disk_gb';
     const unit = Number(disk && disks[0] === 'ssd' ? input.dataset.ssd : input.dataset.unit);
-    const legacy = input.previousElementSibling.value;
-    input.min = input.step = 1;
-    input.max = 65535;
+    const automatic = disk && input.value === '0';
+    const legacy = automatic ? 1 : input.previousElementSibling.value;
     input.placeholder = unit * (legacy || 1);
     const unitLabel = input.dataset.buildInterval === 'cpu' ? 'هسته' : 'گیگابایت';
     const values = disk ? disks.map(type => {
       const base = type === 'ssd' ? input.dataset.ssd : input.dataset.unit;
-      return type.toUpperCase() + ' ' + formatBuildNumber(input.value || base * (legacy || 1));
+      return type.toUpperCase() + ' ' + formatBuildNumber(automatic ? base : input.value || base * (legacy || 1));
     }) : [formatBuildNumber(input.value || input.placeholder)];
     input.nextElementSibling.textContent = values.join('، ') + ' ' + unitLabel;
   });

@@ -90,6 +90,22 @@ refused(fn() => CustomBuild::validate($product, $rates, ['cpu' => 4] + $wanted),
 refused(fn() => CustomBuild::validate($product, $rates, ['disk_gb' => 45] + $wanted), 'Disk step must be enforced on direct quote');
 refused(fn() => CustomBuild::fromForm(['ratios' => ['ram_cpu' => ['min' => '8', 'max' => '4']]]), 'Inverted range');
 
+$diskRates = $rates;
+$diskRates['disk_ssd_gb']['step_value'] = 20;
+$diskBounds = ['min' => '15', 'max' => '100', 'default' => '20'];
+foreach ([5 => [15, 100, 5, 20], 10 => [15, 95, 10, 25], 0 => [30, 90, 20, 30]] as $interval => $expectedDisk) {
+    $diskSettings = CustomBuild::fromForm(['bounds' => ['disk_gb' => $diskBounds + ['interval' => (string)$interval]]]);
+    $diskProduct = ['custom_settings' => json_encode($diskSettings, JSON_THROW_ON_ERROR)] + $product;
+    $disk = CustomBuild::initialFields($diskProduct, $diskRates)['disk_gb'];
+    equal([$disk['min'], $disk['max'], $disk['step'], $disk['value']], $expectedDisk, 'Disk step or automatic fallback');
+    equal(CustomBuild::validate($diskProduct, $diskRates, ['disk_gb' => $disk['value']] + $wanted)['disk_gb'],
+        $disk['value'], 'The customer can order capacity on the configured disk step');
+    refused(fn() => CustomBuild::validate($diskProduct, $diskRates, ['disk_gb' => $disk['value'] + 1] + $wanted),
+        'The customer cannot order capacity between disk steps');
+}
+refused(fn() => CustomBuild::fromForm(['bounds' => ['disk_gb' => ['interval' => '7']]]),
+    'Explicit disk step must be a multiple of five');
+
 $otherModule = ['module' => 'pterodactyl', 'group_module' => 'pterodactyl'] + $product;
 equal(CustomBuild::diskType($otherModule), 'ssd', 'Preset disk is used when server has no override');
 equal(CustomBuild::networkOptions($otherModule, $rates)['field'] ?? null, isset($modules['pterodactyl']) ? 'ports' : null, 'Game module declares its own network input');

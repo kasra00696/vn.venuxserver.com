@@ -395,8 +395,11 @@ final class ProductController extends AdminController
             + ['custom_settings' => json_encode($settings, JSON_THROW_ON_ERROR)];
         $type = CustomBuild::diskType($product);
         foreach (CustomBuild::RESOURCES as $key => [$label, $rateKey]) {
+            if ($key === 'disk_gb') {
+                continue;
+            }
             $interval = $settings['bounds'][$key]['interval'] ?? null;
-            $base = max(1, (int)($rates[$rateKey ?? "disk_{$type}_gb"]['step_value'] ?? 1));
+            $base = max(1, (int)($rates[$rateKey]['step_value'] ?? 1));
             if ($interval && $interval % $base !== 0) {
                 throw new \DomainException("فاصلهٔ انتخاب برای $label باید مضربی از $base باشد.");
             }

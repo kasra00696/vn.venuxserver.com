@@ -88,6 +88,7 @@ $activeRates = array_column(array_filter($rates, static fn($rate) => !empty($rat
             <div class="group-card-heading">
               <h4 id="group-resource-title">منابع قابل انتخاب مشتری</h4>
               <p>گام انتخاب فاصلهٔ بین دو گزینه است. مثلاً با حداقل ۲ و گام ۲، گزینه‌ها ۲، ۴، ۶ و به همین ترتیب هستند.</p>
+              <p>گام فضای ذخیره‌سازی را مضربی از ۵ وارد کنید. مقدار صفر از گام سراسری دیسک استفاده می‌کند.</p>
             </div>
             <?php foreach (CustomBuild::RESOURCES as $key => [$label, $rateKey]): ?>
               <fieldset class="group-resource-row">
@@ -102,6 +103,7 @@ $activeRates = array_column(array_filter($rates, static fn($rate) => !empty($rat
                   <label>گام انتخاب
                     <input type="hidden" data-custom-setting="bounds.<?= $key ?>.step" name="bounds[<?= $key ?>][step]">
                     <input class="panel-field" type="number" dir="ltr" data-build-interval="<?= $key ?>" data-custom-setting="bounds.<?= $key ?>.interval" name="bounds[<?= $key ?>][interval]"
+                      min="<?= $key === 'disk_gb' ? 0 : 1 ?>" step="<?= $key === 'disk_gb' ? 5 : 1 ?>" max="65535"
                       data-unit="<?= max(1, (int)($activeRates[$rateKey ?? 'disk_nvme_gb'] ?? 1)) ?>"
                       data-ssd="<?= max(1, (int)($activeRates['disk_ssd_gb'] ?? 1)) ?>">
                     <small></small>

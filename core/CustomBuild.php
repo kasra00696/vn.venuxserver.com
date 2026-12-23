@@ -31,8 +31,12 @@ final class CustomBuild
         foreach (['bounds' => self::RESOURCES, 'ratios' => self::RATIOS] as $section => $definitions) {
             foreach ($definitions as $key => [$label]) {
                 foreach ($section === 'bounds' ? ['min', 'max', 'step', 'interval', 'default'] : ['min', 'max'] as $edge) {
-                    $value = self::optionalInt($input[$section][$key][$edge] ?? '', 1, 65535, $label);
+                    $diskInterval = $key === 'disk_gb' && $edge === 'interval';
+                    $value = self::optionalInt($input[$section][$key][$edge] ?? '', $diskInterval ? 0 : 1, 65535, $label);
                     if ($value !== null) {
+                        if ($diskInterval && $value % 5 !== 0) {
+                            throw new DomainException('گام انتخاب فضای ذخیره‌سازی باید صفر یا مضربی از ۵ باشد.');
+                        }
                         $settings[$section][$key][$edge] = $value;
                     }
                 }
@@ -71,16 +75,21 @@ final class CustomBuild
             $range = $bounds[$key] ?? [];
             $origin = (int)($rate['min_value'] ?? 0);
             $baseStep = max(1, (int)($rate['step_value'] ?? 1));
-            $step = $range['interval'] ?? ($baseStep * ($range['step'] ?? 1));
-            if ($step % $baseStep !== 0) {
+            $interval = $range['interval'] ?? null;
+            $diskOverride = $key === 'disk_gb' && $interval > 0 && $interval % 5 === 0;
+            $step = $interval ?? ($baseStep * ($range['step'] ?? 1));
+            if ($key === 'disk_gb' && $interval === 0) {
+                $step = $baseStep;
+            }
+            if (!$diskOverride && $step % $baseStep !== 0) {
                 return [];
             }
             $lower = max(1, $origin, (int)($product['min_' . $suffix] ?? $min), $range['min'] ?? 1);
             $productMax = (int)($product['max_' . $suffix] ?? $max);
             $upper = min($productMax, (int)($rate['max_value'] ?? $productMax), $range['max'] ?? PHP_INT_MAX);
-            // Older groups use a multiplier anchored to the global minimum.
-            $alignment = isset($range['interval']) ? $baseStep : $step;
-            $min = $origin + self::ceilDiv($lower - $origin, $alignment) * $alignment;
+            // Legacy multipliers are anchored to the global minimum.
+            $alignment = $interval === null ? $step : $baseStep;
+            $min = $diskOverride ? $lower : $origin + self::ceilDiv($lower - $origin, $alignment) * $alignment;
             $max = $min <= $upper ? $min + intdiv($upper - $min, $step) * $step : $upper;
             if ($min > $max) {
                 return [];
