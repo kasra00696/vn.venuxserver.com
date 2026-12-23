@@ -222,6 +222,11 @@ foreach ([100000,100010,100100,1000000] as $base) {
     }
 }
 check(true, '32 price, cycle and coupon combinations');
+$smallDisk = (new OrderQuote($engine))->calculate([
+    'pricing_type' => 'resource_template', 'default_disk_gb' => 1, 'min_disk_gb' => 10,
+] + $product, []);
+check($smallDisk['specs']['disk_gb'] === 1 && $smallDisk['breakdown']['disk']['quantity'] === 1,
+    'A fixed plan with 1 GB of disk is quoted and billed for 1 GB');
 check(rejected(fn() => (new OrderQuote($engine))->calculate(['price_monthly_irr' => 9900] + $product, []))
     && PricingEngine::payable(0, true) && !PricingEngine::payable(0, false), 'minimum and explicit free checkout');
 $r = $engine->calculatePrice($product, [], 'quarterly', 'SAVE');

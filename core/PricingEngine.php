@@ -123,7 +123,7 @@ class PricingEngine
         $maxCpu = (int)($product['max_cpu'] ?? 32);
         $minRam = (int)($product['min_ram_gb'] ?? 1);
         $maxRam = (int)($product['max_ram_gb'] ?? 64);
-        $minDisk = (int)($product['min_disk_gb'] ?? 10);
+        $minDisk = $custom ? (int)($product['min_disk_gb'] ?? 10) : 1;
         $maxDisk = (int)($product['max_disk_gb'] ?? 1000);
 
         $cpu = max($minCpu, min($maxCpu, $cpu));

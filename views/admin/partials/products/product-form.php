@@ -210,7 +210,7 @@
 
           <div class="space-y-1">
             <label class="font-bold text-[var(--text-primary)] block">فضای دیسک (GB):</label>
-            <input type="number" name="default_disk_gb" id="prod_disk" value="40" min="5" max="2000" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" oninput="updateLivePricePreview()">
+            <input type="number" name="default_disk_gb" id="prod_disk" value="40" min="1" max="2000" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" oninput="updateLivePricePreview()">
           </div>
 
 

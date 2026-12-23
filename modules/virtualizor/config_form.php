@@ -105,7 +105,7 @@
     <?php if (!$custom): ?>
       <div class="space-y-1">
         <label class="text-[11px] font-bold text-[var(--text-primary)] block">فضای دیسک (GB):</label>
-        <input type="number" name="virt_space_gb" id="<?= $prefix ?>virt_space_gb" value="50" min="5" max="4000" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="50">
+        <input type="number" name="virt_space_gb" id="<?= $prefix ?>virt_space_gb" value="50" min="1" max="4000" class="w-full py-1.5 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-mono" placeholder="50">
         <span class="text-[9px] text-[var(--text-muted)] block">فضای دیسک بر حسب گیگابایت</span>
       </div>
     <?php endif; ?>
