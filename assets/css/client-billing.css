@@ -83,6 +83,13 @@
 }
 .wallet-topup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
 .wallet-topup-actions button { min-height: 2.75rem; }
+.wallet-topup-columns { display: grid; gap: 1.25rem; align-items: start; }
+.wallet-topup-columns > .wallet-topup-card { width: 100%; }
+.wallet-topup-actions [aria-current="true"] { background: var(--accent-vivid-soft); }
+.wallet-history-row { padding-block-start: .75rem; border-block-start: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+@media (min-width: 80rem) {
+  .wallet-topup-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
 
 .billing-order-columns { background: var(--bg-surface); color: var(--text-secondary); font-size: .78rem; }
 .billing-panel > nav:not(.invoice-filters, .wallet-topup-actions) { padding: 1rem 1.25rem; border-block-start: 1px solid var(--border-subtle); }
