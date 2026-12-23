@@ -43,6 +43,7 @@ final class Admin
             }
             $moduleConfig['network_type'] = $type;
             $moduleConfig['max_customer_ports'] = $max;
+            return $moduleConfig;
         }
         foreach (['cpu_limit', 'memory_mb', 'disk_mb'] as $field) {
             $limit = filter_var($_POST['ptero_' . $field] ?? null, FILTER_VALIDATE_INT);
@@ -59,14 +60,16 @@ final class Admin
         if (min($moduleConfig['nest_id'], $moduleConfig['egg_id'], $moduleConfig['location_id']) < 1) {
             $fail('Nest، Egg و موقعیت سرور را مشخص کنید.');
         }
-        $driver->prepareModuleConfig(['module_config' => json_encode($moduleConfig, JSON_THROW_ON_ERROR)]);
+        $driver->prepareModuleConfig(
+            ['module_config' => json_encode($moduleConfig, JSON_THROW_ON_ERROR)],
+            custom: isset($moduleConfig['network_type'])
+        );
         return $moduleConfig;
     }
 
-    private function refreshedConfig(array $product, array $order): string
+    private function refreshedConfig(array $product, array $order, bool $custom): string
     {
-        $specs = json_decode($order['specs'], true, 512, JSON_THROW_ON_ERROR);
-        if (!empty($specs['is_custom'])) {
+        if ($custom) {
             $current = $this->db->fetchOne("SELECT module, server_id, custom_delivery_config AS module_config FROM vn_product_groups
                 WHERE id = ? AND is_active = 1 AND allow_custom_specs = 1 AND custom_config_ready = 1", [$product['group_id'] ?? 0]);
         } else {
@@ -98,14 +101,19 @@ final class Admin
             ], 'id = ? AND server_identifier IS NULL', [$service['id']]);
             $patch = ['delivery_state' => 'verifying'];
         } elseif ($http === 404) {
+            $specs = json_decode($order['specs'], true, 512, JSON_THROW_ON_ERROR);
+            $custom = !empty($specs['is_custom']);
             if (($_POST['refresh_group_config'] ?? '') === '1') {
-                $product['module_config'] = $this->refreshedConfig($product, $order);
+                $product['module_config'] = $this->refreshedConfig($product, $order, $custom);
             }
             $corrections = $_POST['egg_corrections'] ?? '';
             if (!is_string($corrections) || strlen($corrections) > 8192) {
                 throw new \DomainException('متن اصلاح متغیرهای Egg معتبر نیست.');
             }
-            $product['module_config'] = json_encode($driver->prepareModuleConfig($product, $corrections), JSON_THROW_ON_ERROR);
+            $product['module_config'] = json_encode(
+                $driver->prepareModuleConfig($product, $corrections, custom: $custom),
+                JSON_THROW_ON_ERROR
+            );
             $patch['product_snapshot'] = json_encode($product, JSON_THROW_ON_ERROR);
         } else {
             throw new \DomainException("وجود سرور در پنل قابل بررسی نبود (HTTP $http).");

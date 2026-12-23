@@ -182,7 +182,7 @@ class PterodactylModule extends BaseServiceModule
     public function validateProvisioning(array $product, array $specs): ?string
     {
         try {
-            $this->prepareModuleConfig($product);
+            $this->prepareModuleConfig($product, custom: !empty($specs['is_custom']));
             return null;
         } catch (\DomainException $error) {
             return $error->getMessage();
@@ -236,7 +236,9 @@ class PterodactylModule extends BaseServiceModule
 
     public static function migrateCustomConfig(array $preset, array $overrides, int $defaultIps, string $diskType): array
     {
-        return self::customBuildConfig($preset, $overrides, $diskType);
+        $config = self::customBuildConfig($preset, $overrides, $diskType);
+        unset($config['cpu_limit'], $config['memory_mb'], $config['disk_mb']);
+        return $config;
     }
 
     public static function customConfigComplete(array $config): bool
@@ -272,11 +274,14 @@ class PterodactylModule extends BaseServiceModule
         if (!empty($product['custom_only']) && !self::customConfigComplete(json_decode($product['module_config'] ?? '{}', true) ?: [])) {
             throw new \DomainException('تنظیمات تحویل این گروه کامل نیست. لطفاً به پشتیبانی اطلاع دهید.');
         }
-        $product['module_config'] = json_encode($this->prepareModuleConfig($product), JSON_THROW_ON_ERROR);
+        $product['module_config'] = json_encode(
+            $this->prepareModuleConfig($product, custom: !empty($specs['is_custom'])),
+            JSON_THROW_ON_ERROR
+        );
         return $product;
     }
 
-    public function prepareModuleConfig(array $product, string $corrections = '', bool $checkLocation = true): array
+    public function prepareModuleConfig(array $product, string $corrections = '', bool $checkLocation = true, bool $custom = false): array
     {
         $config = json_decode($product['module_config'] ?? '{}', true) ?: [];
         $config['port_ranges'] = implode(',', self::portRanges($config));
@@ -344,17 +349,29 @@ class PterodactylModule extends BaseServiceModule
             }
         }
         $config['resolved_environment'] = $environment;
-        self::resourceLimits($config);
+        if ($custom) {
+            unset($config['cpu_limit'], $config['memory_mb'], $config['disk_mb']);
+        } else {
+            self::resourceLimits($config);
+        }
         return $config;
     }
 
-    private static function resourceLimits(array $config): array
+    private static function resourceLimits(array $config, array $specs = []): array
     {
         $limits = [
             'swap' => (int)($config['swap_mb'] ?? 0),
             'io' => (int)($config['io_weight'] ?? 500),
         ];
-        foreach (self::RESOURCE_FIELDS as [$field, , $setting]) {
+        foreach (self::RESOURCE_FIELDS as $key => [$field, $factor, $setting]) {
+            if (!empty($specs['is_custom'])) {
+                $quantity = filter_var($specs[$key] ?? null, FILTER_VALIDATE_INT);
+                if ($quantity === false || $quantity < 1) {
+                    throw new \DomainException('منابع ثبت‌شده برای سفارش سفارشی کامل نیست.');
+                }
+                $limits[$field] = $quantity * $factor;
+                continue;
+            }
             $limit = filter_var($config[$setting] ?? null, FILTER_VALIDATE_INT);
             if ($limit === false || $limit < 0) {
                 throw new \DomainException('سقف CPU، رم و دیسک را در تنظیمات تحویل ماژول پتروداکتیل وارد کنید.');
@@ -409,10 +426,10 @@ class PterodactylModule extends BaseServiceModule
             // Older paid orders may predate the resolved Egg snapshot.
             if (empty($productConfig['startup']) || $productConfig['startup'] === '[object Object]'
                 || empty($productConfig['docker_image']) || !isset($productConfig['resolved_environment'])) {
-                $productConfig = $this->prepareModuleConfig($serviceData['product']);
+                $productConfig = $this->prepareModuleConfig($serviceData['product'], custom: !empty($specs['is_custom']));
             }
             $portRanges = self::portRanges($productConfig);
-            $limits = self::resourceLimits($productConfig);
+            $limits = self::resourceLimits($productConfig, $specs);
         } catch (\DomainException $error) {
             return ['success' => false, 'message' => $error->getMessage()];
         }

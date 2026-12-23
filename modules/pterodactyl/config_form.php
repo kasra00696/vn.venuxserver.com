@@ -68,16 +68,18 @@
     </div>
   </div>
 
+  <?php if ($custom): ?>
+  <input type="number" hidden name="ptero_swap_mb" id="<?= $prefix ?>ptero_swap_mb" value="0">
+  <input type="number" hidden name="ptero_io_weight" id="<?= $prefix ?>ptero_io_weight" value="500">
+  <?php else: ?>
   <!-- ۳. محدودیت‌های منابع اختصاصی پتروداکتیل -->
   <div class="p-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] space-y-3">
     <div class="flex items-center justify-between">
       <span class="text-xs font-bold text-amber-400">سقف منابع در پتروداکتیل (Resource Limits):</span>
-    <?php if (!$custom): ?>
       <button type="button" data-module-action="syncPteroResourcesFromPlan" class="text-[10px] text-sky-400 hover:underline flex items-center gap-1 cursor-pointer">
         <span>همگام‌سازی خودکار با فیلدهای سخت‌افزار پلن</span>
         <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
       </button>
-    <?php endif; ?>
     </div>
 
     <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -112,6 +114,8 @@
       </div>
     </div>
   </div>
+
+  <?php endif; ?>
 
   <!-- ۴. شبکه، تخصیص پورت‌ها و آی‌پی اشتراکی/اختصاصی (هم رندوم هم رنج) -->
   <div class="p-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] space-y-3">
@@ -535,10 +539,12 @@ function loadPterodactylConfig(mcfg) {
     const opt = [...field('ptero_egg_select').options].find(option => option.value === String(mcfg.egg_id));
     if (opt) field('ptero_egg_select').value = mcfg.egg_id;
   }
-  field('ptero_cpu_limit').value = mcfg.cpu_limit ?? '';
-  field('ptero_memory_mb').value = mcfg.memory_mb ?? '';
+  if (!isCustom) {
+    field('ptero_cpu_limit').value = mcfg.cpu_limit ?? '';
+    field('ptero_memory_mb').value = mcfg.memory_mb ?? '';
+    field('ptero_disk_mb').value = mcfg.disk_mb ?? '';
+  }
   if (mcfg.swap_mb !== undefined) field('ptero_swap_mb').value = mcfg.swap_mb;
-  field('ptero_disk_mb').value = mcfg.disk_mb ?? '';
   if (mcfg.io_weight !== undefined) field('ptero_io_weight').value = mcfg.io_weight;
   if (mcfg.docker_image !== undefined) field('ptero_docker_image').value = mcfg.docker_image;
   if (mcfg.startup !== undefined) field('ptero_startup').value = mcfg.startup;

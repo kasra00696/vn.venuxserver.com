@@ -12,13 +12,15 @@ check($resolve(82, 'race@example.test')['panel_login_only'] === false, 'Concurre
 check($resolve(83, 'unique@example.test')['panel_login_only'], 'Unique validation rule confirms an email conflict');
 $gameAdmin = $registry->admin('pterodactyl');
 check(str_contains($products, 'group-ptero_default_variables') && str_contains($products, 'ptero_default_variables')
-    && str_contains($products, 'group-ptero_cpu_limit') && str_contains($products, 'group-ptero_memory_mb')
-    && str_contains($products, 'group-ptero_disk_mb'), 'Shared group module form shows the configured provider limits');
+    && str_contains($products, 'id="ptero_cpu_limit"') && !str_contains($products, 'group-ptero_cpu_limit')
+    && !str_contains($products, 'group-ptero_memory_mb') && !str_contains($products, 'group-ptero_disk_mb')
+    && substr_count($products, '(Resource Limits)') === 1, 'Only the fixed plan form displays Pterodactyl resource limits');
 $invalidLegacy = $driver->onProvision(['product' => ['module_config' => '{}'], 'specs' => $resources]);
 check(!$invalidLegacy['success'] && str_contains($invalidLegacy['message'], 'Nest'), 'Legacy delivery reports missing Egg configuration before creating a user');
 $gameFields = [
     'cpu_limit' => '5', 'memory_mb' => '256', 'disk_mb' => '256', 'swap_mb' => '0', 'io_weight' => '500',
     'nest_id' => '3', 'egg_id' => '7', 'location_id' => '6', 'allocations' => '2', 'max_customer_ports' => '4',
+    'docker_image' => 'fixture/java:21',
     'default_variables' => "JAR=paper.jar\nVERSION=latest", 'server_name_tpl' => 'Game {name}',
     'dedicated_ip' => '1', 'disable_oom_killer' => '1', 'port_range_mode' => 'range',
     'port_ranges' => '25565-25600, 27015',
@@ -26,15 +28,15 @@ $gameFields = [
 $gameSettings = static fn(array $fields) => json_encode($fields, JSON_THROW_ON_ERROR);
 $groupPost = $_POST;
 $_POST = [];
-foreach ($gameFields + ['network_type' => 'port'] as $name => $value) {
+foreach (array_diff_key($gameFields, array_flip(['cpu_limit', 'memory_mb', 'disk_mb'])) + ['network_type' => 'port'] as $name => $value) {
     $_POST['ptero_' . $name] = $value;
 }
 $groupConfig = new ReflectionMethod(\VnServer\Controllers\Admin\ProductController::class, 'groupDeliveryConfig');
 $controller = new \VnServer\Controllers\Admin\ProductController();
 $configured = $groupConfig->invoke($controller, 'pterodactyl', $node);
-check($configured['egg_id'] === 7 && $configured['max_customer_ports'] === 4 && $configured['cpu_limit'] === 5
-    && $configured['memory_mb'] === 256 && $configured['disk_mb'] === 256,
-    'Shared Pterodactyl admin form saves the exact provider limits for custom orders');
+check($configured['egg_id'] === 7 && $configured['max_customer_ports'] === 4 && !isset($configured['cpu_limit'])
+    && !isset($configured['memory_mb']) && !isset($configured['disk_mb']),
+    'Pterodactyl group settings save without fixed resource limits');
 $_POST = $groupPost;
 foreach (['default_variables' => '', 'port_ranges' => '27015-20000', 'cpu_limit' => ''] as $field => $bad) {
     $config = $gameSettings([$field => $bad] + $gameFields);
@@ -49,6 +51,8 @@ $game['module_config'] = $game['custom_delivery_config'];
 $game['customer_email'] = 'fixture@example.test';
 $gameSpecs = ['is_custom' => true, 'server_name' => 'Minecraft', 'hostname' => null] + $gamePrice['specs'];
 $game = $driver->prepareOrder($game, $gameSpecs);
+check(!array_intersect_key(json_decode($game['module_config'], true), array_flip(['cpu_limit', 'memory_mb', 'disk_mb'])),
+    'Custom orders discard fixed limits from older group settings');
 $gameOrder = (new OrderPlacement($db, $engine))->place(
     bin2hex(random_bytes(32)), 7, $game, $gameSpecs, $gamePrice, $gamePrice['total_irr'], false
 );
@@ -57,7 +61,7 @@ $orderRow = $db->fetchOne('SELECT * FROM vn_orders WHERE id = ?', [$gameOrder]);
 $pending = $db->fetchOne('SELECT * FROM vn_services WHERE order_id = ?', [$gameOrder]);
 check($orderRow['delivery_state'] === 'review' && str_contains($orderRow['delivery_error'], 'deploy.port_range'),
     'Panel rejection identifies the deployment field');
-$db->update('vn_product_groups', ['custom_delivery_config' => $gameSettings($gameFields)], 'id = ?', [$gameGroup]);
+$db->update('vn_product_groups', ['custom_delivery_config' => $gameSettings($configured)], 'id = ?', [$gameGroup]);
 $savedPost = $_POST;
 $_POST = ['refresh_group_config' => '1'];
 $patch = ['delivery_state' => 'queued'];

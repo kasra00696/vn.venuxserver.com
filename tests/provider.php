@@ -305,7 +305,7 @@ if ($path === '/api/application/servers' && $_SERVER['REQUEST_METHOD'] === 'POST
         || $payload['startup'] !== 'java -jar {{JAR}}' || $payload['deploy']['locations'] !== [6]
         || !$payload['deploy']['dedicated_ip'] || !$payload['oom_disabled']
         || $payload['environment'] !== ['JAR' => 'paper.jar', 'VERSION' => 'latest']
-        || $payload['limits']['cpu'] !== 5 || $payload['limits']['memory'] !== 256 || $payload['limits']['disk'] !== 256
+        || $payload['limits']['cpu'] !== 200 || $payload['limits']['memory'] !== 4096 || $payload['limits']['disk'] !== 40960
         || $payload['limits']['swap'] !== 0 || $payload['limits']['io'] !== 500 || $payload['feature_limits']['allocations'] !== 4) {
         http_response_code(400);
         echo '{}';
