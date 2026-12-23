@@ -44,8 +44,8 @@ foreach (['default_variables' => '', 'port_ranges' => '27015-20000', 'cpu_limit'
 }
 $db->update('vn_product_groups', ['custom_delivery_config' => $gameSettings(['port_ranges' => '25000'] + $gameFields)], 'id = ?', [$gameGroup]);
 $game = $catalog->customProducts($gameGroup)[0];
-$gamePrice = $quotes->calculate($game, ['ports' => '4'] + $resources);
-check($gamePrice['specs']['ports'] === 4 && rejected(fn() => $quotes->calculate($game, ['ports' => '100'] + $resources)),
+$gamePrice = $quotes->calculate($game, ['ports' => '2'] + $resources);
+check($gamePrice['specs']['ports'] === 2 && rejected(fn() => $quotes->calculate($game, ['ports' => '100'] + $resources)),
     'Quote retains selected port count and rejects counts beyond the configured cap');
 $game['module_config'] = $game['custom_delivery_config'];
 $game['customer_email'] = 'fixture@example.test';
@@ -59,16 +59,19 @@ $gameOrder = (new OrderPlacement($db, $engine))->place(
 check($delivery->recordPayment($gameOrder) && !$delivery->deliver($gameOrder), 'Rejected deployment stays pending');
 $orderRow = $db->fetchOne('SELECT * FROM vn_orders WHERE id = ?', [$gameOrder]);
 $pending = $db->fetchOne('SELECT * FROM vn_services WHERE order_id = ?', [$gameOrder]);
-check($orderRow['delivery_state'] === 'review' && str_contains($orderRow['delivery_error'], 'deploy.port_range'),
-    'Panel rejection identifies the deployment field');
+check($orderRow['delivery_state'] === 'review' && str_contains($orderRow['delivery_error'], 'پورت آزاد کافی وجود ندارد'),
+    'Insufficient free ports keep the order in review with a specific reason');
 $db->update('vn_product_groups', ['custom_delivery_config' => $gameSettings($configured)], 'id = ?', [$gameGroup]);
 $savedPost = $_POST;
 $_POST = ['refresh_group_config' => '1'];
 $patch = ['delivery_state' => 'queued'];
 $gameAdmin->retry($game, $pending, $orderRow, $gameOrder, $patch);
 $db->update('vn_orders', $patch, 'id = ?', [$gameOrder]);
-check($delivery->deliver($gameOrder) === (int)$pending['id'] && !$delivery->deliver($gameOrder),
-    'Corrected Pterodactyl group delivers the same service exactly once');
+check($delivery->deliver($gameOrder) === null
+    && $db->fetchColumn('SELECT status FROM vn_services WHERE id = ?', [$pending['id']]) === 'pending',
+    'Confirming only the primary port keeps a two-port order pending');
+check($delivery->finish($gameOrder) && !$delivery->deliver($gameOrder),
+    'Confirming both ports delivers the same Pterodactyl service exactly once');
 $active = $db->fetchOne('SELECT * FROM vn_services WHERE order_id = ?', [$gameOrder]);
 $login = json_decode($active['module_data'], true);
 (static function () use ($db, $active, $driver) {
@@ -83,6 +86,13 @@ $login = json_decode($active['module_data'], true);
     check($showOverview && $clientActions[0]['url'] === $url && $clientActions[0]['target'] === '_blank'
         && str_contains($html, 'href="' . $url . '" target="_blank" rel="noopener noreferrer"')
         && !str_contains($html, '<iframe') && !str_contains($html, '?tab=panel'), 'Panel links open the exact server directly');
+    $service = $active;
+    $moduleData = json_decode($service['module_data'], true);
+    ob_start();
+    require $accessView;
+    $access = ob_get_clean();
+    check(str_contains($access, "copyToClipboard('25565'") && str_contains($access, "copyToClipboard('27015'"),
+        'Service access displays the primary port and the additional port');
     check($page->context($driver, $active, 8)['panelUrl'] === null
         && !$driver->enduserPanelUrl(['status' => 'pending'] + $active)
         && !$driver->enduserPanelUrl(['server_identifier' => '../admin'] + $active), 'Panel link requires ownership and a valid active service');
@@ -97,7 +107,8 @@ $login = json_decode($active['module_data'], true);
 check($login['panel_login_only'] && $login['ptero_username'] === 'venux_7',
     'Duplicate email creates an isolated account and reuses it on delivery retry');
 check($active['status'] === 'active' && $active['ip_address'] === '192.0.2.1'
-    && json_decode($active['module_data'], true)['port'] === 25565, 'Primary allocation is confirmed before activation');
+    && $login['port'] === 25565 && $login['extra_ports'] === [27015],
+    'Both assigned ports are saved and the primary is identified by its allocation ID');
 $recovery = ['delivery_state' => 'queued'];
 $gameAdmin->retry($game, $pending, $orderRow, $gameOrder, $recovery);
 check($recovery['delivery_state'] === 'verifying' && !isset($recovery['product_snapshot']),

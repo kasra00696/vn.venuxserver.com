@@ -292,21 +292,40 @@ if ($path === '/api/application/users') {
     echo json_encode(['attributes' => $owner]);
     exit;
 }
-if ($path === '/api/application/servers' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($path === '/api/application/nodes/deployable') {
     $_SESSION['gameTest'] = true;
-    $payload = json_decode(file_get_contents('php://input'), true);
-    if (($payload['deploy']['port_range'] ?? []) !== ['25565-25600', '27015']) {
+    if (($_GET['location_ids'] ?? []) !== ['6'] || ($_GET['memory'] ?? '') !== '4096' || ($_GET['disk'] ?? '') !== '40960') {
         http_response_code(422);
-        echo json_encode(['errors' => [['meta' => ['source_field' => 'deploy.port_range']]]]);
+        echo '{}';
         exit;
     }
+    echo json_encode(['data' => [['attributes' => ['id' => 8]]]]);
+    exit;
+}
+if ($path === '/api/application/nodes/8/allocations') {
+    $page = (int)($_GET['page'] ?? 0);
+    $rows = $page === 1 ? [
+        [90, '192.0.2.9', 25565, true],
+        [91, '192.0.2.9', 25566, false],
+        [92, '192.0.2.9', 25567, false],
+        [97, '192.0.2.1', 25564, false],
+        [98, '192.0.2.1', 25565, false],
+    ] : [[99, '192.0.2.1', 27015, false]];
+    echo json_encode([
+        'data' => array_map(static fn(array $row) => ['attributes' => array_combine(['id', 'ip', 'port', 'assigned'], $row)], $rows),
+        'meta' => ['pagination' => ['total_pages' => 2]],
+    ]);
+    exit;
+}
+if ($path === '/api/application/servers' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $payload = json_decode(file_get_contents('php://input'), true);
     if (!empty($_SESSION['game']) || $payload['user'] !== 17 || $payload['egg'] !== 7
         || $payload['name'] !== 'Game Minecraft' || $payload['docker_image'] !== 'fixture/java:21'
-        || $payload['startup'] !== 'java -jar {{JAR}}' || $payload['deploy']['locations'] !== [6]
-        || !$payload['deploy']['dedicated_ip'] || !$payload['oom_disabled']
+        || $payload['startup'] !== 'java -jar {{JAR}}' || !$payload['oom_disabled']
+        || isset($payload['deploy']) || $payload['allocation'] !== ['default' => 98, 'additional' => [99]]
         || $payload['environment'] !== ['JAR' => 'paper.jar', 'VERSION' => 'latest']
         || $payload['limits']['cpu'] !== 200 || $payload['limits']['memory'] !== 4096 || $payload['limits']['disk'] !== 40960
-        || $payload['limits']['swap'] !== 0 || $payload['limits']['io'] !== 500 || $payload['feature_limits']['allocations'] !== 4) {
+        || $payload['limits']['swap'] !== 0 || $payload['limits']['io'] !== 500 || $payload['feature_limits']['allocations'] !== 2) {
         http_response_code(400);
         echo '{}';
         exit;
@@ -325,11 +344,14 @@ if (str_starts_with($path, '/api/application/servers/external/') && !empty($_SES
     exit;
 }
 if ($path === '/api/application/servers/701' && !empty($_SESSION['game'])) {
+    $allocations = [['attributes' => ['id' => 98, 'ip' => '192.0.2.1', 'port' => 25565]]];
+    if (!empty($_SESSION['gamePrimarySeen'])) {
+        array_unshift($allocations, ['attributes' => ['id' => 99, 'ip' => '192.0.2.1', 'port' => 27015]]);
+    }
+    $_SESSION['gamePrimarySeen'] = true;
     echo json_encode(['attributes' => $_SESSION['game'] + [
         'status' => null, 'suspended' => false, 'allocation' => 98,
-        'relationships' => ['allocations' => ['data' => [
-            ['attributes' => ['id' => 98, 'ip' => '192.0.2.1', 'port' => 25565]],
-        ]]],
+        'relationships' => ['allocations' => ['data' => $allocations]],
     ]]);
     exit;
 }

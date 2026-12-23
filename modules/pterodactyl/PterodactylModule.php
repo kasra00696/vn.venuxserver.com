@@ -493,7 +493,22 @@ class PterodactylModule extends BaseServiceModule
             'Accept: application/json'
         ];
 
-        $res = $this->callPanelApi('POST', $apiUrl, $headers, $payload, 25, $diagnostic);
+        // Keep allocation selection and creation together across Venux delivery workers.
+        $lockName = 'ptero-create:' . substr(hash('sha256', strtolower($this->panelUrl)), 0, 40);
+        if ((int)$this->db->query('SELECT GET_LOCK(?, 10)', [$lockName])->fetchColumn() !== 1) {
+            return ['success' => false, 'message' => 'ساخت سرور دیگری روی این پنل در جریان است. دوباره تلاش کنید.'];
+        }
+        try {
+            if (!$ipOrder && (int)($specs['ports'] ?? 0) > 1) {
+                $payload['allocation'] = $this->selectPortAllocations($payload, $headers);
+                unset($payload['deploy']);
+            }
+            $res = $this->callPanelApi('POST', $apiUrl, $headers, $payload, 25, $diagnostic);
+        } catch (\DomainException $error) {
+            return ['success' => false, 'message' => $error->getMessage()];
+        } finally {
+            $this->db->query('SELECT RELEASE_LOCK(?)', [$lockName]);
+        }
 
         if ($res === null || empty($res['attributes']['id']) || empty($res['attributes']['identifier'])) {
             return ['success' => false, 'message' => $this->describeProvisionFailure('ساخت سرور', $diagnostic)];
@@ -548,6 +563,83 @@ class PterodactylModule extends BaseServiceModule
             'module_data'       => $moduleData,
             'message'           => 'گیم‌سرور با موفقیت در پتروداکتیل راه‌اندازی شد.'
         ];
+    }
+
+    private function selectPortAllocations(array $payload, array $headers): array
+    {
+        $deploy = $payload['deploy'];
+        $count = (int)$payload['feature_limits']['allocations'];
+        $nodes = $this->deploymentRecords('/nodes/deployable', [
+            'location_ids' => $deploy['locations'],
+            'memory' => $payload['limits']['memory'],
+            'disk' => $payload['limits']['disk'],
+        ], $headers);
+        $ranges = array_map(static function (string $range): array {
+            [$first, $last] = array_pad(explode('-', $range, 2), 2, null);
+            return [(int)$first, (int)($last ?? $first)];
+        }, $deploy['port_range']);
+
+        foreach ($nodes as $node) {
+            $nodeId = (int)($node['id'] ?? 0);
+            if ($nodeId < 1 || !empty($node['maintenance_mode'])) {
+                continue;
+            }
+            $portsByIp = [];
+            $occupiedIps = [];
+            foreach ($this->deploymentRecords("/nodes/$nodeId/allocations", [], $headers) as $allocation) {
+                $ip = $allocation['ip'] ?? '';
+                if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+                    continue;
+                }
+                if (($allocation['assigned'] ?? null) !== false) {
+                    $occupiedIps[$ip] = true;
+                    continue;
+                }
+                $port = (int)($allocation['port'] ?? 0);
+                $allocationId = (int)($allocation['id'] ?? 0);
+                if ($allocationId > 0 && $port > 0 && $port <= 65535 && self::portInRanges($port, $ranges)) {
+                    $portsByIp[$ip][$port] = $allocationId;
+                }
+            }
+            foreach ($portsByIp as $ip => $ports) {
+                if (count($ports) < $count || ($deploy['dedicated_ip'] && isset($occupiedIps[$ip]))) {
+                    continue;
+                }
+                $ids = array_values($ports);
+                if (!$ranges) {
+                    shuffle($ids);
+                }
+                return ['default' => $ids[0], 'additional' => array_slice($ids, 1, $count - 1)];
+            }
+        }
+        throw new \DomainException("برای تخصیص {$count} پورت روی یک آی‌پی، در موقعیت و محدودهٔ انتخاب‌شده پورت آزاد کافی وجود ندارد.");
+    }
+
+    private static function portInRanges(int $port, array $ranges): bool
+    {
+        foreach ($ranges as [$first, $last]) {
+            if ($port >= $first && $port <= $last) {
+                return true;
+            }
+        }
+        return !$ranges;
+    }
+
+    private function deploymentRecords(string $path, array $filters, array $headers): \Generator
+    {
+        $url = $this->panelUrl . '/api/application' . $path;
+        $page = 1;
+        do {
+            $query = http_build_query($filters + ['page' => $page, 'per_page' => 100]);
+            $result = $this->callPanelApi('GET', "$url?$query", $headers, null, 8, $diagnostic);
+            if (!is_array($result['data'] ?? null)) {
+                throw new \DomainException($this->describeProvisionFailure('استعلام نودها و پورت‌های آزاد', $diagnostic));
+            }
+            foreach ($result['data'] as $record) {
+                yield $record['attributes'] ?? [];
+            }
+            $page++;
+        } while ($page <= (int)($result['meta']['pagination']['total_pages'] ?? 1));
     }
 
     public static function supportsResourceResize(): bool
@@ -807,18 +899,38 @@ class PterodactylModule extends BaseServiceModule
             };
             return ['ready' => false, 'reason' => $reason];
         }
+        $allocations = [];
         foreach ($server['relationships']['allocations']['data'] ?? [] as $item) {
             $allocation = $item['attributes'] ?? [];
-            if ((int)($server['allocation'] ?? 0) === (int)($allocation['id'] ?? -1)
-                && filter_var($allocation['ip'] ?? '', FILTER_VALIDATE_IP)
-                && (int)($allocation['port'] ?? 0) > 0) {
-                $data['port'] = $allocation['port'];
-                $data['ip'] = $allocation['ip'];
-                $data['connection_address'] = $allocation['ip'] . ':' . $allocation['port'];
-                return ['ready' => true, 'ip' => $allocation['ip'], 'module_data' => $data];
+            $port = (int)($allocation['port'] ?? 0);
+            if (!empty($allocation['id']) && filter_var($allocation['ip'] ?? '', FILTER_VALIDATE_IP)
+                && $port > 0 && $port <= 65535) {
+                $allocations[(int)$allocation['id']] = ['ip' => $allocation['ip'], 'port' => $port];
             }
         }
-        return ['ready' => false, 'reason' => 'آی‌پی و پورت اصلی سرور در تخصیص‌های پتروداکتیل پیدا نشد.'];
+        $primaryId = (int)($server['allocation'] ?? 0);
+        $primary = $allocations[$primaryId] ?? null;
+        if (!$primary) {
+            return ['ready' => false, 'reason' => 'آی‌پی و پورت اصلی سرور در تخصیص‌های پتروداکتیل پیدا نشد.'];
+        }
+        unset($allocations[$primaryId]);
+        $extraPorts = [];
+        foreach ($allocations as $allocation) {
+            if ($allocation['ip'] === $primary['ip'] && $allocation['port'] !== $primary['port']) {
+                $extraPorts[$allocation['port']] = $allocation['port'];
+            }
+        }
+        $specs = json_decode($serviceData['specs'] ?? '{}', true);
+        $expected = (int)($specs['ports'] ?? 1);
+        if (count($extraPorts) + 1 < $expected) {
+            return ['ready' => false, 'reason' => "پتروداکتیل هنوز تخصیص همهٔ {$expected} پورت سفارش را تأیید نکرده است."];
+        }
+        $data['port'] = $primary['port'];
+        $data['ip'] = $primary['ip'];
+        $data['extra_ports'] = array_values($extraPorts);
+        $host = str_contains($primary['ip'], ':') ? '[' . $primary['ip'] . ']' : $primary['ip'];
+        $data['connection_address'] = $host . ':' . $primary['port'];
+        return ['ready' => true, 'ip' => $primary['ip'], 'module_data' => $data];
     }
 
     public function clientPanelUrl(array $service): ?string
