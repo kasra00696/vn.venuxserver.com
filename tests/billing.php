@@ -280,6 +280,28 @@ check(!$walletDelivery->recordPayment($walletId) && $walletDelivery->walletPayme
     && $walletDelivery->walletPayment($walletId) !== 'paid'
     && (int)$db->fetchColumn("SELECT COUNT(*) FROM vn_invoices WHERE order_id = ? AND payment_method = 'wallet' AND status = 'paid'", [$walletId]) === 1,
     'Wallet checkout requires a verified receipt and records a single payment');
+$walletExpiry = [
+    'user_id' => 7, 'product_id' => $product['id'], 'specs' => '{}', 'product_snapshot' => '{"server_id":999999}',
+    'subtotal_irr' => 100000, 'total_amount_irr' => 100000, 'payment_method' => 'wallet', 'delivery_state' => 'issuing',
+    'reservation_until' => $db->fetchColumn('SELECT NOW() - INTERVAL 1 MINUTE'),
+];
+$expiredWalletId = $db->insert('vn_orders', ['order_number' => 'ORD-WALLET-EXPIRED'] + $walletExpiry);
+$walletNode = ['id' => 999999, 'max_accounts' => 1];
+check(\VnServer\Core\Capacity::remaining($db, $walletNode) === 0, 'Pending wallet order has reserved capacity');
+$walletDelivery->expireReservations();
+check(\VnServer\Core\Capacity::remaining($db, $walletNode) === 1
+    && $walletDelivery->walletPayment($expiredWalletId) === 'expired'
+    && !$db->fetchColumn('SELECT core_invoice_num FROM vn_orders WHERE id = ?', [$expiredWalletId])
+    && !$db->fetchColumn('SELECT 1 FROM vn_wallet_receipts WHERE reference_id = ?', ['vns.order.ORD-WALLET-EXPIRED']),
+    'Expired wallet checkout releases capacity and never makes a new withdrawal');
+$lateWalletId = $db->insert('vn_orders', ['order_number' => 'ORD-WALLET-LATE'] + $walletExpiry);
+check($http->transfer('withdraw', 7, 100000, 'vns.order.ORD-WALLET-LATE')['success'], 'Core has a receipt from an earlier wallet withdrawal');
+$walletDelivery->expireReservations();
+check($walletDelivery->walletPayment($lateWalletId) === 'paid' && $walletDelivery->walletPayment($lateWalletId) !== 'paid'
+    && $db->fetchColumn('SELECT delivery_state FROM vn_orders WHERE id = ?', [$lateWalletId]) === 'review',
+    'A verified wallet receipt after expiry is recorded once and held for delivery review');
+$db->delete('vn_invoices', 'order_id = ?', [$lateWalletId]);
+$db->delete('vn_orders', 'id IN (?, ?)', [$expiredWalletId, $lateWalletId]);
 $walletService = $db->insert('vn_services', ['module'=>'manual','auto_renew'=>1,'auto_renew_limit_irr'=>100000] + $baseService);
 $walletInvoice = $db->insert('vn_invoices', ['type'=>'renewal','invoice_number'=>'INV-WALLET-TEST','amount_irr'=>100000,
     'description'=>'test','due_date'=>date('Y-m-d'),'user_id'=>7,'service_id'=>$walletService]);

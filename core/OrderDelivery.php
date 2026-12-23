@@ -25,8 +25,10 @@ final class OrderDelivery
     {
         // A checkout link is only returned after the reference has been persisted.
         $this->db->query("UPDATE vn_orders SET delivery_state = 'payment_expired'
-            WHERE status = 'pending_payment' AND payment_method = 'gateway' AND core_invoice_num IS NULL
-              AND COALESCE(reservation_until, DATE_ADD(created_at, INTERVAL 30 MINUTE)) <= NOW() AND (delivery_state IS NULL OR delivery_state = 'issuing')");
+            WHERE status = 'pending_payment' AND core_invoice_num IS NULL
+              AND ((payment_method = 'gateway' AND (delivery_state IS NULL OR delivery_state = 'issuing'))
+                OR (payment_method = 'wallet' AND delivery_state = 'issuing'))
+              AND COALESCE(reservation_until, DATE_ADD(created_at, INTERVAL 30 MINUTE)) <= NOW()");
     }
 
     public function beginIssuance(int $id): bool
@@ -110,9 +112,10 @@ final class OrderDelivery
     {
         $this->db->beginTransaction();
         try {
-            $order = $this->db->fetchOne("SELECT *, reservation_until > NOW() AS current_reservation
+            $order = $this->db->fetchOne("SELECT *,
+                (delivery_state = 'issuing' AND COALESCE(reservation_until, DATE_ADD(created_at, INTERVAL 30 MINUTE)) > NOW()) AS current_reservation
                 FROM vn_orders WHERE id = ? AND status = 'pending_payment' AND payment_method = 'wallet'
-                AND delivery_state = 'issuing' AND core_invoice_num IS NULL FOR UPDATE", [$id]);
+                AND delivery_state IN ('issuing', 'payment_expired') AND core_invoice_num IS NULL FOR UPDATE", [$id]);
             if (!$order) return 'pending';
             $receipt = $this->bridge->transfer('withdraw', (int)$order['user_id'], (int)$order['total_amount_irr'],
                 'vns.order.' . $order['order_number'], !$order['current_reservation']);
@@ -122,6 +125,12 @@ final class OrderDelivery
                 $this->recordLockedPayment($id);
                 $this->db->commit();
                 return 'paid';
+            }
+            if (!$order['current_reservation']) {
+                $this->db->query("UPDATE vn_orders SET delivery_state = 'payment_expired',
+                    check_after = NOW() + INTERVAL 1 HOUR WHERE id = ?", [$id]);
+                $this->db->commit();
+                return 'expired';
             }
             $short = ($receipt['error_code'] ?? '') === 'INSUFFICIENT_BALANCE';
             if ($short) {

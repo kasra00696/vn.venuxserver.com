@@ -49,8 +49,10 @@ foreach ($db->fetchAll('SELECT * FROM vn_wallet_topups
     ++$errors;
     error_log('Wallet top-up requires reconciliation: ' . $topup['request_key']);
 }
+$delivery->expireReservations();
 foreach ($db->fetchAll("SELECT id FROM vn_orders WHERE payment_method = 'wallet' AND status = 'pending_payment'
-    AND delivery_state = 'issuing' AND (check_after IS NULL OR check_after <= NOW())
+    AND delivery_state IN ('issuing', 'payment_expired') AND core_invoice_num IS NULL
+    AND (check_after IS NULL OR check_after <= NOW())
     ORDER BY check_after, id LIMIT 6") as $pending) {
     try {
         $delivery->walletPayment((int)$pending['id']);
@@ -90,7 +92,6 @@ foreach ($db->fetchAll("SELECT id FROM vn_services WHERE legacy_refund_hold = 0 
         $errors++;
     }
 }
-$delivery->expireReservations();
 $db->query('DELETE FROM vn_login_limits WHERE expires_at <= NOW() LIMIT 500');
 $db->query('DELETE FROM vn_client_sessions WHERE expires_at <= UNIX_TIMESTAMP() LIMIT 500');
 $fresh = $db->fetchAll("SELECT * FROM vn_orders WHERE (check_after IS NULL OR check_after <= NOW())
