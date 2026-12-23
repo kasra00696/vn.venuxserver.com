@@ -26,24 +26,22 @@ require __DIR__ . '/layout/header.php';
         <span class="billing-label">موجودی کیف پول</span>
         <strong class="vn-amount"><?= number_format($balanceToman) ?> تومان</strong>
       </div>
-      <a href="/client/wallet/topup" id="open-wallet-topup" aria-haspopup="dialog" aria-controls="wallet-topup"
-        class="billing-button billing-button-primary">شارژ کیف پول</a>
+      <a href="/client/wallet/topup" class="billing-button billing-button-primary">شارژ کیف پول</a>
     </div>
   </header>
 
-  <dialog id="wallet-topup" class="wallet-topup-dialog" aria-labelledby="wallet-topup-title"<?= $form['error'] !== '' ? ' data-open-on-load' : '' ?>>
+  <?php if ($form['error'] !== ''): ?>
+  <section class="wallet-topup-card billing-panel" aria-labelledby="wallet-topup-title">
     <h2 id="wallet-topup-title">شارژ کیف پول</h2>
-    <?php if ($form['error'] !== ''): ?>
-      <p class="wallet-topup-error" role="alert"><?= htmlspecialchars($form['error']) ?></p>
-    <?php endif; ?>
+    <p class="wallet-topup-error" role="alert"><?= htmlspecialchars($form['error']) ?></p>
     <form method="post">
       <?php require __DIR__ . '/partials/wallet_topup_fields.php'; ?>
       <div class="wallet-topup-actions">
         <button type="submit" class="billing-button invoice-pay-button">شارژ و ادامه به درگاه</button>
-        <button type="button" class="billing-button" id="close-wallet-topup">انصراف</button>
       </div>
     </form>
-  </dialog>
+  </section>
+  <?php endif; ?>
 
   <section id="invoice-list" class="billing-panel" aria-labelledby="invoice-title">
     <nav class="invoice-filters" aria-label="فیلتر وضعیت فاکتورها">
@@ -141,22 +139,5 @@ require __DIR__ . '/layout/header.php';
     ?>
   </section>
 </div>
-
-<script>
-  (() => {
-    const dialog = document.getElementById('wallet-topup');
-    const opener = document.getElementById('open-wallet-topup');
-    if (typeof dialog.showModal !== 'function') return;
-
-    opener.addEventListener('click', (event) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      dialog.showModal();
-    });
-    document.getElementById('close-wallet-topup').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => opener.focus());
-    if (dialog.hasAttribute('data-open-on-load')) dialog.showModal();
-  })();
-</script>
 
 <?php require __DIR__ . '/layout/footer.php'; ?>

@@ -2,6 +2,9 @@
 $desktopMenu = $menuId === 'desktop';
 $billingLinks = ['/client/invoices' => 'فاکتورها', '/client/orders' => 'پیگیری سفارش‌ها'];
 $billingPath = rtrim($currentUri, '/');
+if ($billingPath === '/client/wallet/topup') {
+    $billingPath = '/client/invoices';
+}
 $isBillingSectionActive = isset($billingLinks[$billingPath]);
 ?>
 <nav class="space-y-1.5 text-xs font-semibold">

@@ -221,13 +221,14 @@ require dirname(__DIR__) . '/routes/orders.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 $invoiceForm = renderPage($invoicePath, $router->dispatch(...));
 $invoiceRequestKey = array_key_last($_SESSION['wallet_topups']);
-check(str_contains($invoiceForm, 'id="wallet-topup"') && str_contains($invoiceForm, 'aria-controls="wallet-topup"')
-    && str_contains($invoiceForm, 'name="request_key" value="' . $invoiceRequestKey . '"'), 'invoice page renders the wallet dialog and request key');
+check(str_contains($invoiceForm, 'href="' . $walletPath . '"') && !str_contains($invoiceForm, '<dialog'),
+    'invoice page links to the wallet page');
 $wallet = (new Client\BillingController())->walletTopup(...);
 $topup = renderPage($walletPath, $wallet);
 $requestKey = array_key_last($_SESSION['wallet_topups']);
 check(str_contains($invoices, 'href="' . $walletPath . '"')
     && str_contains($topup, 'action="' . $walletPath . '"')
+    && str_contains($topup, 'id="sideDrawer"') && str_contains($topup, 'id="desktop-categories-menu"')
     && str_contains($topup, 'name="request_key" value="' . $requestKey . '"'), 'open wallet form from billing');
 $_SERVER['REQUEST_METHOD'] = 'POST';
 $_POST = ['csrf' => $_SESSION['csrf'], 'request_key' => $requestKey, 'amount' => '۹٩۹'];
@@ -236,9 +237,9 @@ check(str_contains($topup, 'role="alert"') && str_contains($topup, 'name="amount
     && !isset($_SESSION['wallet_topups'][$requestKey]['amount']), 'normalize wallet amount and reject amounts below the minimum');
 $_POST['request_key'] = $invoiceRequestKey;
 $invoiceError = renderPage($invoicePath, $router->dispatch(...));
-check(str_contains($invoiceError, 'data-open-on-load') && str_contains($invoiceError, 'class="wallet-topup-error" role="alert"')
+check(str_contains($invoiceError, 'class="wallet-topup-error" role="alert"')
     && str_contains($invoiceError, 'name="amount" value="999"') && str_contains($invoiceError, '/client/invoices?status=paid" aria-current="true"')
-    && !isset($_SESSION['wallet_topups'][$invoiceRequestKey]['amount']), 'invoice dialog keeps the invalid amount and current filter');
+    && !isset($_SESSION['wallet_topups'][$invoiceRequestKey]['amount']), 'submitted invoice form keeps the invalid amount and current filter');
 $_SESSION['venux_token'] = 'wallet-fixture';
 $_POST['amount'] = '۱۲۵۰۰';
 file_get_contents('http://127.0.0.1:34928/wallet-topup-fixture?state=denied');
@@ -251,7 +252,7 @@ ob_start();
 $router->dispatch();
 $responseBody = ob_get_clean();
 check(http_response_code() === 303 && $responseBody === '' && $_SESSION['wallet_topups'][$invoiceRequestKey]['amount'] === 12500,
-    'invoice dialog submits a wallet topup and redirects to the gateway');
+    'submitted invoice form redirects to the gateway');
 $directKey = $invoiceRequestKey;
 $directInvoice = 'INV-' . md5($directKey);
 $directResult = $walletPath . '?' . http_build_query(['order' => $directKey, 'invoice' => $directInvoice]);

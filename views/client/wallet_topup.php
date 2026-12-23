@@ -1,14 +1,12 @@
 <?php
-$standaloneTitle = 'شارژ کیف پول';
-require __DIR__ . '/../layout/standalone.php';
+$pageTitle = 'شارژ کیف پول';
+$billingPage = true;
+require __DIR__ . '/layout/header.php';
 ?>
-<main class="login-card">
-  <a href="/client" aria-label="پنل کاربری ونوکس سرور">
-    <img src="/assets/images/logo.png" width="56" height="56" alt="">
-  </a>
-  <h1><?= $standaloneTitle ?></h1>
+<section class="billing-page wallet-topup-card billing-panel" aria-labelledby="wallet-topup-title">
+  <h1 id="wallet-topup-title"><?= $pageTitle ?></h1>
   <?php if ($error !== ''): ?>
-    <div class="login-error" role="alert"><?= htmlspecialchars($error) ?></div>
+    <div class="wallet-topup-error" role="alert"><?= htmlspecialchars($error) ?></div>
   <?php endif; ?>
   <?php if ($invoiceStatus !== ''): ?>
     <p role="status"><?= htmlspecialchars($invoiceStatus) ?></p>
@@ -17,22 +15,21 @@ require __DIR__ . '/../layout/standalone.php';
     <p>موجودی کیف پول <strong><?= number_format((int)$balance / 10, (int)$balance % 10 === 0 ? 0 : 1) ?> تومان</strong></p>
   <?php endif; ?>
   <?php if ($resumeFundingUrl !== ''): ?>
-    <a class="login-back" href="<?= htmlspecialchars($resumeFundingUrl) ?>">ادامه پرداخت همین فاکتور</a>
+    <a class="billing-button" href="<?= htmlspecialchars($resumeFundingUrl) ?>">ادامه پرداخت همین فاکتور</a>
   <?php elseif (!$fundingPending): ?>
     <form method="post" action="/client/wallet/topup">
       <?php require __DIR__ . '/partials/wallet_topup_fields.php'; ?>
-      <button class="panel-button" type="submit">ادامه به درگاه پرداخت</button>
+      <button class="billing-button invoice-pay-button" type="submit">ادامه به درگاه پرداخت</button>
     </form>
   <?php endif; ?>
-  <nav class="account-links" aria-label="گزینه‌های کیف پول">
-    <a class="login-back" href="/client/profile">پروفایل</a>
-    <a class="login-back" href="/client/invoices">فاکتورها</a>
+  <nav class="wallet-topup-actions" aria-label="گزینه‌های کیف پول">
+    <a class="billing-button" href="/client/invoices">بازگشت به فاکتورها</a>
   </nav>
   <section class="space-y-3">
     <h2>سوابق این سرویس در CORE</h2>
-    <nav class="account-links">
-      <a class="login-back" href="?history=wallet">تراکنش‌ها</a>
-      <a class="login-back" href="?history=invoices">فاکتورها</a>
+    <nav class="wallet-topup-actions">
+      <a class="billing-button" href="?history=wallet">تراکنش‌ها</a>
+      <a class="billing-button" href="?history=invoices">فاکتورها</a>
     </nav>
     <?php $rows = $history[$showInvoices ? 'invoices' : 'transactions'] ?? []; ?>
     <?php if (!$history['success']): ?>
@@ -49,9 +46,8 @@ require __DIR__ . '/../layout/standalone.php';
       </article>
     <?php endforeach; ?>
     <?php if (!empty($history['next_before_id'])): ?>
-      <a class="login-back" href="?history=<?= $showInvoices ? 'invoices' : 'wallet' ?>&amp;before=<?= (int)$history['next_before_id'] ?>">سوابق قدیمی‌تر</a>
+      <a class="billing-button" href="?history=<?= $showInvoices ? 'invoices' : 'wallet' ?>&amp;before=<?= (int)$history['next_before_id'] ?>">سوابق قدیمی‌تر</a>
     <?php endif; ?>
   </section>
-</main>
-</body>
-</html>
+</section>
+<?php require __DIR__ . '/layout/footer.php'; ?>
