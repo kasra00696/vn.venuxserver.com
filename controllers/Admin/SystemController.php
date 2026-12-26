@@ -4,6 +4,7 @@ namespace VnServer\Controllers\Admin;
 
 use VnServer\Core\BillingDates;
 use VnServer\Core\LandingOffers;
+use VnServer\Core\SsoServiceKey;
 
 final class SystemController extends AdminController
 {
@@ -61,6 +62,33 @@ final class SystemController extends AdminController
                     AND wallet_reference IS NULL AND status = 'unpaid'");
         }
         require_once dirname(__DIR__, 2) . '/views/admin/config.php';
+    }
+
+    public function saveSsoKey(): void
+    {
+        $this->requireAdminAuth();
+        $input = $_POST['sso_key'] ?? '';
+        $replacement = is_string($input) ? trim($input) : null;
+        $key = $replacement === '' ? VENUX_API_SECRET : $replacement;
+        $status = is_string($key) && SsoServiceKey::valid($key) ? $this->coreBridge->checkSsoServiceKey($key) : null;
+        $error = match ($status) {
+            null => 'کلید SSO باید ۶۴ رقم یا حرف کوچک از 0 تا 9 و a تا f باشد.',
+            401 => 'Core اعتبارنامهٔ سرویس vnserver را نپذیرفت. هش همان کلید و مجوز فرم داخلی را در Core بررسی کنید.',
+            403 => 'Core نشانی بازگشت ورود این سایت را برای سرویس vnserver نپذیرفت.',
+            400, 404, 405 => 'Core به بررسی کلید پاسخ نداد. نسخهٔ جدید Core را Deploy کنید.',
+            200 => null,
+            default => 'ارتباط با Core برای بررسی کلید برقرار نشد.',
+        };
+        if ($error === null && $replacement !== '' && !SsoServiceKey::save($key)) {
+            $error = 'Core کلید را تأیید کرد، اما فایل خصوصی تنظیمات قابل ذخیره نبود.';
+        }
+        if ($error !== null) {
+            $_SESSION['flash_error'] = $error;
+        } else {
+            $_SESSION['flash_success'] = $replacement === ''
+                ? 'Core کلید فعلی و نشانی بازگشت را تأیید کرد.' : 'Core کلید جدید را تأیید کرد و کلید ذخیره شد.';
+        }
+        header('Location: /' . $this->adminSlug . '/config?tab=general#sso-key', true, 303);
     }
 
     public function saveConfig(): void

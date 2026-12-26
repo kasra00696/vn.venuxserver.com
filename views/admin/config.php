@@ -270,6 +270,19 @@ $settings          = $settings ?? [];
     </div>
   </div>
 
+  <div id="sso-key" class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
+    <form action="/<?= $adminSlug ?>/config/sso-key" method="POST" class="space-y-3">
+      <?= \VnServer\Core\Csrf::field() ?>
+      <label class="font-bold block" for="sso-service-key">کلید ورود یکپارچهٔ Core</label>
+      <p class="text-xs"><?= VENUX_API_SECRET !== '' ? 'کلید تنظیم شده است.' : 'کلید تنظیم نشده است.' ?>
+        برای بررسی کلید فعلی، این فیلد را خالی بگذارید.</p>
+      <input id="sso-service-key" type="password" dir="ltr" name="sso_key" autocomplete="new-password"
+        pattern="[0-9a-f]{64}" maxlength="64" placeholder="کلید سرویس vnserver"
+        class="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+      <button type="submit" class="px-5 py-2 rounded-xl bg-[var(--accent-vivid)] text-white text-sm font-bold">بررسی اتصال و ذخیره</button>
+    </form>
+  </div>
+
   <div class="p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-sm">
     <form action="/<?= $adminSlug ?>/config/save" method="POST" class="space-y-6">
       <?= \VnServer\Core\Csrf::field() ?>

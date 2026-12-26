@@ -36,7 +36,7 @@ DirectoryIndex index.php
 </IfModule>
 
 # جلوگیری از دسترسی به فایل‌های حساس سیستمی
-<FilesMatch "^(database_credentials\.php|core_secrets\.local\.php|service_credentials\.local\.php|\.env|[^/]+\.(sql|log|sqlite|zip)|installed\.lock)$">
+<FilesMatch "^(database_credentials\.php|\.env|[^/]+\.(local\.php|sql|log|sqlite|zip)|installed\.lock)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

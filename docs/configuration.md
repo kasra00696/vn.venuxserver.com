@@ -1,11 +1,15 @@
 # نصب و تنظیمات
 
-[تنظیم اتصال](../config/database.php) مقادیر `DB_HOST`، `DB_PORT`، `DB_NAME`، `DB_USER` و `DB_PASS` را از محیط یا فایل محلی می‌خواند. [تنظیمات Venux Core](../config/core_config.php) نشانی سایت و Core را از `VNSERVER_BASE_URL` و `VENUX_CORE_URL` می‌گیرد و کلید Core را از `VENUX_API_SECRET` یا فایل محلی بارگذاری می‌کند.
+[تنظیم اتصال](../config/database.php) مقادیر `DB_HOST`، `DB_PORT`، `DB_NAME`، `DB_USER` و `DB_PASS` را از محیط یا فایل محلی می‌خواند. [تنظیمات Venux Core](../config/core_config.php) نشانی سایت و Core را از `VNSERVER_BASE_URL` و `VENUX_CORE_URL` می‌گیرد.
 
 - `VNSERVER_CONFIG_DIR` مسیر فایل‌های ویژهٔ محیط را تعیین می‌کند.
 - `database_credentials.php`، `core_secrets.local.php`، `service_credentials.local.php` و `installed.lock` فایل‌های محلی هستند. مقادیر واقعی را وارد Git نکنید.
 - در نصب تازه، `/setup` ویزارد اتصال و ایجاد ساختار پایگاه داده را باز می‌کند. در محیط راه‌اندازی‌شده، ویزارد وضعیت نصب را نمایش می‌دهد.
 - ایجاد مدیر اولیه از طریق [راهنمای اجرای CLI](../deploy/operations.md#staff-access) انجام می‌شود.
+
+## کلید ورود یکپارچهٔ Core
+
+پس از Deploy نسخهٔ جدید Core، در «پیکربندی ← تنظیمات عمومی» کلید `vnserver` را در بخش «کلید ورود یکپارچهٔ Core» وارد کنید. پنل اعتبارنامه و نشانی بازگشت را با Core بررسی و پس از موفقیت، کلید را در فایل خصوصی `core_secrets.local.php` ذخیره می‌کند. با خالی گذاشتن فیلد، کلید فعلی بررسی می‌شود. کلید معتبر فایل خصوصی بر متغیر محیطی `VENUX_API_SECRET` اولویت دارد. در سرویس‌های فایلی، هش همان کلید باید در `key_hash` سرویس در Core ثبت شده باشد.
 
 ## کلید مالی CORE
 

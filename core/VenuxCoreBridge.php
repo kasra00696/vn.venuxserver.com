@@ -44,6 +44,13 @@ class VenuxCoreBridge
         return rtrim($this->coreUrl, '/') . '/sso_session.php';
     }
 
+    public function checkSsoServiceKey(#[\SensitiveParameter] string $key): int
+    {
+        $response = $this->callApi('POST', '/api/auth.php?action=service_check',
+            ['redirect_uri' => $this->browserCallback()], httpStatus: $status, serviceKey: $key);
+        return $status === 200 && ($response['success'] ?? false) !== true ? 0 : $status;
+    }
+
     public function login(string $identifier, #[\SensitiveParameter] string $password, #[\SensitiveParameter] string $otp, array $browser): array
     {
         $fields = compact('identifier', 'password');
@@ -459,7 +466,7 @@ class VenuxCoreBridge
     /**
      * متد مشترک ارسال درخواست HTTP cURL با استانداردهای امنیتی
      */
-    private function callApi(string $method, string $endpoint, #[\SensitiveParameter] array $data = [], #[\SensitiveParameter] ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false, #[\SensitiveParameter] ?string $systemKey = null, ?int $timeout = null): ?array
+    private function callApi(string $method, string $endpoint, #[\SensitiveParameter] array $data = [], #[\SensitiveParameter] ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false, #[\SensitiveParameter] ?string $systemKey = null, ?int $timeout = null, #[\SensitiveParameter] ?string $serviceKey = null): ?array
     {
         $url = rtrim($this->coreUrl, '/') . '/' . ltrim($endpoint, '/');
 
@@ -473,8 +480,8 @@ class VenuxCoreBridge
             $headers[] = 'Authorization: System ' . $systemKey;
         } elseif ($bearerToken) {
             $headers[] = 'Authorization: Bearer ' . $bearerToken;
-        } elseif ($sendServiceAuth && $this->apiSecret !== '') {
-            $headers[] = 'Authorization: Service ' . $this->clientId . ':' . $this->apiSecret;
+        } elseif ($sendServiceAuth && ($serviceKey ?? $this->apiSecret) !== '') {
+            $headers[] = 'Authorization: Service ' . $this->clientId . ':' . ($serviceKey ?? $this->apiSecret);
             $clientIp = $_SERVER['REMOTE_ADDR'] ?? '';
             if ($sendClientIp && filter_var($clientIp, FILTER_VALIDATE_IP)) {
                 $headers[] = 'X-Venux-Client-IP: ' . $clientIp;

@@ -24,13 +24,8 @@ if (!defined('VENUX_CLIENT_ID')) {
 }
 
 if (!defined('VENUX_API_SECRET')) {
-    $secret = getenv('VENUX_API_SECRET') ?: '';
-    $localSecret = (getenv('VNSERVER_CONFIG_DIR') ?: __DIR__) . '/core_secrets.local.php';
-    if ($secret === '' && is_file($localSecret)) {
-        $secret = require $localSecret;
-    }
-    define('VENUX_API_SECRET', is_string($secret) ? trim($secret) : '');
-    unset($secret, $localSecret);
+    require_once dirname(__DIR__) . '/core/SsoServiceKey.php';
+    define('VENUX_API_SECRET', \VnServer\Core\SsoServiceKey::read());
 }
 
 // ۳. زمان انتظار درخواست‌های شبکه به هسته (ثانیه)

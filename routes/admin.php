@@ -13,6 +13,7 @@ $router->post('/admin/logout', [Admin\AccountController::class, 'logout']);
 $router->get('/admin', [Admin\DashboardController::class, 'dashboard']);
 $router->get('/admin/config', [Admin\SystemController::class, 'config']);
 $router->post('/admin/config/save', [Admin\SystemController::class, 'saveConfig']);
+$router->post('/admin/config/sso-key', [Admin\SystemController::class, 'saveSsoKey']);
 $router->get('/admin/servers', [Admin\ServerController::class, 'servers']);
 $router->post('/admin/servers/save', [Admin\ServerController::class, 'saveServer']);
 $router->post('/admin/servers/delete', [Admin\ServerController::class, 'deleteServer']);
