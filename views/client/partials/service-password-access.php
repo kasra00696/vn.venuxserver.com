@@ -1,4 +1,4 @@
-<?php if (!empty($moduleData['root_user'])): ?>
+<?php if (($moduleData['root_user'] ?? '') !== ''): ?>
   <div class="vn-access-row">
     <span class="vn-access-label">نام کاربری سرور</span>
     <code class="vn-access-value" id="root-user-val" dir="ltr"><?= htmlspecialchars($moduleData['root_user']) ?></code>
@@ -8,7 +8,7 @@
   </div>
 <?php endif; ?>
 
-<?php if (!empty($moduleData['root_password'])): ?>
+<?php if (($moduleData['root_password'] ?? '') !== ''): ?>
   <div class="vn-access-row">
     <span class="vn-access-label">رمز عبور اولیه</span>
     <span class="vn-access-placeholder" data-password-mask aria-hidden="true">••••••••••••</span>

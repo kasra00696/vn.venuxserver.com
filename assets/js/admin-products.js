@@ -390,8 +390,10 @@ function openNewProductModal() {
   document.getElementById('product-modal-title').innerText = 'تعریف محصول و پلن جدید';
   document.getElementById('product-submit-btn').innerText = 'ذخیره پلن';
 
-  document.getElementById('prod_module').value = productDefaultModule;
-  onModuleChange(productDefaultModule);
+  const moduleSelect = document.getElementById('prod_module');
+  moduleSelect.value = productDefaultModule;
+  if (!moduleSelect.value) moduleSelect.value = 'manual';
+  onModuleChange(moduleSelect.value);
 
   document.getElementById('modal-product').classList.remove('hidden');
 }
@@ -576,6 +578,8 @@ document.querySelectorAll('.manual-price-input').forEach(input => {
 
 function onModuleChange(mod) {
   const server = document.getElementById('prod_server_id');
+  server.required = mod === 'manual';
+  document.getElementById('module-configs-container').hidden = mod === 'manual';
   for (const option of server.options) {
     option.hidden = option.disabled = Boolean(option.value) && option.dataset.module !== mod;
   }

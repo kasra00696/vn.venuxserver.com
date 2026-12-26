@@ -168,6 +168,11 @@ require __DIR__ . '/layout/header.php';
           <div class="service-wide"><button class="panel-button" type="submit">ذخیرهٔ نام</button></div>
         </form>
       <?php endif; ?>
+      <?php if ($isManual && $service['target_name']): ?>
+        <dl class="service-facts">
+          <div><dt>سرور دستی</dt><dd><?= $escape($service['target_name']) ?></dd></div>
+        </dl>
+      <?php endif; ?>
       <?php if ($isManual && $editable): ?>
         <details class="service-disclosure">
           <summary>ویرایش اطلاعات اتصال مشتری</summary>

@@ -181,10 +181,17 @@ final class OrderDelivery
         if ($order['discount_id'] && $order['product_snapshot']) {
             $this->db->query('UPDATE vn_discounts SET times_used = times_used + 1 WHERE id = ?', [$order['discount_id']]);
         }
+        $snapshot = json_decode($order['product_snapshot'] ?? '', true);
+        $state = match (true) {
+            $order['delivery_state'] === 'payment_expired' => 'review',
+            ($snapshot['module'] ?? null) === 'manual' => 'manual_pending',
+            (bool)$order['product_snapshot'] => 'queued',
+            default => 'review',
+        };
         $this->db->update('vn_orders', [
             'status' => 'processing',
             'delivery_since' => $this->db->fetchColumn('SELECT NOW()'),
-            'delivery_state' => $order['product_snapshot'] && $order['delivery_state'] !== 'payment_expired' ? 'queued' : 'review',
+            'delivery_state' => $state,
         ], 'id = ?', [$id]);
         return true;
     }

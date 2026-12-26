@@ -49,15 +49,16 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div class="space-y-1">
-            <label class="font-bold text-[var(--text-primary)] block">ماژول اتوماسیون هاستینگ:</label>
+            <label class="font-bold text-[var(--text-primary)] block">روش تحویل:</label>
             <select name="module" id="prod_module" required class="w-full py-2 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs" onchange="onModuleChange(this.value)">
               <?php foreach (array_keys(\VnServer\Core\ModuleRegistry::manageable()) as $moduleSlug): ?>
               <option value="<?= htmlspecialchars($moduleSlug) ?>"><?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($moduleSlug)) ?></option>
             <?php endforeach; ?>
-              <?php if (!\VnServer\Core\ModuleRegistry::manageable()): ?>
-                <option value="">ماژول قابل مدیریت نصب نشده است</option>
-              <?php endif; ?>
+              <option value="manual">تحویل دستی</option>
             </select>
+            <?php if (!\VnServer\Core\ModuleRegistry::manageable()): ?>
+              <p class="text-[var(--text-muted)]">ماژول قابل مدیریت نصب نشده است. می‌توانید تحویل دستی را انتخاب کنید.</p>
+            <?php endif; ?>
           </div>
 
           <div class="space-y-1">
@@ -66,7 +67,7 @@
               <option value="">-- انتخاب سرور مقصد --</option>
               <?php foreach ($servers as $srv): ?>
                 <option value="<?= $srv['id'] ?>" data-disk="<?= htmlspecialchars($srv['custom_disk_type'] ?? '') ?>" data-active="<?= (int)($srv['status'] === 'active') ?>" data-module="<?= htmlspecialchars($srv['module']) ?>">
-                  <?= htmlspecialchars($srv['name']) ?> (<?= htmlspecialchars($srv['module']) ?>)
+                  <?= htmlspecialchars($srv['name']) ?> (<?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($srv['module'])) ?>)
                 </option>
               <?php endforeach; ?>
             </select>

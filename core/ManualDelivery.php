@@ -38,7 +38,7 @@ final class ManualDelivery
             );
             $services = $this->db->fetchAll('SELECT * FROM vn_services WHERE order_id = ? ORDER BY id DESC FOR UPDATE', [$orderId]);
             if (!$order || !in_array($order['status'], ['processing', 'failed'], true)
-                || !in_array($order['delivery_state'], [null, 'queued', 'review'], true)
+                || !in_array($order['delivery_state'], [null, 'queued', 'review', 'manual_pending'], true)
                 || !$invoice || $invoice['status'] !== 'paid' || (int)$invoice['user_id'] !== (int)$order['user_id']
                 || (int)$invoice['amount_irr'] !== (int)$order['total_amount_irr']) {
                 throw new \DomainException('تحویل دستی فقط برای سفارش پرداخت‌شده‌ای که ساخت آن در جریان نیست مجاز است.');
@@ -55,10 +55,24 @@ final class ManualDelivery
 
             $product = json_decode($order['product_snapshot'] ?? '', true)
                 ?: $this->db->fetchOne('SELECT is_onetime FROM vn_products WHERE id = ?', [$order['product_id']]);
+            $targetId = null;
+            if (($product['module'] ?? null) === 'manual') {
+                if ($username === '' || $password === '') {
+                    throw new \DomainException('نام کاربری و رمز اولیهٔ سرور را وارد کنید.');
+                }
+                $target = $this->db->fetchOne(
+                    "SELECT id FROM vn_module_servers WHERE id = ? AND module = 'manual' FOR UPDATE",
+                    [(int)($product['server_id'] ?? 0)]
+                );
+                if (!$target) {
+                    throw new \DomainException('سرور دستی ثبت‌شده در سفارش در دسترس نیست.');
+                }
+                $targetId = (int)$target['id'];
+            }
             $months = PricingEngine::BILLING_CYCLES[$order['billing_cycle']]['months'] ?? 1;
             $values = [
                 'order_id' => $orderId, 'user_id' => $order['user_id'], 'product_id' => $order['product_id'],
-                'module' => 'manual', 'module_server_id' => null, 'server_name' => $name, 'hostname' => null,
+                'module' => 'manual', 'module_server_id' => $targetId, 'server_name' => $name, 'hostname' => null,
                 'status' => 'active', 'ip_address' => $ip, 'specs' => $order['specs'],
                 'module_data' => json_encode(ServiceCredentials::seal($access), JSON_THROW_ON_ERROR),
                 'billing_cycle' => $order['billing_cycle'], 'is_recurring' => empty($product['is_onetime']) ? 1 : 0,

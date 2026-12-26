@@ -53,6 +53,7 @@ require_once __DIR__ . '/layout/header.php';
         default => [match ($state) {
             'issuing' => $order['payment_method'] === 'wallet' ? 'بررسی پرداخت' : 'در انتظار صدور فاکتور',
             'queued' => 'در صف آماده‌سازی',
+            'manual_pending' => 'در انتظار تحویل دستی',
             'creating' => 'در حال ساخت',
             'verifying' => 'در انتظار تأیید سرویس',
             'review' => 'نیازمند بررسی پشتیبانی',

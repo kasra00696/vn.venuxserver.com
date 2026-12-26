@@ -19,7 +19,7 @@ final class ServicePage extends \VnServer\Core\ServicePage
             : [];
         return compact('hasVpsDashboard', 'vpsTab', 'vpsPanelUrl', 'reinstallAllowed', 'osTemplates') + [
             'moduleView' => __DIR__ . '/service_tabs.php',
-            'accessView' => __DIR__ . '/service_access.php',
+            'accessView' => dirname(__DIR__, 2) . '/views/client/partials/service-password-access.php',
             'metricsView' => __DIR__ . '/service_metrics.php',
             'showOverview' => !in_array($vpsTab, ['settings', 'virtualizor'], true),
         ];

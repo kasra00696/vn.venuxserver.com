@@ -94,6 +94,7 @@ final class ServerController extends AdminController
         $serverId    = (int)($_POST['server_id'] ?? $_POST['id'] ?? 0);
         $name        = trim($_POST['name'] ?? '');
         $module      = trim($_POST['module'] ?? '');
+        $isManual    = $module === 'manual';
         $hostname    = trim($_POST['hostname'] ?? '');
         $isSsl       = (int)($_POST['is_ssl'] ?? 1);
         $port        = (int)($_POST['port'] ?? ModuleRegistry::defaultPort($module, (bool)$isSsl));
@@ -101,6 +102,13 @@ final class ServerController extends AdminController
         $apiSecret   = trim($_POST['api_secret'] ?? '');
         $maxAccounts = (int)($_POST['max_accounts'] ?? 100);
         $diskType = $_POST['custom_disk_type'] ?? null;
+        $status = $_POST['manual_status'] ?? 'active';
+        if ($isManual) {
+            // Manual nodes use the hostname field for their display-only location.
+            $hostname = trim($_POST['manual_location'] ?? '');
+            $port = $isSsl = 0;
+            $apiKey = $apiSecret = '';
+        }
         $origin = $module === 'pterodactyl' ? ($_POST['panel_origin'] ?? null) : null;
         if ($origin !== null) {
             $origin = is_string($origin) ? trim($origin) : null;
@@ -144,14 +152,17 @@ final class ServerController extends AdminController
         }
 
         $moduleAdmin = (new ModuleRegistry($this->db))->admin($module);
-        if (empty($name) || empty($hostname) || (!$serverId && $apiKey === '') || !$moduleAdmin
-            || $port < 1 || $port > 65535 || $maxAccounts < 1 || ($moduleAdmin::REQUIRES_SECRET && !$serverId && $apiSecret === '')) {
-            $_SESSION['flash_error'] = 'نام، آدرس سرور و کلید API الزامی می‌باشند.';
+        $validConnection = $isManual
+            ? strlen($hostname) <= 255 && in_array($status, ['active', 'disabled'], true)
+            : $moduleAdmin && $hostname !== '' && ($serverId || $apiKey !== '') && $port >= 1 && $port <= 65535
+                && (!$moduleAdmin::REQUIRES_SECRET || $serverId || $apiSecret !== '');
+        if ($name === '' || strlen($name) > 150 || $maxAccounts < 1 || !$validConnection) {
+            $_SESSION['flash_error'] = $isManual ? 'نام، موقعیت، وضعیت و ظرفیت سرور دستی را بررسی کنید.' : 'نام، آدرس سرور و کلید API الزامی می‌باشند.';
             header('Location: /' . $this->adminSlug . '/servers');
             exit;
         }
 
-        if (($portError = $moduleAdmin->portError($port, (bool)$isSsl))) {
+        if (($portError = $moduleAdmin?->portError($port, (bool)$isSsl))) {
             $_SESSION['flash_error'] = $portError;
             header('Location: /' . $this->adminSlug . '/servers', true, 303);
             exit;
@@ -159,14 +170,14 @@ final class ServerController extends AdminController
 
         if ($serverId > 0) {
             $saved = $this->db->fetchOne('SELECT * FROM vn_module_servers WHERE id = ?', [$serverId]);
-            if (!$saved || ($saved['module'] !== $module || $saved['hostname'] !== $hostname
-                || (int)$saved['port'] !== $port || (bool)$saved['is_ssl'] !== (bool)$isSsl)) {
+            if (!$saved || $saved['module'] !== $module || (!$isManual && ($saved['hostname'] !== $hostname
+                || (int)$saved['port'] !== $port || (bool)$saved['is_ssl'] !== (bool)$isSsl))) {
                 $_SESSION['flash_error'] = 'برای تغییر مقصد اتصال، یک پنل جدا ثبت کنید.';
                 header('Location: /' . $this->adminSlug . '/servers', true, 303);
                 exit;
             }
-            if (($apiKey === '' && empty($saved['api_key']))
-                || ($moduleAdmin::REQUIRES_SECRET && $apiSecret === '' && empty($saved['api_secret']))) {
+            if (!$isManual && (($apiKey === '' && empty($saved['api_key']))
+                || ($moduleAdmin::REQUIRES_SECRET && $apiSecret === '' && empty($saved['api_secret'])))) {
                 $_SESSION['flash_error'] = 'اعتبارنامه‌های مورد نیاز ماژول را وارد کنید.';
                 header('Location: /' . $this->adminSlug . '/servers', true, 303);
                 exit;
@@ -181,6 +192,9 @@ final class ServerController extends AdminController
                 'custom_disk_type' => $diskType,
                 ...$hardware,
             ];
+            if ($isManual) {
+                $updateData['status'] = $status;
+            }
             if ($apiKey !== '') {
                 $updateData['api_key'] = $apiKey;
             }
@@ -202,10 +216,10 @@ final class ServerController extends AdminController
                 'max_accounts' => $maxAccounts,
                 'custom_disk_type' => $diskType,
                 ...$hardware,
-                'status'       => 'active',
+                'status'       => $isManual ? $status : 'active',
                 'created_at'   => date('Y-m-d H:i:s')
             ]);
-            $_SESSION['flash_success'] = "سرور {$name} با موفقیت ذخیره شد. اکنون می‌توانید اتصال آن را تست فرمایید.";
+            $_SESSION['flash_success'] = "سرور {$name} با موفقیت ذخیره شد.";
         }
 
         if ($origin !== null) {

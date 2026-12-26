@@ -95,7 +95,8 @@ final class SalesCatalog
         }
         $registry = new ModuleRegistry($this->db);
         $target = $registry->target($product);
-        if (!$target || !$registry->driver($target) || !($this->available[$target['id']] ??= Capacity::remaining($this->db, $target))) {
+        if (!$target || ($slug !== 'manual' && !$registry->driver($target))
+            || !($this->available[$target['id']] ??= Capacity::remaining($this->db, $target))) {
             return null;
         }
         $checkout = $this->checkouts[$slug] ?? ModuleCheckout::for($slug, $this->db);

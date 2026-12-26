@@ -10,6 +10,13 @@ class ModuleCheckout
 
     public static function for(string $slug, Database $db): self
     {
+        if ($slug === 'manual') {
+            return new class($db) extends ModuleCheckout {
+                public const NEEDS_HOSTNAME = false;
+
+                public function ready(): bool { return ServiceCredentials::available(); }
+            };
+        }
         $class = ModuleRegistry::component($slug, 'Checkout');
         $driver = ModuleRegistry::classes()[$slug] ?? null;
         if (!$driver || ($driver::CREDENTIAL_FIELDS && !ServiceCredentials::available())

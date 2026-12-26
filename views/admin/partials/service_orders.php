@@ -40,6 +40,7 @@ if ($stalledOnly) {
         'refunded' => ['بازپرداخت ثبت شده، سرویس باز مانده است', 'warning'],
         'issuing' => ['در انتظار تأیید صدور فاکتور', 'warning'],
         'queued' => ['در صف ساخت', 'info'],
+        'manual_pending' => ['در انتظار تحویل دستی', 'info'],
         'creating' => $order['stale'] ? ['ساخت نیازمند بررسی', 'warning'] : ['در حال ساخت', 'info'],
         'verifying' => ['در انتظار تأیید سرور', 'info'],
         'review' => ['نیازمند بررسی', 'warning'],
@@ -52,6 +53,7 @@ if ($stalledOnly) {
     $deliverPath = '/admin/orders/' . $id . '/deliver';
     $reviewPath = $escape('/' . $adminSlug . '/orders/' . $id . '/review');
     $deliveryModule = $order['delivery_module'] ?? '';
+    $isManual = $deliveryModule === 'manual';
     $hasDriver = isset(\VnServer\Core\ModuleRegistry::classes()[$deliveryModule]);
     $quickAction = match (true) {
         $paid && !$hasDriver => null,
@@ -72,13 +74,16 @@ if ($stalledOnly) {
         <span class="service-order-expand" aria-hidden="true">⌄</span>
       </summary>
       <div class="service-order-body">
-        <?php if ($deliveryModule !== '' && !$hasDriver): ?>
+        <?php if ($deliveryModule !== '' && !$hasDriver && !$isManual): ?>
           <p role="status">ماژول تحویل <bdi><?= $escape($deliveryModule) ?></bdi> نصب نیست.</p>
         <?php endif; ?>
         <dl class="service-facts service-order-facts">
           <div><dt>مشتری</dt><dd><bdi>#<?= (int)$order['user_id'] ?></bdi></dd></div>
           <div><dt>مبلغ سفارش</dt><dd><?= number_format((int)$order['total_amount_irr'] / 10) ?> تومان</dd></div>
           <div><dt>وضعیت پرداخت</dt><dd><?= $paid ? 'تأییدشده' : 'تأیید نشده' ?></dd></div>
+          <?php if ($isManual): ?>
+            <div><dt>سرور مقصد</dt><dd><bdi><?= $escape($order['delivery_server_name'] ?? '—') ?></bdi></dd></div>
+          <?php endif; ?>
           <div><dt>تلاش‌های تحویل</dt><dd><?= (int)$order['delivery_attempts'] ?></dd></div>
         </dl>
         <?php if (!empty($order['delivery_error'])): ?>
@@ -126,16 +131,16 @@ if ($stalledOnly) {
             <button class="panel-button" name="action" value="<?= $quickAction[0] ?>"><?= $quickAction[1] ?></button>
           </form>
         <?php endif; ?>
-        <?php if ($paid && !$order['has_server'] && in_array($order['delivery_state'], [null, 'queued', 'review'], true)): ?>
+        <?php if ($paid && !$order['has_server'] && in_array($order['delivery_state'], [null, 'queued', 'review', 'manual_pending'], true)): ?>
           <details class="service-disclosure">
             <summary>تحویل دستی سرور آماده</summary>
             <form method="post" action="<?= $deliverPath ?>" class="service-form-grid">
               <?= \VnServer\Core\Csrf::field() . $orderContext ?>
-              <label>نام سرویس<input class="panel-field" name="name" maxlength="150" required></label>
+              <label>نام سرویس<input class="panel-field" name="name" maxlength="150" value="<?= $escape($isManual ? ($order['requested_server_name'] ?? '') : '') ?>" required></label>
               <label>آدرس IP<input class="panel-field" name="ip" dir="ltr" maxlength="45" required></label>
-              <label>نام کاربری اتصال، اختیاری<input class="panel-field" name="access_user" dir="ltr" maxlength="100"></label>
-              <label>رمز اولیه، اختیاری<input class="panel-field" name="access_password" type="password" dir="ltr" autocomplete="new-password" maxlength="255"></label>
-              <label class="service-check service-wide"><input type="checkbox" name="confirmed" value="1" required> سرور آماده است و در پنل مقصد بررسی کردم که ساخت خودکار دیگری برای سفارش در جریان نیست.</label>
+              <label>نام کاربری اتصال<?= $isManual ? '' : '، اختیاری' ?><input class="panel-field" name="access_user" dir="ltr" maxlength="100"<?= $isManual ? ' required' : '' ?>></label>
+              <label>رمز اولیه<?= $isManual ? '' : '، اختیاری' ?><input class="panel-field" name="access_password" type="password" dir="ltr" autocomplete="new-password" maxlength="255"<?= $isManual ? ' required' : '' ?>></label>
+              <label class="service-check service-wide"><input type="checkbox" name="confirmed" value="1" required> <?= $isManual ? 'سرور آمادهٔ تحویل است.' : 'سرور آماده است و در پنل مقصد بررسی کردم که ساخت خودکار دیگری برای سفارش در جریان نیست.' ?></label>
               <div class="service-wide"><button class="panel-button" name="action" value="manual">ثبت تحویل و فعال‌سازی</button></div>
             </form>
           </details>

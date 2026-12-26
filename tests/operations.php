@@ -393,6 +393,8 @@ foreach (['accounts', 'config', 'servers', 'rates', 'customers', 'departments', 
             'General settings expose a group selector for each public landing address');
     }
     if ($section === 'servers') {
+        check(str_contains($adminPage, 'value="manual"') && str_contains($adminPage, 'name="manual_location"'),
+            'Server form supports manual nodes without a provider');
         check(str_contains($adminPage, 'name="custom_disk_type"') && str_contains($adminPage, 'name="cpu_model"')
             && str_contains($adminPage, 'name="ram_type"'), 'Server form owns all three hardware fields');
         check(!str_contains($adminPage, '"api_key":') && !str_contains($adminPage, '"api_secret":'),

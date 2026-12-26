@@ -135,6 +135,8 @@ final class ServiceController extends AdminController
             "SELECT o.id, o.user_id, o.order_number, o.delivery_state, o.delivery_attempts, o.total_amount_irr,
                     o.delivery_error, o.payment_method, o.core_invoice_num, p.name AS product_name,
                     JSON_UNQUOTE(JSON_EXTRACT(o.product_snapshot, '$.module')) AS delivery_module,
+                    JSON_UNQUOTE(JSON_EXTRACT(o.specs, '$.server_name')) AS requested_server_name,
+                    node.name AS delivery_server_name,
                     JSON_UNQUOTE(JSON_EXTRACT(o.specs, '$.is_custom')) IN ('true', '1') AS custom_build,
                     (o.updated_at < NOW() - INTERVAL 15 MINUTE) AS stale, i.status AS payment_status, i.amount_irr AS payment_amount,
                     (SELECT MAX(s.id) FROM vn_services s WHERE s.order_id = o.id AND s.status <> 'terminated') AS service_id,
@@ -142,6 +144,9 @@ final class ServiceController extends AdminController
                     EXISTS (SELECT 1 FROM vn_services s WHERE s.order_id = o.id
                         AND (s.server_identifier IS NOT NULL OR s.status IN ('active', 'suspended'))) AS has_server
              FROM vn_orders o JOIN vn_products p ON p.id = o.product_id
+             LEFT JOIN vn_module_servers node ON node.module = 'manual'
+                AND node.id = JSON_UNQUOTE(JSON_EXTRACT(o.product_snapshot, '$.server_id'))
+                AND JSON_UNQUOTE(JSON_EXTRACT(o.product_snapshot, '$.module')) = 'manual'
              LEFT JOIN vn_invoices i ON i.order_id = o.id AND i.type = 'new_service'
              $openOrders ORDER BY o.id DESC " . $orderPage->limitSql(), $orderFilters
         )) : [];

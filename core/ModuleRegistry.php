@@ -142,7 +142,7 @@ final class ModuleRegistry
     {
         $id = (int)($product['server_id'] ?? 0);
         $module = $product['module'];
-        if (!isset(self::classes()[$module])) return null;
+        if ($module === 'manual' ? $id < 1 : !isset(self::classes()[$module])) return null;
         return $id > 0
             ? $this->db->fetchOne("SELECT * FROM vn_module_servers WHERE id = ? AND module = ? AND status = 'active'", [$id, $module])
             : $this->db->fetchOne("SELECT * FROM vn_module_servers WHERE module = ? AND status = 'active' ORDER BY id DESC LIMIT 1", [$module]);

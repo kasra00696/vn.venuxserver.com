@@ -192,9 +192,11 @@ final class ProductController extends AdminController
         $pricingMode = ($pricingType === 'template') ? 'resource_formula' : 'fixed';
 
         // تنظیمات اختصاصی ماژول
+        $isManual = $module === 'manual';
         $moduleAdmin = $registry->admin($module);
-        if (!$moduleAdmin) $fail('ماژول محصول معتبر نیست.');
-        $moduleConfig = $moduleAdmin->config($fail);
+        if (!$isManual && !$moduleAdmin) $fail('ماژول محصول معتبر نیست.');
+        if ($isManual && !$serverId) $fail('سرور مقصد را برای تحویل دستی انتخاب کنید.');
+        $moduleConfig = $moduleAdmin?->config($fail) ?? [];
 
         if ($serverId && !$target) {
             $fail('سرور انتخابی فعال نیست یا به ماژول انتخابی تعلق ندارد.');
@@ -215,8 +217,11 @@ final class ProductController extends AdminController
             $fail('گروه انتخاب‌شده دیگر وجود ندارد.');
         }
         if (isset($_POST['is_active'])) {
-            if (!$target || !$registry->driver($target)) {
+            if (!$target || (!$isManual && !$registry->driver($target))) {
                 $fail('برای پلن فعال، یک نود معتبر و سازگار با ماژول انتخاب کنید.');
+            }
+            if ($isManual && !\VnServer\Core\ServiceCredentials::available()) {
+                $fail('برای فعال‌کردن تحویل دستی، کلید رمزگذاری اطلاعات ورود سرویس باید روی سرور تنظیم شده باشد.');
             }
             if (!$isFree && $pricingType === 'template' && !$this->db->fetchOne(
                 'SELECT id FROM vn_pricing_templates WHERE id = ? AND is_active = 1', [$pricingTemplateId]
@@ -227,7 +232,9 @@ final class ProductController extends AdminController
                 $fail('قیمت پایهٔ پلن فعال باید حداقل ۱٬۰۰۰ تومان باشد یا پلن را رایگان کنید.');
             }
             try {
-                $moduleConfig = $moduleAdmin->activate($moduleConfig, $registry->driver($target), $fail);
+                if ($moduleAdmin) {
+                    $moduleConfig = $moduleAdmin->activate($moduleConfig, $registry->driver($target), $fail);
+                }
             } catch (\DomainException $error) {
                 $fail($error->getMessage());
             }

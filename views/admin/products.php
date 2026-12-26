@@ -34,14 +34,10 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
           <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" y1="11" x2="12" y2="17"></line><line x1="9" y1="14" x2="15" y2="14"></line></svg>
           <span>گروه جدید</span>
         </button>
-        <?php if (\VnServer\Core\ModuleRegistry::manageable()): ?>
         <button type="button" onclick="openNewProductModal()" class="px-4 py-2 rounded-2xl catalog-primary bg-[var(--accent-vivid)] text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
           <span>محصول جدید</span>
         </button>
-        <?php else: ?>
-          <p role="status">ماژول قابل مدیریت نصب نشده است.</p>
-        <?php endif; ?>
       </div>
     </div>
   </div>
@@ -220,7 +216,7 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
                 <td role="cell" data-label="ماژول و سرور" class="py-3.5">
                   <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 uppercase font-mono">
                     <?= htmlspecialchars(\VnServer\Core\ModuleRegistry::label($p['module'])) ?>
-                    <?php if (!isset(\VnServer\Core\ModuleRegistry::manageable()[$p['module']])): ?>
+                    <?php if ($p['module'] !== 'manual' && !isset(\VnServer\Core\ModuleRegistry::manageable()[$p['module']])): ?>
                       (ماژول مدیریت در دسترس نیست)
                     <?php endif; ?>
                   </span>
@@ -282,6 +278,6 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=19"></script>
+<script src="/assets/js/admin-products.js?v=20"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

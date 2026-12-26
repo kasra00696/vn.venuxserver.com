@@ -411,6 +411,55 @@ $resources = ['is_custom' => '1', 'cpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40, 'i
 require dirname(__DIR__) . '/routes/orders.php';
 $quotes = new OrderQuote($engine);
 
+$previousManualKey = getenv('VNSERVER_CREDENTIAL_KEY');
+putenv('VNSERVER_CREDENTIAL_KEY=' . base64_encode(random_bytes(32)));
+$manualNode = $db->insert('vn_module_servers', [
+    'name' => 'Manual fixture node', 'module' => 'manual', 'hostname' => 'Frankfurt', 'api_key' => '',
+    'custom_disk_type' => 'ssd', 'max_accounts' => 1,
+]);
+$manualProductId = $db->insert('vn_products', [
+    'name' => 'Manual VPS fixture', 'slug' => 'manual-vps-fixture', 'module' => 'manual',
+    'server_id' => $manualNode, 'is_active' => 1, 'price_monthly_irr' => 100000,
+]);
+$manualProduct = $catalog->find($manualProductId);
+check($catalog->isReady($manualProduct) && !$catalog->isReady(['server_id' => null] + $manualProduct),
+    'Manual VPS is available only with an explicit available manual node and no API credentials');
+check(str_contains($products, 'value="manual"'), 'Product form supports manual delivery');
+$manualCheckout = renderPage('/order/checkout?product_id=' . $manualProductId, $router->dispatch(...));
+check(str_contains($manualCheckout, 'name="checkout_key"') && !str_contains($manualCheckout, 'name="hostname"'),
+    'Manual VPS reaches customer checkout without a hostname requirement');
+$manualPrice = $quotes->calculate($manualProduct, []);
+$manualOrder = (new OrderPlacement($db, $engine))->place(
+    bin2hex(random_bytes(32)), 7, $manualProduct, ['server_name' => 'Manual fixture'] + $manualPrice['specs'],
+    $manualPrice, $manualPrice['total_irr'], false
+);
+$manualDelivery = new \VnServer\Core\ManualDelivery($db);
+$manualAccess = ['ip' => '192.0.2.45', 'name' => 'Manual fixture', 'access_user' => 'admin',
+    'access_password' => 'fixture-only-password', 'confirmed' => '1'];
+$manualShip = fn(array $access) => $manualDelivery->deliver($manualOrder, 1, $access);
+check(rejected(fn() => $manualShip($manualAccess)), 'Manual delivery rejects unpaid orders');
+check($delivery->recordPayment($manualOrder) && !$delivery->deliver($manualOrder)
+    && $db->fetchColumn('SELECT delivery_state FROM vn_orders WHERE id = ?', [$manualOrder]) === 'manual_pending',
+    'Paid manual VPS enters the manual queue and cannot start automatic provisioning');
+$manualQueue = renderPage('/admin/services?tab=orders&q=' . $manualOrder, (new \VnServer\Controllers\Admin\ServiceController())->services(...));
+check(str_contains($manualQueue, 'در انتظار تحویل دستی') && str_contains($manualQueue, 'Manual fixture node')
+    && str_contains($manualQueue, 'name="access_password"'), 'Staff delivery queue shows the manual node and access form');
+check(rejected(fn() => $manualShip(['access_password' => ''] + $manualAccess)), 'Manual VPS delivery requires a password');
+$db->update('vn_module_servers', ['status' => 'disabled'], 'id = ?', [$manualNode]);
+check(!(new SalesCatalog($db))->isReady($manualProduct), 'Disabling the manual node stops new orders');
+$manualServiceId = $manualShip($manualAccess);
+$manualService = $db->fetchOne('SELECT * FROM vn_services WHERE id = ?', [$manualServiceId]);
+check($manualService['status'] === 'active' && (int)$manualService['module_server_id'] === $manualNode
+    && $manualService['ip_address'] === $manualAccess['ip']
+    && !str_contains($manualService['module_data'], $manualAccess['access_password'])
+    && rejected(fn() => $manualShip($manualAccess)),
+    'Manual delivery activates exactly once, retains the ordered node and encrypts the password');
+$manualDetail = renderPage('/client/services/' . $manualServiceId,
+    fn() => (new \VnServer\Controllers\Client\ServiceController())->serviceDetail(['id' => $manualServiceId]));
+check(str_contains($manualDetail, $manualAccess['ip']) && str_contains($manualDetail, 'id="root-user-val"')
+    && str_contains($manualDetail, $manualAccess['access_password']), 'Service owner sees the manual VPS access details');
+putenv($previousManualKey === false ? 'VNSERVER_CREDENTIAL_KEY' : 'VNSERVER_CREDENTIAL_KEY=' . $previousManualKey);
+
 if (isset($installed['pterodactyl'])) {
     $node = $db->insert('vn_module_servers', [
         'cpu_model' => 'Game CPU', 'ram_type' => 'DDR5 ECC', 'custom_disk_type' => 'nvme', 'anti_ddos' => 1,

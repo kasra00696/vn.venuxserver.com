@@ -148,7 +148,11 @@ require_once __DIR__ . '/layout/header.php';
               <span class="vn-access-placeholder">در انتظار تخصیص IP</span>
             <?php endif; ?>
           </div>
-          <?php if (isset($accessView)) require $accessView; ?>
+          <?php if ($service['module'] === 'manual'): ?>
+            <?php require __DIR__ . '/partials/service-password-access.php'; ?>
+          <?php elseif (isset($accessView)): ?>
+            <?php require $accessView; ?>
+          <?php endif; ?>
         </div>
         <p class="vn-access-status" role="status" aria-atomic="true"></p>
       </section>

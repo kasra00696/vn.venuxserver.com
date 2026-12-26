@@ -263,7 +263,7 @@ class OrderController
         $target = $registry->target($product);
         $driver = $target ? $registry->driver($target) : null;
         $checkout = \VnServer\Core\ModuleCheckout::for($product['module'], $this->db);
-        if (!$driver || !$checkout->ready()) {
+        if (!$target || ($product['module'] !== 'manual' && !$driver) || !$checkout->ready()) {
             $this->result(false, 'زیرساخت محصول در دسترس نیست.', $returnUrl, 503);
         }
         $product['server_id'] = (int)$target['id'];
@@ -307,7 +307,7 @@ class OrderController
             'server_name' => $name, 'hostname' => $hostname ?: null, 'os_template' => $osId ? (string)$osId : null, 'os_family' => $os['family'] ?? null,
         ]);
         try {
-            $product = $driver->prepareOrder($product, $specs);
+            $product = $driver?->prepareOrder($product, $specs) ?? $product;
         } catch (\DomainException $error) {
             $this->result(false, $error->getMessage(), $returnUrl, 503);
         }
