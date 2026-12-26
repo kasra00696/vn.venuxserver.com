@@ -34,6 +34,9 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
           <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" y1="11" x2="12" y2="17"></line><line x1="9" y1="14" x2="15" y2="14"></line></svg>
           <span>گروه جدید</span>
         </button>
+        <button type="button" onclick="openProductCopyPicker()" <?= $totalProducts ? '' : 'disabled' ?> class="px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--accent-vivid)] text-xs font-bold disabled:opacity-50">
+          محصول جدید (کپی)
+        </button>
         <button type="button" onclick="openNewProductModal()" class="px-4 py-2 rounded-2xl catalog-primary bg-[var(--accent-vivid)] text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm transition-opacity cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
           <span>محصول جدید</span>
@@ -249,6 +252,9 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
                     <button type="button" onclick='editProduct(<?= htmlspecialchars(json_encode($p, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), ENT_QUOTES) ?>)' class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-bold hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
                       ویرایش
                     </button>
+                    <button type="button" onclick="openProductCopyPicker(<?= (int)$p['id'] ?>)" class="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-bold hover:text-[var(--accent-vivid)] transition-colors cursor-pointer">
+                      کپی
+                    </button>
                     <form action="<?= $escape($productsPath . '/delete' . $filterQuery) ?>" method="POST" onsubmit="return confirm('این پلن از فروشگاه و فهرست محصولات حذف می‌شود. سوابق سفارش‌ها و سرویس‌ها حفظ می‌شوند. ادامه می‌دهید؟');" class="inline">
       <?= \VnServer\Core\Csrf::field() ?>
                       <input type="hidden" name="id" value="<?= $p['id'] ?>">
@@ -278,6 +284,23 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 
 <?php require __DIR__ . '/partials/products/group-form.php'; ?>
 <?php require __DIR__ . '/partials/products/product-form.php'; ?>
-<script src="/assets/js/admin-products.js?v=20"></script>
+<dialog id="product-copy-picker" aria-labelledby="product-copy-title" class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 text-[var(--text-primary)] backdrop:bg-black/60">
+  <form id="product-copy-form" action="<?= $escape($productsPath . '/copy') ?>" class="space-y-4 text-xs">
+    <h3 id="product-copy-title" class="font-bold">محصول جدید (کپی)</h3>
+    <label for="product-copy-source" class="block font-bold">محصول مبنا</label>
+    <select id="product-copy-source" name="source" required class="panel-field w-full">
+      <option value="">انتخاب محصول</option>
+      <?php foreach ($copySources as $source): ?>
+        <option value="<?= (int)$source['id'] ?>"><?= $escape($source['name'] . ' · ' . ($groupNames[$source['group_id']] ?? 'بدون گروه') . ' · ' . $source['slug']) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <p id="product-copy-error" role="alert" hidden class="text-rose-400"></p>
+    <div class="flex flex-wrap gap-2">
+      <button type="submit" class="catalog-primary rounded-xl bg-[var(--accent-vivid)] px-4 py-2 font-bold disabled:opacity-50">پر کردن فرم</button>
+      <button type="button" onclick="this.closest('dialog').close()" class="rounded-xl border border-[var(--border-subtle)] px-4 py-2">انصراف</button>
+    </div>
+  </form>
+</dialog>
+<script src="/assets/js/admin-products.js?v=21"></script>
 
 <?php require_once __DIR__ . '/layout/footer.php'; ?>

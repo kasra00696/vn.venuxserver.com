@@ -129,6 +129,11 @@ check(str_contains($firstProducts, '?page=2&amp;group=' . $otherGroup . '&amp;q=
     && !str_contains($firstProducts, '/order/paged-offering-51')
     && str_contains($nextProducts, '/order/paged-offering-51') && !str_contains($nextProducts, '/order/paged-offering-50'),
     'pagination keeps product filters and returns the remaining matching item');
+check(preg_match('/<select id="product-copy-source".*?<\/select>/s', $firstProducts, $copyPicker)
+    && str_contains($copyPicker[0], 'paged-offering-51')
+    && str_contains($copyPicker[0], 'inactive-offering')
+    && !str_contains($copyPicker[0], $productName),
+    'copy picker includes products across filters and pages and excludes archived products');
 renderPage('/admin/services?q=demo', (new Admin\ServiceController())->services(...));
 $queue = renderPage('/admin/services?tab=orders', (new Admin\ServiceController())->services(...));
 check(str_contains($queue, 'value="cancel-order"'), 'cancel control in admin queue');

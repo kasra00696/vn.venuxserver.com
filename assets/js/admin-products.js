@@ -373,11 +373,14 @@ function autoSlugifyProduct(text) {
 
 function openNewProductModal() {
   document.getElementById('product-form').reset();
+  delete document.getElementById('prod_slug').dataset.manualEdited;
+  document.getElementById('prod_group_id').required = true;
   const selectedGroup = document.getElementById('product-group-filter').value;
   if (/^[1-9]\d*$/.test(selectedGroup)) {
     document.getElementById('prod_group_id').value = selectedGroup;
   }
   document.getElementById('prod_id').value = '';
+  document.getElementById('prod_copy_source_id').value = '';
   document.getElementById('prod_is_free').checked = false;
   toggleProductFreeSwitch(false);
 
@@ -404,11 +407,74 @@ function closeProductModal() {
   document.querySelector('#modal-product > div').scrollTop = 0;
 }
 
-function editProduct(p) {
-  document.getElementById('prod_id').value = p.id;
+const productCopyPicker = document.getElementById('product-copy-picker');
+const productCopyForm = document.getElementById('product-copy-form');
+let productCopyRequest;
+
+function openProductCopyPicker(sourceId) {
+  productCopyRequest?.abort();
+  productCopyForm.reset();
+  document.getElementById('product-copy-error').hidden = true;
+  const source = document.getElementById('product-copy-source');
+  source.value = sourceId ?? '';
+  productCopyPicker.showModal();
+  if (sourceId) productCopyForm.requestSubmit();
+}
+
+productCopyPicker.addEventListener('close', () => {
+  if (!productCopyPicker.open) productCopyRequest?.abort();
+});
+
+productCopyForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  productCopyRequest?.abort();
+  const request = new AbortController();
+  productCopyRequest = request;
+  const button = productCopyForm.querySelector('button[type="submit"]');
+  const source = document.getElementById('product-copy-source');
+  const errorBox = document.getElementById('product-copy-error');
+  const url = new URL(productCopyForm.action);
+  url.searchParams.set('source', source.value);
+  source.disabled = button.disabled = true;
+  errorBox.hidden = true;
+  try {
+    const response = await fetch(url, {headers: {Accept: 'application/json'}, signal: request.signal});
+    const result = await response.json();
+    if (!response.ok || !result.product) throw new Error(result.message || 'بارگذاری محصول مبنا انجام نشد.');
+    if (request.signal.aborted || !productCopyPicker.open) return;
+    populateProductForm(result.product, result.slug);
+    productCopyPicker.close();
+    const name = document.getElementById('prod_name');
+    name.focus();
+    name.select();
+  } catch (error) {
+    if (request.signal.aborted || !productCopyPicker.open) return;
+    errorBox.textContent = error instanceof SyntaxError ? 'پاسخ بارگذاری معتبر نبود. وضعیت ورود خود را بررسی کنید.' : error.message;
+    errorBox.hidden = false;
+  } finally {
+    if (productCopyRequest === request) {
+      productCopyRequest = null;
+      source.disabled = button.disabled = false;
+    }
+  }
+});
+
+function editProduct(product) {
+  populateProductForm(product);
+}
+
+function populateProductForm(p, copySlug = '') {
+  const isCopy = Boolean(copySlug);
+  document.getElementById('product-form').reset();
+  document.getElementById('prod_id').value = isCopy ? '' : p.id;
+  document.getElementById('prod_copy_source_id').value = isCopy ? p.id : '';
   document.getElementById('prod_name').value = p.name;
-  document.getElementById('prod_slug').value = p.slug;
-  document.getElementById('prod_group_id').value = p.group_id || '';
+  const slugInput = document.getElementById('prod_slug');
+  slugInput.value = copySlug || p.slug;
+  slugInput.dataset.manualEdited = 'true';
+  const group = document.getElementById('prod_group_id');
+  group.value = p.group_id || '';
+  group.required = !isCopy || Boolean(p.group_id);
   document.getElementById('prod_module').value = p.module || productDefaultModule;
   document.getElementById('prod_server_id').value = p.server_id || '';
 
@@ -433,7 +499,9 @@ function editProduct(p) {
     previewTemplatePricesProd(p.pricing_template_id);
   } else {
     document.getElementById('radio_manual').checked = true;
-    document.getElementById('prod_price_monthly').value = p.price_monthly_irr || p.base_price_irr || 0;
+    document.getElementById('prod_price_monthly').value = isCopy
+      ? (p.price_monthly_irr ?? 0)
+      : (p.price_monthly_irr || p.base_price_irr || 0);
     document.getElementById('prod_price_quarterly').value = p.price_quarterly_irr || 0;
     document.getElementById('prod_price_semiannual').value = p.price_semiannual_irr || 0;
     document.getElementById('prod_price_annual').value = p.price_annual_irr || 0;
@@ -458,8 +526,8 @@ function editProduct(p) {
     console.warn('Error parsing module config', e);
   }
 
-  document.getElementById('product-modal-title').innerText = 'ویرایش پلن: ' + p.name;
-  document.getElementById('product-submit-btn').innerText = 'بروزرسانی پلن';
+  document.getElementById('product-modal-title').innerText = isCopy ? 'محصول جدید (کپی)' : 'ویرایش پلن: ' + p.name;
+  document.getElementById('product-submit-btn').innerText = isCopy ? 'ثبت محصول جدید' : 'بروزرسانی پلن';
   document.getElementById('modal-product').classList.remove('hidden');
 }
 

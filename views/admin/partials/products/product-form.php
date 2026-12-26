@@ -16,6 +16,7 @@
     <form action="/<?= $adminSlug ?>/products/save<?= htmlspecialchars($filterQuery ?? '', ENT_QUOTES, 'UTF-8') ?>" method="POST" id="product-form" data-default-module="<?= htmlspecialchars(\VnServer\Core\ModuleRegistry::defaultSlug(), ENT_QUOTES, 'UTF-8') ?>" class="space-y-5 text-xs">
       <?= \VnServer\Core\Csrf::field() ?>
       <input type="hidden" name="id" id="prod_id" value="">
+      <input type="hidden" name="copy_source_id" id="prod_copy_source_id" value="">
 
       <p id="product-save-error" role="alert" tabindex="-1" hidden class="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 font-semibold text-rose-300"></p>
 

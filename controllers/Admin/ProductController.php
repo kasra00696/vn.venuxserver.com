@@ -83,9 +83,41 @@ final class ProductController extends AdminController
         ");
 
         $rates = $this->db->fetchAll("SELECT * FROM `vn_resource_rates` ORDER BY `id` ASC");
+        $copySources = $this->db->fetchAll(
+            'SELECT id, name, slug, group_id FROM vn_products
+             WHERE archived_at IS NULL AND custom_only = 0 ORDER BY name, id'
+        );
         $hasGroupBuilder = true;
 
         require dirname(__DIR__, 2) . '/views/admin/products.php';
+    }
+
+    private function copySource(int $id): ?array
+    {
+        return $this->db->fetchOne(
+            'SELECT * FROM vn_products WHERE id = ? AND archived_at IS NULL AND custom_only = 0',
+            [$id]
+        ) ?: null;
+    }
+
+    public function productCopy(): void
+    {
+        $this->requireAdminAuth();
+        header('Cache-Control: no-store');
+        $id = filter_var($_GET['source'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $product = $id ? $this->copySource($id) : null;
+        if (!$product) {
+            Router::json(['message' => 'محصول مبنا دیگر در فهرست محصولات نیست.'], 404);
+        }
+
+        $number = 1;
+        do {
+            $suffix = $number === 1 ? '-copy' : '-copy-' . $number;
+            $slug = substr($product['slug'], 0, 100 - strlen($suffix)) . $suffix;
+            ++$number;
+        } while ($this->db->fetchColumn('SELECT id FROM vn_products WHERE slug = ?', [$slug]));
+
+        Router::json(['product' => $product, 'slug' => $slug]);
     }
 
     private function productFilters(): array
@@ -123,11 +155,19 @@ final class ProductController extends AdminController
             exit;
         };
         $id          = !empty($_POST['id']) ? (int)$_POST['id'] : null;
+        $source = null;
+        if (!$id && !empty($_POST['copy_source_id'])) {
+            $sourceId = filter_var($_POST['copy_source_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $source = $sourceId ? $this->copySource($sourceId) : null;
+            if (!$source) {
+                $fail('محصول مبنا دیگر در فهرست محصولات نیست.', 404);
+            }
+        }
         $name        = trim($_POST['name'] ?? '');
         $slug        = trim($_POST['slug'] ?? '') ?: strtolower(preg_replace('/[^a-zA-Z0-9_-]/', '-', $name));
         $slug        = trim($slug, '-');
         $groupId     = !empty($_POST['group_id']) ? (int)$_POST['group_id'] : null;
-        $category    = $_POST['category'] ?? 'cloudvps';
+        $category    = $_POST['category'] ?? $source['category'] ?? 'cloudvps';
         $module      = is_string($_POST['module'] ?? null) ? $_POST['module'] : '';
         $serverId    = !empty($_POST['server_id']) ? (int)$_POST['server_id'] : null;
         $pricingType = $_POST['pricing_type'] ?? 'manual'; // template vs manual
@@ -145,15 +185,15 @@ final class ProductController extends AdminController
         $registry = new ModuleRegistry($this->db);
         $target = $registry->target(['module' => $module, 'server_id' => $serverId]);
         $diskType = $target['custom_disk_type'] ?? 'nvme';
-        $description = trim($_POST['description'] ?? '');
+        $description = trim($_POST['description'] ?? $source['description'] ?? '');
 
         // قیمت‌گذاری
         $priceMonthly    = (int)($_POST['price_monthly_irr'] ?? 0);
         $priceQuarterly  = (int)($_POST['price_quarterly_irr'] ?? 0);
         $priceSemiannual = (int)($_POST['price_semiannual_irr'] ?? 0);
         $priceAnnual     = (int)($_POST['price_annual_irr'] ?? 0);
-        $priceOnetime    = (int)($_POST['price_onetime_irr'] ?? 0);
-        $isOnetime       = !empty($_POST['is_onetime']) ? 1 : 0;
+        $priceOnetime    = (int)($_POST['price_onetime_irr'] ?? $source['price_onetime_irr'] ?? 0);
+        $isOnetime       = (int)!empty($_POST['is_onetime'] ?? $source['is_onetime']);
         $basePrice       = (int)($_POST['base_price_irr'] ?? 0);
 
         if ($isFree) {
@@ -197,6 +237,10 @@ final class ProductController extends AdminController
         if (!$isManual && !$moduleAdmin) $fail('ماژول محصول معتبر نیست.');
         if ($isManual && !$serverId) $fail('سرور مقصد را برای تحویل دستی انتخاب کنید.');
         $moduleConfig = $moduleAdmin?->config($fail) ?? [];
+        if ($module === 'virtualizor' && ($source['module'] ?? null) === $module) {
+            $sourceConfig = json_decode($source['module_config'] ?? '{}', true);
+            $moduleConfig['speed_mbps'] = $sourceConfig['speed_mbps'] ?? $moduleConfig['speed_mbps'];
+        }
 
         if ($serverId && !$target) {
             $fail('سرور انتخابی فعال نیست یا به ماژول انتخابی تعلق ندارد.');
@@ -278,6 +322,12 @@ final class ProductController extends AdminController
                 }
                 $_SESSION['flash_success'] = "پلن '{$name}' با موفقیت ویرایش شد.";
             } else {
+                if ($source) {
+                    // Legacy resource limits have no controls in the product form.
+                    $data += array_intersect_key($source, array_flip([
+                        'min_cpu', 'max_cpu', 'min_ram_gb', 'max_ram_gb', 'min_disk_gb', 'max_disk_gb',
+                    ]));
+                }
                 $data['sort_order'] = (int)$this->db->fetchColumn(
                     'SELECT MAX(sort_order) FROM vn_products WHERE archived_at IS NULL AND custom_only = 0'
                 );
