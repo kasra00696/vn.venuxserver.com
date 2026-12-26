@@ -7,7 +7,7 @@ require __DIR__ . '/partials/auth-form-start.php';
     <?php if ($sending): ?>
       <label>شماره موبایل تأییدشده در ونوکس
         <input class="panel-field" name="phone" type="tel" value="<?= htmlspecialchars($phone) ?>"
-               required maxlength="11" autocomplete="tel-national" dir="ltr">
+               required maxlength="32" autocomplete="tel" dir="ltr">
       </label>
     <?php else: ?>
       <label>کد پیامک

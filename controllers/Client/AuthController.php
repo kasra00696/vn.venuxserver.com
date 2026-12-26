@@ -233,7 +233,7 @@ final class AuthController extends ClientController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Csrf::check();
             $sending = $requestCode;
-            $phone = $sending ? self::asciiDigits(trim($this->formValue('phone'))) : $phone;
+            $phone = $sending ? self::normalizeSmsPhone($this->formValue('phone')) : $phone;
             $captchaValid = $this->consumeCaptcha($form);
             $handoff = $this->browserHandoff();
             if ($this->formValue('refresh_captcha') === '1') {
@@ -279,13 +279,19 @@ final class AuthController extends ClientController
         require dirname(__DIR__, 2) . '/views/client/login_sms.php';
     }
 
+    private static function normalizeSmsPhone(string $phone): string
+    {
+        $phone = preg_replace('/[\s-]+/u', '', self::asciiDigits($phone)) ?? '';
+        return preg_replace('/^(?:\+98|0098|98)(?=9[0-9]{9}$)/D', '0', $phone) ?? '';
+    }
+
     private function sendLoginSms(string $phone, array $sms): string
     {
         if (($sms['retry'] ?? 0) > time()) {
             return 'برای درخواست دوباره، ' . ($sms['retry'] - time()) . ' ثانیه صبر کنید.';
         }
         if (!preg_match('/^09[0-9]{9}$/D', $phone)) {
-            return 'شماره موبایل را با ۰۹ و ۱۱ رقم وارد کنید.';
+            return 'شماره موبایل ایران را با ۰۹ یا ‎+۹۸ وارد کنید.';
         }
         $result = $this->coreBridge->requestLoginSms($phone);
         $id = $result['request_id'] ?? '';
