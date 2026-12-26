@@ -99,7 +99,13 @@ final class AuthController extends ClientController
     private function checkOnFirstVisit(string $next, string $form): bool
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'GET' || !self::acceptsBrowserCallback()
-            || isset($_SESSION['venux_browser_check']) || !empty($_SESSION['venux_user'])) {
+            || !empty($_SESSION['venux_user'])) {
+            return false;
+        }
+        $browser = $_SESSION['venux_browser_check'] ?? null;
+        // An empty result records a failed Core check and prevents a redirect loop.
+        $expiredLoginCheck = $form === 'login' && isset($browser['challenge']) && $this->browserChallenge() === null;
+        if ($browser !== null && !$expiredLoginCheck) {
             return false;
         }
         $this->checkCoreBrowser($next, $form);
