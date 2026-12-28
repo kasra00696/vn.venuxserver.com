@@ -28,7 +28,9 @@ if ($product) {
     $heroBase = '/assets/services/landing-' . $cover;
     $heroSrc = $heroBase . '-480.webp';
     $heroSrcset = $cover === 'voice' ? '' : $heroSrc . ' 480w, ' . $heroBase . '-960.webp 960w';
-    $heroSizes = '(max-width: 700px) max(100vw, 155svh), 100vw';
+    $heroSizes = $home
+        ? '(max-width: 700px) calc(100vw - 32px), (max-width: 800px) calc(100vw - 72px), min(52vw, 660px)'
+        : '(max-width: 700px) max(100vw, 155svh), 100vw';
     $shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroBase . '-960.jpg';
 }
 $fa = static fn($value): string => strtr((string) $value, [
@@ -51,9 +53,11 @@ if ($product) {
 require dirname(__DIR__, 2) . '/layout/header.php';
 ?>
 <header class="vn-hero<?= $home ? ' vn-hero-home' : ($product ? ' vn-hero-product' : '') ?>" data-family="<?= $escape($family) ?>">
-  <img class="vn-hero-photo" src="<?= $escape($heroSrc) ?>"
-    <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
-    alt="<?= $home ? 'نمای تصویرسازی‌شده از رک‌های سرور با نور آبی' : '' ?>" fetchpriority="high">
+  <?php if (!$home): ?>
+    <img class="vn-hero-photo" src="<?= $escape($heroSrc) ?>"
+      <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
+      alt="" fetchpriority="high">
+  <?php endif; ?>
   <div class="vn-wrap vn-hero-inner">
     <?php if (!$home): ?>
       <nav class="vn-crumb" aria-label="مسیر صفحه">
@@ -86,6 +90,16 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       </div>
       <?php endif; ?>
     </div>
+    <?php if ($home): ?>
+      <div class="vn-hero-stage" data-hero-stage>
+        <img class="vn-hero-photo" src="<?= $escape($heroSrc) ?>"
+          srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"
+          alt="" fetchpriority="high">
+        <button class="vn-hero-interact" type="button" data-hero-interact aria-pressed="false" hidden>
+          <span class="vn-hero-interact-label"><?= $icon('sun') ?> نورپردازی تصویر</span>
+        </button>
+      </div>
+    <?php endif; ?>
     <?php if (empty($comingSoon)): ?>
       <div class="vn-hero-footer">
         <a class="vn-hero-scroll" href="#landing-content">
