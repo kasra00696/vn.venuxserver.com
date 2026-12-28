@@ -20,7 +20,7 @@ if ($product) {
     $heroSrc = $heroBase . '-900.webp';
     $heroLarge = $heroBase . '-1800.webp';
     $heroSrcset = $heroSrc . ' 900w, ' . $heroLarge . ' 1800w';
-    $heroSizes = 'max(100vw, 195svh)';
+    $heroSizes = '(max-width: 700px) 100vw, max(100vw, 135svh)';
     $shareImagePath = $heroLarge;
 } else {
     $heroBase = $home ? '/assets/services/home-hero' : '/assets/services/category-heroes/' . $slug;
@@ -33,7 +33,13 @@ $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
     '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
 ]);
-$primary = $home || $category ? 'مشاهدهٔ سرویس‌ها' : 'مشاهدهٔ پلن‌ها';
+$primary = match ($slug) {
+    'games' => 'انتخاب بازی',
+    'vps' => 'مقایسهٔ سرورها',
+    'app-servers' => 'مشاهدهٔ سرویس‌ها',
+    'teamspeak' => 'ساخت سرور رایگان',
+    default => 'قیمت و پلن‌ها',
+};
 $faq ??= [
     ['تفاوت سرور مجازی با گیم‌سرور چیست؟', 'با سرور مجازی برای اجرای برنامه‌ها و سرویس‌های مختلف به محیط سرور دسترسی دارید. گیم‌سرور برای یک بازی مشخص ارائه می‌شود و امکانات مدیریتی هر محصول در صفحه آن آمده است.'],
     ['هزینه نهایی سفارش را کجا ببینم؟', 'از صفحه محصول، یک پلن را انتخاب کنید. صفحه سفارش مبلغ دوره و شرایط همان پلن را نمایش می‌دهد.'],
@@ -42,8 +48,7 @@ $faq ??= [
 if ($product) {
     $faq = array_merge(
         [[$product[2], $product[3]]],
-        $buyerFaq ?? [],
-        [$faq[1], $faq[2]]
+        $buyerFaq ?? []
     );
 }
 require dirname(__DIR__, 2) . '/layout/header.php';
@@ -77,18 +82,28 @@ require dirname(__DIR__, 2) . '/layout/header.php';
         <h1><?= $escape($title) ?></h1>
       <?php endif; ?>
       <?php if (!empty($comingSoon)): ?>
-      <p class="vn-hero-text"><strong class="vn-hero-status">به‌زودی</strong> این سرویس در حال حاضر قابل سفارش نیست.</p>
+      <p class="vn-hero-text"><strong class="vn-hero-status">به‌زودی</strong> <?= $escape($landingIntro) ?></p>
       <div class="vn-hero-actions">
         <a class="vn-btn vn-btn-primary" href="/<?= $escape($parent) ?>">مشاهدهٔ سایر سرویس‌ها <?= $icon('arrow') ?></a>
       </div>
       <?php else: ?>
       <p class="vn-hero-text"><?= $escape($landingIntro ?? $product[1] ?? $category[1]) ?></p>
+      <?php if ($product): ?>
+        <p class="vn-start-price" data-start-price aria-live="polite"><?= $slug === 'teamspeak' ? 'تحویل آنی · پشتیبانی ۲۴ ساعته' : 'ترافیک نامحدود · پشتیبانی ۲۴ ساعته' ?></p>
+      <?php endif; ?>
       <div class="vn-hero-actions">
         <a class="vn-btn vn-btn-primary" href="<?= $home ? '/games' : '#choices' ?>"><?= $home ? 'پلن‌های گیم‌سرور' : $primary ?> <?= $icon('arrow') ?></a>
         <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="/vps">پلن‌های سرور مجازی گیم <?= $icon('arrow') ?></a>
         <?php elseif ($category || !empty($productGuideAnchor)): ?><a class="vn-btn vn-btn-outline" href="#buying-guide">راهنمای انتخاب <?= $icon('book') ?></a>
         <?php elseif ($product): ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>
       </div>
+      <?php if ($home): ?>
+        <nav class="vn-shortcuts" aria-label="دسترسی مستقیم به پلن‌ها">
+          <?php foreach (['minecraft' => 'ماینکرافت', 'cs2' => 'CS2', 'cs-1.6' => 'کانتر ۱.۶', 'vmp' => 'VMP', 'teamspeak' => 'تیم‌اسپیک رایگان'] as $path => $label): ?>
+            <a href="/<?= $path ?>#choices"><?= $label ?></a>
+          <?php endforeach; ?>
+        </nav>
+      <?php endif; ?>
       <?php endif; ?>
     </div>
   </div>

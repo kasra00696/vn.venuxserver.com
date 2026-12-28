@@ -1,5 +1,3 @@
-  <?php require __DIR__ . '/support-channels.php'; ?>
-
   <?php if ($showPurchaseGuidance ?? true): ?>
     <?php require __DIR__ . '/after-plans.php'; ?>
 
@@ -21,7 +19,12 @@
       <?php endforeach; ?>
     </div>
   </section>
+    <nav class="vn-return" aria-label="بازگشت به بخش سفارش">
+      <a class="vn-btn vn-btn-primary" href="#choices"><?= $home ? 'مشاهدهٔ سرویس‌ها' : $primary ?> <?= $icon('arrow') ?></a>
+      <a class="vn-btn vn-btn-neutral" href="/client/tickets/new">مشاورهٔ خرید <?= $icon('support') ?></a>
+    </nav>
   <?php endif; ?>
+  <?php require __DIR__ . '/support-channels.php'; ?>
 
   <?php if (in_array($slug, ['vps-iran', 'vps-iran-ryzen'], true)): ?>
     <?php

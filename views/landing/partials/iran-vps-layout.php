@@ -1,6 +1,14 @@
 <?php
 
 $showPurchaseGuidance = false;
+$productGuideAnchor = true;
+$buyerFaq = $slug === 'vps-iran' ? [
+    ['اگر رمز سرور را فراموش کنم چه کار کنم؟', 'از پنل اختصاصی مدیریت سرور مجازی ونوکس سرور می‌توانید رمز تازه‌ای تعیین کنید. برای تغییر رمز نیازی به نصب دوبارهٔ سیستم‌عامل ندارید.'],
+    ['با عوض کردن سیستم‌عامل چه اتفاقی برای فایل‌ها می‌افتد؟', 'نصب دوباره می‌تواند فایل‌های روی دیسک را پاک کند. اول از فایل‌های بازی، تنظیمات و دیتابیس روی دستگاه دیگری بکاپ بگیرید.'],
+] : [
+    ['آیا برای اجرای ماینکرافت حتماً به VPS رایزن نیاز دارم؟', 'اگر فقط می‌خواهید دنیا، مودها و پلاگین‌ها را مدیریت کنید، گیم‌سرور ماینکرافت رایزن هم این امکانات را دارد. وقتی به نصب برنامه‌های دیگر یا مدیریت سیستم‌عامل نیاز دارید، VPS مناسب‌تر است.'],
+    ['سرور مجازی رایزن چه زمانی آماده می‌شود؟', 'حداکثر یک ساعت پس از پرداخت، اطلاعات اتصال را در پنل کاربری می‌بینید.'],
+];
 
 require __DIR__ . '/page-start.php';
 ?>
@@ -120,7 +128,7 @@ require __DIR__ . '/choices.php';
   </div>
 </section>
 
-<section class="vn-section vn-iran-buying" aria-labelledby="iran-buying-title">
+<section class="vn-section vn-iran-buying" id="buying-guide" aria-labelledby="iran-buying-title">
   <div class="vn-section-head">
     <span class="vn-icon-chip"><?= $icon('book') ?></span>
     <h2 id="iran-buying-title">راهنمای خرید <?= $escape($displayName) ?></h2>

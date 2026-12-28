@@ -575,3 +575,41 @@ a.vn-project-card:is(:hover,:active,:focus-visible) { border-color:var(--accent-
     .vn-hero { min-height: clamp(480px, 72svh, 720px); }
     .vn-hero-inner { width: min(91%, 1600px); }
 }
+
+.vn-start-price { margin:-8px 0 18px; color:var(--hero-accent); font-weight:850; line-height:1.8; }
+.vn-shortcuts, .vn-return { display:flex; flex-wrap:wrap; gap:8px; margin-block-start:18px; }
+.vn-shortcuts a {
+    display:inline-flex; align-items:center; min-height:44px; padding:6px 13px;
+    background:var(--hero-surface); color:var(--hero-ink); border:1px solid var(--hero-line);
+    border-radius:24px; font-size:.875rem; font-weight:700;
+}
+.vn-shortcuts a:hover { border-color:var(--hero-accent); color:var(--hero-accent); }
+.vn-return { justify-content:center; margin-block-start:28px; }
+.vn-return .vn-btn-primary .vn-icon { transform:rotate(90deg); }
+@media (max-width:800px) {
+    .vn-hero { min-height:clamp(460px, 78svh, 660px); }
+    .vn-hero-inner { padding-block:16px 26px; }
+    .vn-hero-content { max-width:32rem; align-self:end; }
+    .vn-hero::before { background:var(--hero-scrim-mobile); }
+    .vn-hero-text { line-height:1.8; }
+    .vn-iran-intro > li { display:grid; grid-template-columns:auto 1fr; gap:0 12px; align-items:center; }
+    .vn-iran-intro .vn-iran-intro-title { margin:0; }
+    .vn-iran-intro p:last-child { grid-column:2; font-size:.94rem; }
+    .vn-shortcuts a { padding-inline:10px; }
+}
+@media (max-width:520px) {
+    .vn-hero .vn-btn, .vn-return .vn-btn { flex:1 1 auto; }
+    .vn-hero:not(.vn-hero-product) .vn-hero-actions:has(+ .vn-shortcuts) .vn-btn { flex-basis:100%; }
+    .vn-hero:has(.vn-shortcuts)::before {
+        background:linear-gradient(0deg, var(--hero-surface) 0%, var(--hero-surface) 65%, transparent 100%), var(--hero-scrim-mobile);
+    }
+    .vn-hero .vn-btn { padding-inline:9px; }
+    .vn-shortcuts { gap:6px; }
+    .vn-start-price { font-size:.94rem; }
+}
+@media (max-width:365px) {
+    .vn-nav .vn-brand { font-size:.91rem; gap:5px; }
+    .vn-nav .vn-brand img { width:30px; height:30px; }
+    .vn-nav .vn-brand small { letter-spacing:.04em; font-size:.51rem; }
+    .vn-nav .vn-nav-inner, .vn-nav .vn-nav-actions { gap:5px; }
+}

@@ -11,14 +11,23 @@ foreach ($catalog as $family) {
 }
 $groupName = $landingOffers['group']['name'] ?? $entry[0] ?? $catalog[$slug][0] ?? 'ونوکس سرور';
 $enamad = \VnServer\Core\PublicSite::enamadUrl();
+$monthlyPrices = [];
+foreach ($plans as $plan) {
+    if (!empty($plan['url']) && empty($plan['onetime']) && isset($plan['monthly_toman']) && $plan['monthly_toman'] > 0) {
+        $monthlyPrices[] = $plan['monthly_toman'];
+    }
+}
+$startingPrice = $monthlyPrices && $slug !== 'teamspeak'
+    ? 'پلن‌های آماده از ماهی ' . \VnServer\Core\PersianDate::digits(number_format(min($monthlyPrices), 0, '.', '٬')) . ' تومان'
+    : '';
 ?>
-<div data-landing-fragment data-enamad-url="<?= $escape($enamad) ?>">
+<div data-landing-fragment data-enamad-url="<?= $escape($enamad) ?>" data-starting-price="<?= $escape($startingPrice) ?>">
   <?php if ($customOrderUrl): ?>
     <aside class="vn-custom-build" aria-labelledby="landing-custom-title">
       <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
       <div>
-        <h2 id="landing-custom-title">ساخت سرور سفارشی <bdi><?= $escape($groupName) ?></bdi></h2>
-        <p>تعداد هسته، رم و فضای ذخیره‌سازی را متناسب با نیازتان انتخاب کنید و پیش از سفارش قیمت همان ترکیب را ببینید.</p>
+        <h2 id="landing-custom-title">ساخت سرور سفارشی</h2>
+        <p>رم بیشتری می‌خواهید یا دیسک بزرگ‌تر؟ تعداد هسته، رم و فضای دیسک را خودتان انتخاب کنید تا قیمت همان ترکیب را ببینید.</p>
       </div>
       <a class="vn-btn vn-btn-primary" href="<?= $escape($customOrderUrl) ?>">انتخاب منابع و قیمت <?= $icon('arrow') ?></a>
     </aside>
