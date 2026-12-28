@@ -22,14 +22,18 @@ if ($product) {
     $heroSrcset = $heroSrc . ' 900w, ' . $heroLarge . ' 1800w';
     $heroSizes = 'max(100vw, 195svh)';
     $shareImagePath = $heroLarge;
+} elseif ($category) {
+    $heroBase = '/assets/services/category-heroes/' . $slug;
+    $heroSrc = $heroBase . '-1280.webp';
+    $heroMobileSrc = $heroBase . '-mobile.webp';
+    $heroSrcset = '';
+    $shareImagePath = $heroSrc;
 } else {
-    $covers = ['' => 'venux-datacenter', 'vps' => 'cloud', 'games' => 'minecraft', 'app-servers' => 'voice'];
-    $cover = $covers[$slug];
-    $heroBase = '/assets/services/landing-' . $cover;
+    $heroBase = '/assets/services/landing-venux-datacenter';
     $heroSrc = $heroBase . '-480.webp';
-    $heroSrcset = $cover === 'voice' ? '' : $heroSrc . ' 480w, ' . $heroBase . '-960.webp 960w';
+    $heroSrcset = $heroSrc . ' 480w, ' . $heroBase . '-960.webp 960w';
     $heroSizes = '(max-width: 700px) max(100vw, 155svh), 100vw';
-    $shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroBase . '-960.jpg';
+    $shareImagePath = $heroBase . '-960.jpg';
 }
 $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
@@ -51,9 +55,16 @@ if ($product) {
 require dirname(__DIR__, 2) . '/layout/header.php';
 ?>
 <header class="vn-hero<?= $product ? ' vn-hero-product' : '' ?>" data-family="<?= $escape($family) ?>">
+  <?php if (isset($heroMobileSrc)): ?>
+  <picture>
+    <source media="(max-width: 700px)" srcset="<?= $escape($heroMobileSrc) ?>">
+  <?php endif; ?>
   <img class="vn-hero-photo" src="<?= $escape($heroSrc) ?>"
     <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
     alt="" fetchpriority="high">
+  <?php if (isset($heroMobileSrc)): ?>
+  </picture>
+  <?php endif; ?>
   <div class="vn-wrap vn-hero-inner">
     <?php if (!$home): ?>
       <nav class="vn-crumb" aria-label="مسیر صفحه">

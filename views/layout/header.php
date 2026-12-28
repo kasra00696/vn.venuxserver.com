@@ -26,7 +26,10 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <?php require __DIR__ . '/theme-init.php'; ?>
-  <?php if (isset($heroSrc)): ?>
+  <?php if (isset($heroMobileSrc)): ?>
+    <link rel="preload" as="image" type="image/webp" fetchpriority="high" media="(max-width: 700px)" href="<?= $escape($heroMobileSrc) ?>">
+    <link rel="preload" as="image" type="image/webp" fetchpriority="high" media="(width > 700px)" href="<?= $escape($heroSrc) ?>">
+  <?php elseif (isset($heroSrc)): ?>
     <link rel="preload" as="image" type="image/webp" fetchpriority="high"
       <?php if ($heroSrcset): ?>imagesrcset="<?= $escape($heroSrcset) ?>" imagesizes="<?= $escape($heroSizes) ?>"
       <?php else: ?>href="<?= $escape($heroSrc) ?>"<?php endif; ?>>
