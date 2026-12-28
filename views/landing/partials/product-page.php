@@ -16,10 +16,13 @@ if ($comingSoon) {
 
 $productContent = (require __DIR__ . '/product-copy.php')[$slug];
 $productHighlights = $productContent['highlights'];
-$productFeatures = [
-    ...$productContent['features'],
-    ['support', 'پیگیری از طریق پنل کاربری', 'برای پرسش دربارهٔ انتخاب سرویس یا گزارش مشکل، از پنل کاربری تیکت بفرستید.'],
-];
+$productFeatures = $productContent['features'];
+if ($family === 'games') {
+    $productFeatures[] = ['server', 'میزبانی در دیتاسنتر آسیاتک', 'گیم‌سرور با آپ‌تایم ۹۹٪، ترافیک نامحدود و تحویل آنی ارائه می‌شود.'];
+    $productFeatures[] = ['support', 'مدیریت حرفه‌ای و پشتیبانی ۲۴ ساعته', 'پلن مدیریت حرفه‌ای در دسترس است. برای راهنمایی انتخاب پلن یا پیگیری سرویس، شبانه‌روز از طریق تیکت و تماس پاسخ می‌دهیم.'];
+} else {
+    $productFeatures[] = ['support', 'پیگیری از طریق پنل کاربری', 'برای پرسش دربارهٔ انتخاب سرویس یا گزارش مشکل، از پنل کاربری تیکت بفرستید.'];
+}
 $serviceDetails = [
     ['server', 'نیازهای فنی سرویس', $productContent['requirements']],
     ['account', 'راه‌اندازی و مدیریت سرویس', $productContent['operations']],

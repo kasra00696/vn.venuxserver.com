@@ -1,9 +1,17 @@
 <section class="vn-section" id="choices" aria-label="پلن‌ها و سرویس‌ها">
+  <?php if ($product): ?>
+    <div class="vn-section-head">
+      <h2><?= $escape($choicesTitle ?? ('قیمت و پلن‌های ' . $displayName)) ?></h2>
+    </div>
+  <?php endif; ?>
   <?php require __DIR__ . '/offer-slot.php'; ?>
 
   <?php if ($category): ?>
     <div class="vn-section-head">
       <h2><?= $escape($choicesTitle ?? $displayName) ?></h2>
+      <?php if (isset($alternativeService)): ?>
+        <p><?= $escape($alternativeService[2]) ?> <a class="vn-text-link" href="<?= $escape($alternativeService[0]) ?>"><?= $escape($alternativeService[1]) ?></a> را ببینید.</p>
+      <?php endif; ?>
     </div>
     <div class="vn-card-grid vn-category-products">
       <?php foreach ($category[3] as $path => $entry):

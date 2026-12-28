@@ -14,7 +14,9 @@ $enamad = \VnServer\Core\PublicSite::enamadUrl();
 ?>
 <div data-landing-fragment data-enamad-url="<?= $escape($enamad) ?>">
   <?php if ($plans): ?>
-    <div class="vn-section-head"><h2>پلن‌های <?= $escape($groupName) ?></h2></div>
+    <?php if ($entry === null): ?>
+      <div class="vn-section-head"><h2>پلن‌های <?= $escape($groupName) ?></h2></div>
+    <?php endif; ?>
     <?php
     $planCards = $plans;
     if ($landingOffers === null) {
