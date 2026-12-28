@@ -42,7 +42,10 @@ if (offersSlot) {
     }
 
     retry.addEventListener('click', loadOffers);
-    if ('IntersectionObserver' in window) {
+    // Product prices should load even when the visitor never scrolls to the plans.
+    if (offersSlot.dataset.landingRequired === '1' || !('IntersectionObserver' in window)) {
+        loadOffers();
+    } else {
         const observer = new IntersectionObserver(entries => {
             if (!started && entries.some(entry => entry.isIntersecting)) {
                 observer.disconnect();
@@ -52,7 +55,5 @@ if (offersSlot) {
         observer.observe(offersSlot);
         const footer = enamad?.closest('footer');
         if (footer) observer.observe(footer);
-    } else {
-        loadOffers();
     }
 }

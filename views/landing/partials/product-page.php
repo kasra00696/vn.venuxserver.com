@@ -43,6 +43,15 @@ $topics = $productContent['topics'];
 
 <?php require __DIR__ . '/choices.php'; ?>
 
+<?php if (isset($productContent['related'])): ?>
+  <?php [$relatedPath, $relatedLabel, $relatedSummary] = $productContent['related']; ?>
+  <aside class="vn-custom-build" aria-label="سرویس مرتبط">
+    <span class="vn-icon-chip"><?= $icon('game') ?></span>
+    <div><p><?= $escape($relatedSummary) ?></p></div>
+    <a class="vn-btn vn-btn-primary" href="<?= $escape($relatedPath) ?>#choices"><?= $escape($relatedLabel) ?> <?= $icon('arrow') ?></a>
+  </aside>
+<?php endif; ?>
+
 <section class="vn-section vn-iran-features" aria-labelledby="product-features-title">
   <div class="vn-section-head">
     <h2 id="product-features-title">ویژگی‌های <?= $escape($displayName) ?> ونوکس</h2>

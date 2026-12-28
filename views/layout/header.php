@@ -59,7 +59,7 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css?v=1"><?php endif; ?>
   <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261228-8">
   <?php if (!empty($publicLandingShell)): ?><link rel="stylesheet" href="/assets/css/store.css?v=3"><?php endif; ?>
-  <?php if (!empty($publicLandingShell)): ?><script src="/assets/landing-offers.js?v=1" defer></script><?php endif; ?>
+  <?php if (!empty($publicLandingShell)): ?><script src="/assets/landing-offers.js?v=2" defer></script><?php endif; ?>
   <script src="/assets/landing-navigation.js?v=20261228-2" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261218-3" defer></script>
 </head>

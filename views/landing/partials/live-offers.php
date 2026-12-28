@@ -33,7 +33,6 @@ $enamad = \VnServer\Core\PublicSite::enamadUrl();
     if ($landingOffers === null) {
         $upgrade = match ($slug) {
             'vps-iran' => ['/vps-iran-ryzen#choices', 'مقایسه با سرور مجازی رایزن'],
-            'minecraft' => ['/minecraft-ryzen#choices', 'مقایسه با ماینکرافت رایزن'],
             default => null,
         };
     }
@@ -44,19 +43,5 @@ $enamad = \VnServer\Core\PublicSite::enamadUrl();
       <strong>فعلاً پلنی برای نمایش وجود ندارد</strong>
       <a class="vn-btn vn-btn-primary" href="/client/tickets/new">استعلام از پشتیبانی <?= $icon('arrow') ?></a>
     </div>
-  <?php endif; ?>
-
-  <?php if (!$customOrderUrl && $plans && $entry): ?>
-    <?php
-    $copy = (require __DIR__ . '/product-copy.php')[$slug] ?? [];
-    $related = $copy['related'] ?? null;
-    ?>
-    <?php if ($related): ?>
-      <aside class="vn-custom-build" aria-labelledby="related-product-title">
-        <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
-        <div><h2 id="related-product-title"><?= $escape($related[1]) ?></h2><p><?= $escape($related[2]) ?></p></div>
-        <a class="vn-btn vn-btn-primary" href="<?= $escape($related[0]) ?>">مشاهدهٔ پلن‌ها <?= $icon('arrow') ?></a>
-      </aside>
-    <?php endif; ?>
   <?php endif; ?>
 </div>
