@@ -1,9 +1,18 @@
 <?php
 
+$comingSoon = in_array($slug, \VnServer\Core\PublicSite::COMING_SOON, true);
 $showPurchaseGuidance = false;
-$productGuideAnchor = true;
+$productGuideAnchor = !$comingSoon;
+if ($comingSoon) {
+    $landingDescription = $title . ' ونوکس به‌زودی عرضه می‌شود. این سرویس در حال حاضر قابل سفارش نیست.';
+}
 
 require __DIR__ . '/page-start.php';
+
+if ($comingSoon) {
+    require __DIR__ . '/page-end.php';
+    return;
+}
 
 $productContent = (require __DIR__ . '/product-copy.php')[$slug];
 $productHighlights = $productContent['highlights'];

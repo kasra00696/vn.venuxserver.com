@@ -10,6 +10,7 @@
     <?php endif; ?>
   <?php endif; ?>
 
+  <?php if (empty($comingSoon)): ?>
   <section class="vn-faq vn-section" aria-labelledby="faq-title">
     <div><h2 id="faq-title">پرسش‌های متداول</h2><p><?= $escape($displayName) ?></p></div>
     <div>
@@ -18,6 +19,7 @@
       <?php endforeach; ?>
     </div>
   </section>
+  <?php endif; ?>
 
   <?php if (in_array($slug, ['vps-iran', 'vps-iran-ryzen'], true)): ?>
     <?php

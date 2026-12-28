@@ -20,10 +20,7 @@ $serviceSummaries = [
     'minecraft-ryzen' => 'پلن‌های رایزن برای دنیاهای مودشده یا سرورهای پرترافیک ماینکرفت.',
     'cs-1.6' => 'برای میزبانی کانتر کلاسیک، با امکان مدیریت فایل‌ها، افزونه‌ها و نسخه‌های پشتیبان.',
     'cs2' => 'سرور کانتر استرایک ۲ برای تمرین تیمی و مسابقهٔ خصوصی، با پلن‌های ۳ و ۸ گیگابایت رم.',
-    'rust-ryzen' => 'برای میزبانی سرور بقای RUST، منابع را بر اساس اندازهٔ نقشه، مودها و تعداد بازیکنان استعلام کنید.',
     'teamspeak' => 'برای گفت‌وگوی صوتی تیم و جامعهٔ بازی، با پلن رایگان ۳۲ اسلات و پنل مدیریت.',
-    'sinusbot' => 'برای پخش خودکار موسیقی در کانال صوتی، شرایط میزبانی بات را بررسی کنید.',
-    'database' => 'برای نگهداری داده‌های سایت یا بازی، شرایط میزبانی موتور پایگاه دادهٔ موردنیازتان را بررسی کنید.',
 ];
 $productImageSizes = '(max-width: 360px) calc(100vw - 34px), (max-width: 700px) calc(50vw - 27px), '
     . '(max-width: 920px) calc(50vw - 47px), (max-width: 1352px) calc(25vw - 33.5px), 304.5px';
@@ -77,6 +74,7 @@ foreach ($catalog as $familyKey => $group) {
   <div class="vn-card-grid vn-home-products">
     <?php foreach ($services as $path => [$familyKey, $entry]):
         $imageBase = '/assets/services/product-cards/' . $escape($path);
+        $serviceComingSoon = in_array($path, \VnServer\Core\PublicSite::COMING_SOON, true);
     ?>
       <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($familyKey) ?>"
         aria-labelledby="product-<?= $escape($path) ?> product-action-<?= $escape($path) ?>" aria-describedby="product-summary-<?= $escape($path) ?>">
@@ -87,8 +85,8 @@ foreach ($catalog as $familyKey => $group) {
         </div>
         <div class="vn-card-body">
           <h3 id="product-<?= $escape($path) ?>"><?= $escape($entry[0]) ?></h3>
-          <p id="product-summary-<?= $escape($path) ?>"><?= $escape($serviceSummaries[$path] ?? $entry[1]) ?></p>
-          <span class="vn-card-link" id="product-action-<?= $escape($path) ?>">مشاهدهٔ سرویس <?= $icon('arrow') ?></span>
+          <p id="product-summary-<?= $escape($path) ?>"><?= $serviceComingSoon ? 'در حال حاضر قابل سفارش نیست.' : $escape($serviceSummaries[$path] ?? $entry[1]) ?></p>
+          <span class="vn-card-link" id="product-action-<?= $escape($path) ?>"><?= $serviceComingSoon ? 'به‌زودی' : 'مشاهدهٔ سرویس' ?> <?= $icon('arrow') ?></span>
         </div>
       </a>
     <?php endforeach; ?>

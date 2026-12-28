@@ -4,6 +4,7 @@ namespace VnServer\Core;
 final class PublicSite
 {
     public const DEFAULT_ENAMAD_URL = 'https://trustseal.enamad.ir/?id=645375&Code=2TRBYhwukDUrKTybgpdtk0MrPTKFyM6P';
+    public const COMING_SOON = ['database', 'sinusbot', 'rust-ryzen'];
 
     public static function catalog(): array
     {

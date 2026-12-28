@@ -13,6 +13,7 @@ use VnServer\Core\OrderQuote;
 use VnServer\Core\ModuleCheckout;
 use VnServer\Core\SalesCatalog;
 use VnServer\Core\LandingOffers;
+use VnServer\Core\PublicSite;
 
 class LandingController
 {
@@ -44,11 +45,15 @@ class LandingController
     {
         $slug = $params['slug'] ?? '';
         $path = '/' . $slug;
-        if (!in_array($path, \VnServer\Core\PublicSite::paths(), true)) {
+        if (!in_array($path, PublicSite::paths(), true)) {
             http_response_code(404);
             return;
         }
         header('Cache-Control: no-store');
+        if (in_array($slug, PublicSite::COMING_SOON, true)) {
+            http_response_code(204);
+            return;
+        }
         header('Content-Type: text/html; charset=UTF-8');
         $level = ob_get_level();
         ob_start();

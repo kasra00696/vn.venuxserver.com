@@ -68,6 +68,12 @@ require dirname(__DIR__, 2) . '/layout/header.php';
     </picture>
     <div class="vn-hero-content">
       <h1><?= $escape($home ? 'خرید سرور مجازی و گیم‌سرور از ونوکس' : $title) ?></h1>
+      <?php if (!empty($comingSoon)): ?>
+      <p class="vn-hero-text"><strong>به‌زودی</strong> · این سرویس در حال حاضر قابل سفارش نیست.</p>
+      <div class="vn-hero-actions">
+        <a class="vn-btn vn-btn-primary" href="/<?= $escape($parent) ?>">مشاهدهٔ سایر سرویس‌ها <?= $icon('arrow') ?></a>
+      </div>
+      <?php else: ?>
       <p class="vn-hero-text"><?= $escape($landingIntro ?? $product[1] ?? $category[1]) ?></p>
       <div class="vn-hero-actions">
         <a class="vn-btn vn-btn-primary" href="#choices"><?= $primary ?> <?= $icon('arrow') ?></a>
@@ -75,6 +81,7 @@ require dirname(__DIR__, 2) . '/layout/header.php';
         <?php elseif ($category || !empty($productGuideAnchor)): ?><a class="vn-btn vn-btn-outline" href="#buying-guide">راهنمای انتخاب <?= $icon('book') ?></a>
         <?php elseif ($product): ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>
       </div>
+      <?php endif; ?>
     </div>
     <?php if ($home): ?>
       <div class="vn-rack" aria-hidden="true"><div class="vn-rack-top"></div><div class="vn-rack-unit"></div><div class="vn-rack-unit"></div><div class="vn-rack-unit"></div></div>
