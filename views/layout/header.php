@@ -36,6 +36,9 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <?php endif; ?>
   <title><?= $escape($pageTitle) ?></title>
   <?php if ($canonical): ?>
+    <?php if (!empty($comingSoon)): ?>
+      <meta name="robots" content="noindex,follow">
+    <?php endif; ?>
     <meta name="description" content="<?= $escape($landingDescription) ?>">
     <link rel="canonical" href="<?= $escape($canonical) ?>">
     <meta property="og:locale" content="fa_IR">

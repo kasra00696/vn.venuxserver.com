@@ -18,10 +18,11 @@ $productContent = (require __DIR__ . '/product-copy.php')[$slug];
 $productHighlights = $productContent['highlights'];
 $productFeatures = $productContent['features'];
 if ($family === 'games') {
-    $productFeatures[] = ['server', 'میزبانی در دیتاسنتر آسیاتک', 'گیم‌سرور با آپ‌تایم ۹۹٪، ترافیک نامحدود و تحویل آنی ارائه می‌شود.'];
-    $productFeatures[] = ['support', 'مدیریت حرفه‌ای و پشتیبانی ۲۴ ساعته', 'پلن مدیریت حرفه‌ای در دسترس است. برای راهنمایی انتخاب پلن یا پیگیری سرویس، شبانه‌روز از طریق تیکت و تماس پاسخ می‌دهیم.'];
+    $productFeatures[] = ['server', 'پنل اختصاصی گیم‌سرور', 'از پنل مدیریت، دیتابیس بسازید، بکاپ دستی بگیرید و برای بکاپ خودکار زمان تعیین کنید.'];
+    $productFeatures[] = ['shield', 'محافظت در برابر حملات DDoS', 'سرور بازی در دیتاسنتر آسیاتک با محافظت Anti-DDoS، ترافیک نامحدود و آپ‌تایم ۹۹٪ میزبانی می‌شود.'];
 } else {
-    $productFeatures[] = ['support', 'پیگیری از طریق پنل کاربری', 'برای پرسش دربارهٔ انتخاب سرویس یا گزارش مشکل، از پنل کاربری تیکت بفرستید.'];
+    $productFeatures[] = ['shield', 'محافظت در برابر حملات DDoS', 'محافظت Anti-DDoS به پایداری ارتباط صوتی تیم در زمان بازی کمک می‌کند.'];
+    $productFeatures[] = ['support', 'پشتیبانی ۲۴ ساعته', 'برای راهنمایی اتصال یا مدیریت کانال‌ها، هر ساعت از شبانه‌روز تماس بگیرید یا تیکت بفرستید.'];
 }
 $serviceDetails = [
     ['server', 'نیازهای فنی سرویس', $productContent['requirements']],
@@ -77,7 +78,9 @@ $topics = $productContent['topics'];
   <div class="vn-section-head">
     <span class="vn-icon-chip"><?= $icon('book') ?></span>
     <h2 id="product-buying-title">راهنمای انتخاب <?= $escape($displayName) ?></h2>
-    <p>پیش از سفارش یا استعلام، نیازهای پروژه و شرایط سرویس را بررسی کنید.</p>
+    <?php if ($family === 'games'): ?>
+      <p>برای انتخاب پلن یا استفاده از خدمات مدیریت حرفه‌ای، پشتیبانی ۲۴ ساعته با تیکت و تماس تلفنی در دسترس است.</p>
+    <?php endif; ?>
   </div>
   <div class="vn-iran-topics">
     <?php foreach ($topics as [$symbol, $question, $summary, $answer]): ?>

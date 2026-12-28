@@ -30,7 +30,13 @@ final class PublicSite
 
     public static function urls(): array
     {
-        return array_map(static fn(string $path): string => VNSERVER_BASE_URL . $path, self::paths());
+        $urls = [];
+        foreach (self::paths() as $path) {
+            if (!in_array(ltrim($path, '/'), self::COMING_SOON, true)) {
+                $urls[] = VNSERVER_BASE_URL . $path;
+            }
+        }
+        return $urls;
     }
 
     public static function compressLanding(string $html): string

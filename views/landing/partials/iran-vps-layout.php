@@ -7,19 +7,29 @@ require __DIR__ . '/page-start.php';
 
 <ul class="vn-iran-intro" role="list" aria-label="معرفی پلن‌های سرور مجازی ایران">
   <li>
-    <span class="vn-icon-chip"><?= $icon('server') ?></span>
-    <p class="vn-iran-intro-title"><strong>دیتاسنتر آسیاتک</strong></p>
-    <p>میزبانی در ایران با آپ‌تایم اعلام‌شدهٔ ۹۹ درصد.</p>
-  </li>
-  <li>
     <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
-    <p class="vn-iran-intro-title"><strong>منابع هر پلن</strong></p>
-    <p>تعداد هسته، رم و فضای دیسک هر پلن را کنار هم مقایسه کنید.</p>
+    <?php if ($slug === 'vps-iran-ryzen'): ?>
+      <p class="vn-iran-intro-title"><strong>قدرت تک‌هسته‌ای بالا</strong></p>
+      <p>با Ryzen 9 7950X، حافظهٔ DDR5 و دیسک NVMe بازی‌های سنگین را میزبانی کنید.</p>
+    <?php else: ?>
+      <p class="vn-iran-intro-title"><strong>سرور سفارشی اینتل زئون</strong></p>
+      <p>تعداد هسته‌های اینتل، ظرفیت رم DDR4 و فضای SSD را انتخاب کنید و قیمت را ببینید.</p>
+    <?php endif; ?>
   </li>
   <li>
-    <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
-    <p class="vn-iran-intro-title"><strong>هزینهٔ مشخص پیش از سفارش</strong></p>
-    <p>قیمت ماهانه و سه‌ماهه را در کارت هر پلن ببینید.</p>
+    <span class="vn-icon-chip"><?= $icon('support') ?></span>
+    <p class="vn-iran-intro-title"><strong>پشتیبانی ۲۴ ساعته</strong></p>
+    <p>برای راه‌اندازی و مدیریت سرور، شبانه‌روز به تیکت و تماس تلفنی پاسخ می‌دهیم.</p>
+  </li>
+  <li>
+    <span class="vn-icon-chip"><?= $icon('clock') ?></span>
+    <?php if ($slug === 'vps-iran-ryzen'): ?>
+      <p class="vn-iran-intro-title"><strong>تحویل یک‌ساعته</strong></p>
+      <p>سرور مجازی رایزن را ظرف یک ساعت با ترافیک نامحدود تحویل بگیرید.</p>
+    <?php else: ?>
+      <p class="vn-iran-intro-title"><strong>تحویل آنی و امکان بازگشت وجه</strong></p>
+      <p>سرور بلافاصله پس از پرداخت فعال می‌شود. بازگشت وجه طبق شرایط سرویس امکان‌پذیر است.</p>
+    <?php endif; ?>
   </li>
 </ul>
 
@@ -44,8 +54,8 @@ require __DIR__ . '/choices.php';
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('shield') ?></span>
-      <h3>فایروال و ترافیک نامحدود</h3>
-      <p>پلن‌ها با ترافیک نامحدود و فایروال چندلایه ارائه می‌شوند.</p>
+      <h3>محافظت قدرتمند Anti-DDoS</h3>
+      <p>پلن‌ها با فایروال چندلایه، محافظت در برابر حملات DDoS و ترافیک نامحدود ارائه می‌شوند.</p>
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
@@ -54,8 +64,13 @@ require __DIR__ . '/choices.php';
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('disk') ?></span>
-      <h3>فضا برای فایل و داده</h3>
-      <p>فضای موردنیاز فایل‌های برنامه و پایگاه داده را در انتخاب پلن در نظر بگیرید.</p>
+      <?php if ($slug === 'vps-iran'): ?>
+        <h3>پنل مدیریت Virtualizor</h3>
+        <p>برای تغییر رمز عبور و نصب مجدد یا تغییر سیستم‌عامل، از پنل مدیریت سرور مجازی اینتل استفاده کنید.</p>
+      <?php else: ?>
+        <h3>فضا برای فایل و داده</h3>
+        <p>حجم فایل‌های بازی، نقشه‌ها و دیتابیس را در انتخاب پلن در نظر بگیرید.</p>
+      <?php endif; ?>
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('memory') ?></span>
@@ -130,8 +145,7 @@ require __DIR__ . '/choices.php';
         <span><strong>سرور مجازی ونوکس سرور چیست؟</strong><small>ببینید در یک VPS چه چیزی در اختیار دارید و چه بخش‌هایی را خودتان مدیریت می‌کنید.</small></span>
         <span class="vn-iran-topic-toggle" aria-hidden="true"></span>
       </summary>
-      <p>سرور مجازی یا VPS محیطی با سیستم‌عامل مستقل روی یک سرور فیزیکی است. برای اجرای سایت، برنامه یا محیط آزمایشی، پلنی با تعداد هسته، میزان رم و فضای دیسک مشخص انتخاب می‌کنید.</p>
-      <p>برای نمونه، می‌توانید وب‌سرور و برنامهٔ خود را در یک محیط نصب کنید و تنظیمات آن را متناسب با پروژه انجام دهید. اگر از هاست اشتراکی مهاجرت می‌کنید، پیش از انتقال مشخص کنید چه کسی به‌روزرسانی سیستم‌عامل، پشتیبان‌گیری و پایش سرویس را انجام می‌دهد.</p>
+      <p>سرور مجازی یا VPS محیطی با سیستم‌عامل مستقل روی یک سرور فیزیکی است. می‌توانید نرم‌افزار سرور بازی، دیتابیس و ابزارهای مدیریت را روی آن نصب کنید. برای راه‌اندازی سریع یک بازی مشخص، <a class="vn-text-link" href="/games">گیم‌سرورهای آماده</a> را هم ببینید.</p>
     </details>
     <details>
       <summary>

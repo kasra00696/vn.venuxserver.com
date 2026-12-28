@@ -13,6 +13,17 @@ $groupName = $landingOffers['group']['name'] ?? $entry[0] ?? $catalog[$slug][0] 
 $enamad = \VnServer\Core\PublicSite::enamadUrl();
 ?>
 <div data-landing-fragment data-enamad-url="<?= $escape($enamad) ?>">
+  <?php if ($customOrderUrl): ?>
+    <aside class="vn-custom-build" aria-labelledby="landing-custom-title">
+      <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
+      <div>
+        <h2 id="landing-custom-title">ساخت سرور سفارشی <bdi><?= $escape($groupName) ?></bdi></h2>
+        <p>تعداد هسته، رم و فضای ذخیره‌سازی را متناسب با نیازتان انتخاب کنید و پیش از سفارش قیمت همان ترکیب را ببینید.</p>
+      </div>
+      <a class="vn-btn vn-btn-primary" href="<?= $escape($customOrderUrl) ?>">انتخاب منابع و قیمت <?= $icon('arrow') ?></a>
+    </aside>
+  <?php endif; ?>
+
   <?php if ($plans): ?>
     <?php if ($entry === null): ?>
       <div class="vn-section-head"><h2>پلن‌های <?= $escape($groupName) ?></h2></div>
@@ -35,16 +46,7 @@ $enamad = \VnServer\Core\PublicSite::enamadUrl();
     </div>
   <?php endif; ?>
 
-  <?php if ($customOrderUrl): ?>
-    <aside class="vn-custom-build" aria-labelledby="landing-custom-title">
-      <span class="vn-icon-chip"><?= $icon('cpu') ?></span>
-      <div>
-        <h2 id="landing-custom-title">ساخت سرور سفارشی <bdi><?= $escape($groupName) ?></bdi></h2>
-        <p>منابع موردنیازتان را انتخاب کنید و قیمت همان ترکیب را ببینید.</p>
-      </div>
-      <a class="vn-btn vn-btn-primary" href="<?= $escape($customOrderUrl) ?>">ساخت سرور <?= $icon('arrow') ?></a>
-    </aside>
-  <?php elseif ($plans && $entry): ?>
+  <?php if (!$customOrderUrl && $plans && $entry): ?>
     <?php
     $copy = (require __DIR__ . '/product-copy.php')[$slug] ?? [];
     $related = $copy['related'] ?? null;
