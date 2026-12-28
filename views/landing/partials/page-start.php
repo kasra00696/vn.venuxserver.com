@@ -22,18 +22,12 @@ if ($product) {
     $heroSrcset = $heroSrc . ' 900w, ' . $heroLarge . ' 1800w';
     $heroSizes = 'max(100vw, 195svh)';
     $shareImagePath = $heroLarge;
-} elseif ($category) {
-    $heroBase = '/assets/services/category-heroes/' . $slug;
+} else {
+    $heroBase = $home ? '/assets/services/home-hero' : '/assets/services/category-heroes/' . $slug;
     $heroSrc = $heroBase . '-1280.webp';
     $heroMobileSrc = $heroBase . '-mobile.webp';
     $heroSrcset = '';
     $shareImagePath = $heroSrc;
-} else {
-    $heroBase = '/assets/services/landing-venux-datacenter';
-    $heroSrc = $heroBase . '-480.webp';
-    $heroSrcset = $heroSrc . ' 480w, ' . $heroBase . '-960.webp 960w';
-    $heroSizes = '(max-width: 700px) max(100vw, 155svh), 100vw';
-    $shareImagePath = $heroBase . '-960.jpg';
 }
 $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
