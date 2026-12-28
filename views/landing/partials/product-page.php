@@ -3,9 +3,6 @@
 $comingSoon = in_array($slug, \VnServer\Core\PublicSite::COMING_SOON, true);
 $showPurchaseGuidance = false;
 $productGuideAnchor = !$comingSoon;
-if ($comingSoon) {
-    $landingDescription = $title . ' ونوکس به‌زودی عرضه می‌شود. این سرویس در حال حاضر قابل سفارش نیست.';
-}
 
 require __DIR__ . '/page-start.php';
 
