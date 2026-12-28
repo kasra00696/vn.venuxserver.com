@@ -30,10 +30,6 @@ if (offersSlot) {
             const fragment = page.querySelector('[data-landing-fragment]');
             if (!fragment) throw new Error('Invalid offers response');
             offersSlot.replaceChildren(fragment);
-            const price = document.querySelector('[data-start-price]');
-            if (price && fragment.dataset.startingPrice) {
-                price.textContent = fragment.dataset.startingPrice;
-            }
             if (enamad && fragment.dataset.enamadUrl) {
                 enamad.href = fragment.dataset.enamadUrl;
                 enamad.hidden = false;
