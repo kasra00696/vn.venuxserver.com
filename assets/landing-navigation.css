@@ -125,6 +125,11 @@
     background: linear-gradient(0deg, var(--bg-base), transparent 25%),
         var(--hero-scrim);
 }
+.vn-hero > picture {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
 .vn-hero-photo {
     position: absolute;
     z-index: -2;
