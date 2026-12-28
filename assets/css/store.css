@@ -71,6 +71,10 @@
     min-width: 0;
     overflow-wrap: anywhere;
 }
+.store-plans > .store-plan:only-child {
+    width: min(100%, 27rem);
+    justify-self: center;
+}
 .store-plan:hover, .store-plan:focus-within { border-color: var(--accent-vivid); }
 .store-plan h3 { margin: 0; font-size: 1.125rem; font-weight: 750; line-height: 1.5; }
 .store-quarterly {

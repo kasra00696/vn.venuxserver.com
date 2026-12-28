@@ -147,15 +147,14 @@ foreach ($catalog as $familyKey => $group) {
       </div>
       <?= $icon('external') ?>
     </a>
-    <a class="vn-project-card vn-project-storage" href="https://vstorage.venuxserver.com/">
+    <div class="vn-project-card vn-project-storage vn-project-pending">
       <span class="vn-icon-chip"><?= $icon('disk') ?></span>
       <div>
         <h3><bdi>VStorage</bdi></h3>
-        <p>فضای ذخیره‌سازی فایل‌ها</p>
+        <p>در حال راه‌اندازی</p>
       </div>
-      <?= $icon('external') ?>
-    </a>
-    <div class="vn-project-card vn-project-market">
+    </div>
+    <div class="vn-project-card vn-project-market vn-project-pending">
       <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
       <div>
         <h3>ونوکس مارکت</h3>

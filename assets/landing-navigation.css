@@ -527,9 +527,9 @@ html:has(.vn-drawer[open]) { overflow:hidden; }
 [data-theme="navy"] .vn-project-storage .vn-icon-chip { color:#cbb6ff; background:#302951; }
 .vn-project-card > .vn-icon { width:22px; height:22px; color:var(--accent-vivid); }
 a.vn-project-card:is(:hover,:active,:focus-visible) { border-color:var(--accent-vivid); background:var(--accent-vivid-soft); }
-.vn-project-market { border-style:dashed; background:transparent; }
-.vn-project-market .vn-icon-chip, .vn-project-market p { color:var(--text-secondary); background:var(--bg-surface); }
-.vn-project-market p { width:fit-content; padding:2px 10px; border-radius:20px; font-size:.8rem; }
+.vn-project-pending { border-style:dashed; background:transparent; }
+.vn-project-market .vn-icon-chip { color:var(--text-secondary); background:var(--bg-surface); }
+.vn-project-pending p { width:fit-content; padding:2px 10px; border-radius:20px; background:var(--bg-surface); font-size:.8rem; }
 .vn-guide-steps .vn-icon { color:var(--accent-vivid); }
 @media (max-width:920px) {
     .vn-home-products { grid-template-columns:repeat(2,minmax(0,1fr)); }
