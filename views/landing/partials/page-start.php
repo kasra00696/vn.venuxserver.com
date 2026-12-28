@@ -27,7 +27,7 @@ $heroBase = '/assets/services/landing-' . ($home ? 'venux-datacenter' : $cover);
 $heroSmall = $heroBase . '-480.webp';
 $heroLarge = $cover === 'voice' ? $heroSmall : $heroBase . '-960.webp';
 $heroSrcset = $heroLarge === $heroSmall ? '' : $heroSmall . ' 480w, ' . $heroLarge . ' 960w';
-$heroSizes = '100vw';
+$heroSizes = '(max-width: 700px) max(100vw, 155svh), 100vw';
 $shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroBase . '-960.jpg';
 $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
@@ -56,20 +56,24 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       alt="<?= $home ? 'نمای تصویرسازی‌شده از رک‌های سرور با نور آبی' : '' ?>" fetchpriority="high">
   </picture>
   <div class="vn-wrap vn-hero-inner">
-  <?php if (!$home): ?>
-    <nav class="vn-crumb" aria-label="مسیر صفحه">
-      <ol>
-        <li><a href="/">خانه</a></li>
-        <?php if ($parent): ?><li><a href="/<?= $escape($parent) ?>"><?= $escape($catalog[$parent][0]) ?></a></li><?php endif; ?>
-        <li aria-current="page"><?= $escape($displayName) ?></li>
-      </ol>
-    </nav>
-  <?php endif; ?>
+    <?php if (!$home): ?>
+      <nav class="vn-crumb" aria-label="مسیر صفحه">
+        <ol>
+          <li><a href="/">خانه</a></li>
+          <?php if ($parent): ?><li><a href="/<?= $escape($parent) ?>"><?= $escape($catalog[$parent][0]) ?></a></li><?php endif; ?>
+          <li aria-current="page"><?= $escape($displayName) ?></li>
+        </ol>
+      </nav>
+    <?php endif; ?>
 
     <div class="vn-hero-content">
-      <h1><?= $escape($home ? 'خرید سرور مجازی و گیم‌سرور از ونوکس' : $title) ?></h1>
+      <?php if ($home): ?>
+        <h1>سرور مجازی و <em>گیم‌سرور ونوکس</em></h1>
+      <?php else: ?>
+        <h1><?= $escape($title) ?></h1>
+      <?php endif; ?>
       <?php if (!empty($comingSoon)): ?>
-      <p class="vn-hero-text"><strong>به‌زودی</strong> · این سرویس در حال حاضر قابل سفارش نیست.</p>
+      <p class="vn-hero-text"><strong class="vn-hero-status">به‌زودی</strong> این سرویس در حال حاضر قابل سفارش نیست.</p>
       <div class="vn-hero-actions">
         <a class="vn-btn vn-btn-primary" href="/<?= $escape($parent) ?>">مشاهدهٔ سایر سرویس‌ها <?= $icon('arrow') ?></a>
       </div>
@@ -77,14 +81,19 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       <p class="vn-hero-text"><?= $escape($landingIntro ?? $product[1] ?? $category[1]) ?></p>
       <div class="vn-hero-actions">
         <a class="vn-btn vn-btn-primary" href="#choices"><?= $primary ?> <?= $icon('arrow') ?></a>
-        <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="#products">تمام محصولات ونوکس سرور <?= $icon('arrow') ?></a>
+        <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="#products">همهٔ محصولات <?= $icon('arrow') ?></a>
         <?php elseif ($category || !empty($productGuideAnchor)): ?><a class="vn-btn vn-btn-outline" href="#buying-guide">راهنمای انتخاب <?= $icon('book') ?></a>
         <?php elseif ($product): ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>
       </div>
       <?php endif; ?>
     </div>
     <?php if (empty($comingSoon)): ?>
-      <a class="vn-hero-scroll" href="#landing-content" aria-label="مشاهدهٔ ادامهٔ صفحه"><?= $icon('up') ?></a>
+      <div class="vn-hero-footer">
+        <a class="vn-hero-scroll" href="#landing-content">
+          <span class="vn-hero-scroll-icon"><?= $icon('up') ?></span>
+          ادامهٔ صفحه
+        </a>
+      </div>
     <?php endif; ?>
   </div>
 </header>
