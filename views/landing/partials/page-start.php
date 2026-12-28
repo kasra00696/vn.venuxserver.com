@@ -72,7 +72,7 @@ require dirname(__DIR__, 2) . '/layout/header.php';
 
     <div class="vn-hero-content">
       <?php if ($home): ?>
-        <h1>سرور مجازی و <em>گیم‌سرور ونوکس</em></h1>
+        <h1>خرید <em>گیم‌سرور</em> و سرور مجازی گیم</h1>
       <?php else: ?>
         <h1><?= $escape($title) ?></h1>
       <?php endif; ?>
@@ -84,8 +84,8 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       <?php else: ?>
       <p class="vn-hero-text"><?= $escape($landingIntro ?? $product[1] ?? $category[1]) ?></p>
       <div class="vn-hero-actions">
-        <a class="vn-btn vn-btn-primary" href="#choices"><?= $primary ?> <?= $icon('arrow') ?></a>
-        <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="#products">همهٔ محصولات <?= $icon('arrow') ?></a>
+        <a class="vn-btn vn-btn-primary" href="<?= $home ? '/games' : '#choices' ?>"><?= $home ? 'پلن‌های گیم‌سرور' : $primary ?> <?= $icon('arrow') ?></a>
+        <?php if ($home): ?><a class="vn-btn vn-btn-outline" href="/vps">پلن‌های سرور مجازی گیم <?= $icon('arrow') ?></a>
         <?php elseif ($category || !empty($productGuideAnchor)): ?><a class="vn-btn vn-btn-outline" href="#buying-guide">راهنمای انتخاب <?= $icon('book') ?></a>
         <?php elseif ($product): ?><a class="vn-btn vn-btn-outline" href="/client/tickets/new">راهنمای خرید <?= $icon('external') ?></a><?php endif; ?>
       </div>

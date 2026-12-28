@@ -1,20 +1,31 @@
 <?php
 
-$title = 'خرید سرور مجازی و گیم‌سرور';
-$landingDescription = 'ونوکس سرور ارائه‌دهندهٔ سرور مجازی ایران، گیم‌سرور و آپ سرورهاست. محصولات قابل سفارش و راه‌های ارتباط با پشتیبانی ونوکس را ببینید.';
-$landingIntro = 'برای میزبانی سایت و برنامه یا راه‌اندازی سرور بازی، پلن‌های ونوکس را از نظر منابع و قیمت مقایسه کنید.';
+$title = 'خرید گیم‌سرور و سرور مجازی گیم';
+$landingDescription = 'گیم‌سرور ماینکرفت، کانتر و VMP و سرور مجازی گیم را در دیتاسنتر آسیاتک سفارش دهید. پلن‌های اقتصادی، ترافیک نامحدود و پشتیبانی ۲۴ ساعته با تیکت و تماس.';
+$landingIntro = 'برای راه‌اندازی سرور بازی، گیم‌سرور آمادهٔ ماینکرفت، کانتر یا VMP بگیرید یا بازی‌تان را روی سرور مجازی گیم میزبانی کنید. هر دو در دیتاسنتر آسیاتک با ترافیک نامحدود ارائه می‌شوند.';
 $showPurchaseGuidance = false;
+$faq = [
+    ['گیم‌سرور آماده یا سرور مجازی گیم؟', 'اگر می‌خواهید سرور یک بازی مشخص را سریع راه بیندازید، گیم‌سرور آمادهٔ همان بازی را بگیرید. اگر می‌خواهید نرم‌افزار سرور بازی و ابزارهای جانبی را خودتان نصب و تنظیم کنید، سرور مجازی گیم دسترسی لازم را در اختیارتان می‌گذارد.'],
+    ['برای سرور بازی چه پلنی بگیرم؟', 'تعداد بازیکنان هم‌زمان، مودها و افزونه‌ها را در نظر بگیرید. برای شروع با بودجهٔ کمتر، پلن‌های اقتصادی را ببینید. اگر بازی به سرعت هر هسته وابسته است، سرور مجازی رایزن را هم بررسی کنید.'],
+    ['تحویل سرویس چقدر طول می‌کشد؟', 'سرویس‌های قابل سفارش تحویل آنی دارند. سرور مجازی رایزن ظرف یک ساعت تحویل داده می‌شود.'],
+    ['بعد از خرید می‌توانم منابع سرور را تغییر بدهم؟', 'افزایش و کاهش منابع برای همهٔ سرویس‌ها به‌جز سرورهای CS2، CS 1.6 و TeamSpeak امکان‌پذیر است.'],
+];
 
 require __DIR__ . '/partials/page-start.php';
 
+$homeCatalog = ['games' => $catalog['games']] + $catalog;
+$categoryLabels = [
+    'games' => 'گیم‌سرور آماده',
+    'vps' => 'سرور مجازی گیم',
+];
 $categorySummaries = [
-    'vps' => 'پلن‌های زئون و رایزن ایران را برای میزبانی سایت، اجرای برنامه یا محیط توسعه مقایسه کنید.',
-    'games' => 'سرورهای ماینکرفت، VMP، کانتر و RUST را بررسی کنید و سرویس متناسب با بازی‌تان را پیدا کنید.',
+    'vps' => 'پلن‌های زئون اقتصادی و رایزن ایران را برای نصب و میزبانی سرور بازی مقایسه کنید.',
+    'games' => 'قیمت و امکانات سرورهای ماینکرفت، VMP، کانتر استرایک ۲ و کانتر ۱.۶ را ببینید.',
     'app-servers' => 'سرویس‌های تیم‌اسپیک، سینوس بات و دیتابیس را برای ارتباط تیمی، پخش موسیقی و نگهداری داده بررسی کنید.',
 ];
 $serviceSummaries = [
-    'vps-iran' => 'سرورهای زئون ایران برای میزبانی سایت و اجرای برنامه با بودجهٔ کمتر.',
-    'vps-iran-ryzen' => 'سرور رایزن ایران برای برنامه‌هایی که به سرعت پردازش تک‌هسته‌ای وابسته‌اند.',
+    'vps-iran' => 'سرور مجازی زئون در آسیاتک برای راه‌اندازی سرور بازی با بودجهٔ کمتر.',
+    'vps-iran-ryzen' => 'سرور مجازی رایزن برای بازی‌هایی که به سرعت پردازش تک‌هسته‌ای وابسته‌اند، با تحویل یک‌ساعته.',
     'vmp' => 'برای راه‌اندازی شهر رول‌پلی، منابع را متناسب با اسکریپت‌ها و تعداد بازیکنان انتخاب کنید.',
     'minecraft' => 'پلن‌های زئون ماینکرفت برای دنیاهای دوستانه یا عمومی، با پنل مدیریت و بکاپ.',
     'minecraft-ryzen' => 'پلن‌های رایزن برای دنیاهای مودشده یا سرورهای پرترافیک ماینکرفت.',
@@ -25,7 +36,7 @@ $serviceSummaries = [
 $productImageSizes = '(max-width: 360px) calc(100vw - 34px), (max-width: 700px) calc(50vw - 27px), '
     . '(max-width: 920px) calc(50vw - 47px), (max-width: 1352px) calc(25vw - 33.5px), 304.5px';
 $services = [];
-foreach ($catalog as $familyKey => $group) {
+foreach ($homeCatalog as $familyKey => $group) {
     foreach ($group[3] as $path => $entry) {
         $services[$path] = [$familyKey, $entry];
     }
@@ -33,33 +44,33 @@ foreach ($catalog as $familyKey => $group) {
 ?>
 
 <div class="vn-section vn-home-intros">
-  <section class="vn-home-intro" aria-labelledby="home-vps-title">
-    <img src="/assets/services/landing-ryzen-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
-    <div>
-      <h2 id="home-vps-title">سرور مجازی ایران برای سایت و برنامه</h2>
-      <p>برای میزبانی سایت، اجرای برنامه و راه‌اندازی محیط توسعه، می‌توانید سرور مجازی زئون یا رایزن را انتخاب کنید. پلن‌های زئون گزینهٔ اقتصادی‌اند و پلن‌های رایزن برای کارهایی مناسب‌اند که به سرعت هر هسته وابسته‌اند. تعداد هسته، رم و فضای دیسک را در صفحهٔ هر سری مقایسه کنید.</p>
-    </div>
-  </section>
   <section class="vn-home-intro" aria-labelledby="home-games-title">
     <img src="/assets/services/landing-venux-gaming-480.webp"
       srcset="/assets/services/landing-venux-gaming-480.webp 480w, /assets/services/landing-venux-gaming-960.webp 960w"
       sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 1352px) calc(50vw - 44px), 632px"
       width="480" height="245" loading="lazy" decoding="async" alt="قلعه‌ای روشن در یک دنیای خیالی برای بازی چندنفره">
     <div>
-      <h2 id="home-games-title">میزبانی بازی‌های چندنفره</h2>
-      <p>برای ساخت دنیای ماینکرفت، راه‌اندازی شهر رول‌پلی VMP یا میزبانی مسابقهٔ کانتر، سرور مخصوص همان بازی را انتخاب کنید. مشخصات هر پلن به شما کمک می‌کند منابع و امکانات مدیریت سرور را با تعداد بازیکنان و افزونه‌ها بسنجید.</p>
+      <h2 id="home-games-title">گیم‌سرور آماده برای بازی چندنفره</h2>
+      <p>برای ساخت دنیای <a class="vn-text-link" href="/minecraft">ماینکرفت</a>، راه‌اندازی شهر رول‌پلی <a class="vn-text-link" href="/vmp">VMP</a> یا میزبانی مسابقه در <a class="vn-text-link" href="/cs2">کانتر استرایک ۲</a> و <a class="vn-text-link" href="/cs-1.6">کانتر ۱.۶</a>، سرور مخصوص همان بازی را انتخاب کنید. پلن‌ها را با توجه به تعداد بازیکنان و افزونه‌ها مقایسه کنید تا بازی روان و بدون لگ اجرا شود.</p>
+    </div>
+  </section>
+  <section class="vn-home-intro" aria-labelledby="home-vps-title">
+    <img src="/assets/services/landing-ryzen-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
+    <div>
+      <h2 id="home-vps-title">سرور مجازی گیم برای نصب و مدیریت بازی</h2>
+      <p>برای نصب و تنظیم سرور بازی روی محیط دلخواهتان، <a class="vn-text-link" href="/vps-iran">سرور مجازی اقتصادی زئون</a> و <a class="vn-text-link" href="/vps-iran-ryzen">سرور مجازی رایزن</a> را مقایسه کنید. سیستم‌عامل سازگار با بازی و منابع لازم برای بازیکنان هم‌زمان، مودها و نسخه‌های پشتیبان را پیش از سفارش بررسی کنید.</p>
     </div>
   </section>
 </div>
 
 <section class="vn-section" id="choices" aria-labelledby="home-categories-title">
   <?php require __DIR__ . '/partials/offer-slot.php'; ?>
-  <h2 id="home-categories-title">صفحات اصلی سرویس‌ها</h2>
+  <h2 id="home-categories-title">سرویس‌ها و قیمت پلن‌ها</h2>
   <nav class="vn-home-categories" aria-labelledby="home-categories-title">
-    <?php foreach ($catalog as $path => $group): ?>
+    <?php foreach ($homeCatalog as $path => $group): ?>
       <a href="/<?= $escape($path) ?>" aria-labelledby="category-<?= $escape($path) ?>" aria-describedby="category-summary-<?= $escape($path) ?>">
         <span class="vn-icon-chip"><?= $icon($familyIcons[$path]) ?></span>
-        <strong id="category-<?= $escape($path) ?>"><?= $escape($group[0]) ?></strong>
+        <strong id="category-<?= $escape($path) ?>"><?= $escape($categoryLabels[$path] ?? $group[0]) ?></strong>
         <?= $icon('arrow') ?>
         <p id="category-summary-<?= $escape($path) ?>"><?= $escape($categorySummaries[$path] ?? $group[1]) ?></p>
       </a>
@@ -98,23 +109,21 @@ foreach ($catalog as $familyKey => $group) {
   <div class="vn-guide-grid vn-guide-three vn-home-benefits">
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('server') ?></span>
-      <h3>سرور مجازی در دیتاسنتر ایران</h3>
-      <p>برای میزبانی سایت یا برنامه در ایران، می‌توانید بین پلن‌های زئون و رایزن در دیتاسنتر آسیاتک انتخاب کنید.</p>
+      <h3>دیتاسنتر آسیاتک و آپ‌تایم ۹۹٪</h3>
+      <p>همهٔ سرویس‌ها در دیتاسنتر آسیاتک ایران با آپ‌تایم ۹۹٪ و ترافیک نامحدود ارائه می‌شوند.</p>
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('receipt') ?></span>
-      <h3>مشخصات و قیمت پیش از سفارش</h3>
-      <p>منابع، امکانات مدیریت و قیمت هر پلن را در صفحهٔ محصول کنار هم ببینید.</p>
+      <h3>مدیریت حرفه‌ای سرور</h3>
+      <p>برای گیم‌سرور و سرور مجازی می‌توانید پلن مدیریت حرفه‌ای انتخاب کنید. امکانات و قیمت هر پلن را پیش از سفارش بررسی کنید.</p>
     </div>
     <div class="vn-guide-tile">
       <span class="vn-icon-chip"><?= $icon('support') ?></span>
-      <h3>پشتیبانی پیش و پس از خرید</h3>
-      <p>برای انتخاب پلن، راه‌اندازی و پیگیری سرویس می‌توانید با تیم ونوکس در تماس باشید.</p>
+      <h3>پشتیبانی ۲۴ ساعته</h3>
+      <p>تیم ونوکس شبانه‌روز از طریق تیکت و تماس تلفنی برای انتخاب پلن، راه‌اندازی و پیگیری سرویس پاسخ‌گوست.</p>
     </div>
   </div>
 </section>
-
-<?php require __DIR__ . '/partials/home-buying-guide.php'; ?>
 
 <section class="vn-section vn-projects" aria-labelledby="venux-sites-title">
   <div class="vn-section-head">
