@@ -137,7 +137,7 @@
 .vn-hero-product .vn-hero-photo { object-position: 70% center; }
 .vn-hero-inner {
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto 1fr;
     gap: clamp(16px, 3vh, 32px);
     padding-block: clamp(20px, 4vh, 44px);
 }
@@ -163,39 +163,6 @@
 .vn-hero .vn-btn-outline { border-color: var(--hero-line); background: var(--hero-surface); color: var(--hero-ink); }
 .vn-hero .vn-btn-outline:hover { border-color: var(--hero-accent); }
 .vn-hero :focus-visible { outline-color: var(--hero-accent); }
-.vn-hero-footer {
-    grid-row: 3;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: clamp(12px, 2vw, 28px);
-}
-.vn-hero-footer::before, .vn-hero-footer::after {
-    content: '';
-    flex: 1;
-    border-block-start: 1px solid var(--hero-line);
-}
-.vn-hero-scroll {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    color: var(--hero-muted);
-    font-size: .82rem;
-    font-weight: 750;
-}
-.vn-hero-scroll-icon {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--hero-line);
-    border-radius: 50%;
-    background: var(--hero-surface);
-    color: var(--hero-accent);
-}
-.vn-hero-scroll:hover { color: var(--hero-ink); }
-.vn-hero-scroll:hover .vn-hero-scroll-icon { border-color: var(--hero-accent); }
-.vn-hero-scroll .vn-icon { width: 17px; height: 17px; transform: rotate(180deg); }
 
 .vn-facts { margin-block-start: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--border-subtle); border-radius: 17px; overflow: hidden; background: var(--bg-surface); }
 .vn-facts > * { min-height: 76px; display: flex; align-items: center; gap: 13px; padding: 12px clamp(14px, 2.5vw, 30px); }
@@ -618,12 +585,10 @@ a.vn-project-card:is(:hover,:active,:focus-visible) { border-color:var(--accent-
 }
 .vn-hero-home::before { content: none; }
 .vn-hero-home .vn-hero-inner {
-    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
     grid-template-rows: auto auto;
     align-items: center;
-    column-gap: clamp(24px, 5vw, 72px);
     row-gap: clamp(18px, 3vw, 38px);
-    padding-block: clamp(32px, 6vw, 86px) 0;
+    padding-block: clamp(32px, 6vw, 86px);
 }
 .vn-hero-home .vn-hero-content {
     grid-row: auto;
@@ -698,14 +663,41 @@ a.vn-project-card:is(:hover,:active,:focus-visible) { border-color:var(--accent-
 .vn-hero-stage[data-active] .vn-hero-photo { filter: var(--hero-photo-lit-grade); }
 .vn-hero-home h1 { font-size: clamp(2.4rem, 4.8vw, 4.9rem); }
 .vn-hero-home .vn-hero-text { margin-block: 16px 23px; }
-.vn-hero-home .vn-hero-footer { grid-column: 1 / -1; grid-row: 2; }
+
+@media (min-width: 801px) {
+    .vn-hero,
+    .vn-hero-home .vn-hero-inner { min-height: clamp(480px, 72svh, 720px); }
+    .vn-hero-inner { width: min(91%, 1600px); }
+    .vn-hero-home .vn-hero-inner { grid-template-rows: 1fr; }
+    .vn-hero-home .vn-hero-content { position: relative; z-index: 1; width: min(56%, 45rem); }
+    .vn-hero-home .vn-hero-stage {
+        position: absolute;
+        inset: 0;
+        aspect-ratio: auto;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+    .vn-hero-home .vn-hero-stage::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background: linear-gradient(0deg, var(--bg-base), transparent 16%), var(--hero-scrim);
+    }
+    .vn-hero-home .vn-hero-interact {
+        inset-inline-start: auto;
+        width: 48%;
+        padding: clamp(20px, 4vw, 68px);
+    }
+}
 
 @media (max-width: 800px) {
-    .vn-hero-home .vn-hero-inner { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 16px; padding-block-start: 24px; }
+    .vn-hero-home .vn-hero-inner { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 16px; padding-block: 24px 12px; }
     .vn-hero-home h1 { font-size: clamp(1.85rem, 7.7vw, 3.2rem); }
     .vn-hero-home .vn-hero-text { margin-block: 10px 15px; }
     .vn-hero-stage { aspect-ratio: 2; }
-    .vn-hero-home .vn-hero-footer { grid-row: auto; }
 }
 @media (max-width: 360px) {
     .vn-hero-home .vn-hero-inner { gap: 12px; padding-block-start: 18px; }

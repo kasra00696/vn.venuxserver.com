@@ -29,7 +29,7 @@ if ($product) {
     $heroSrc = $heroBase . '-480.webp';
     $heroSrcset = $cover === 'voice' ? '' : $heroSrc . ' 480w, ' . $heroBase . '-960.webp 960w';
     $heroSizes = $home
-        ? '(max-width: 700px) calc(100vw - 32px), (max-width: 800px) calc(100vw - 72px), min(52vw, 660px)'
+        ? '(max-width: 700px) calc(100vw - 32px), (max-width: 800px) calc(100vw - 72px), 100vw'
         : '(max-width: 700px) max(100vw, 155svh), 100vw';
     $shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroBase . '-960.jpg';
 }
@@ -98,14 +98,6 @@ require dirname(__DIR__, 2) . '/layout/header.php';
         <button class="vn-hero-interact" type="button" data-hero-interact aria-pressed="false" hidden>
           <span class="vn-hero-interact-label"><?= $icon('sun') ?> نورپردازی تصویر</span>
         </button>
-      </div>
-    <?php endif; ?>
-    <?php if (empty($comingSoon)): ?>
-      <div class="vn-hero-footer">
-        <a class="vn-hero-scroll" href="#landing-content">
-          <span class="vn-hero-scroll-icon"><?= $icon('up') ?></span>
-          ادامهٔ صفحه
-        </a>
       </div>
     <?php endif; ?>
   </div>
