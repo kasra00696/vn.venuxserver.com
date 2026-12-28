@@ -109,48 +109,6 @@ window.addEventListener('storage', event => {
     }
 });
 
-const heroStage = document.querySelector('[data-hero-stage]');
-const heroToggle = heroStage?.querySelector('[data-hero-interact]');
-if (heroToggle) {
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let pointerFrame = 0;
-    let pointerX;
-    let pointerY;
-
-    const positionSpotlight = () => {
-        pointerFrame = 0;
-        const bounds = heroStage.getBoundingClientRect();
-        if (!bounds.width || !bounds.height) return;
-        const percent = (position, start, size) =>
-            Math.min(100, Math.max(0, (position - start) / size * 100)).toFixed(1) + '%';
-        heroStage.style.setProperty('--hero-pointer-x', percent(pointerX, bounds.left, bounds.width));
-        heroStage.style.setProperty('--hero-pointer-y', percent(pointerY, bounds.top, bounds.height));
-        heroStage.setAttribute('data-pointing', '');
-    };
-
-    const clearSpotlight = () => {
-        if (pointerFrame) cancelAnimationFrame(pointerFrame);
-        pointerFrame = 0;
-        heroStage.removeAttribute('data-pointing');
-    };
-
-    heroStage.addEventListener('pointermove', event => {
-        if (reducedMotion.matches || event.pointerType === 'touch' || event.buttons) return;
-        pointerX = event.clientX;
-        pointerY = event.clientY;
-        if (!pointerFrame) pointerFrame = requestAnimationFrame(positionSpotlight);
-    }, { passive: true });
-    heroStage.addEventListener('pointerleave', clearSpotlight);
-    heroStage.addEventListener('pointercancel', clearSpotlight);
-    reducedMotion.addEventListener('change', clearSpotlight);
-
-    heroToggle.addEventListener('click', () => {
-        const active = heroStage.toggleAttribute('data-active');
-        heroToggle.setAttribute('aria-pressed', String(active));
-    });
-    heroToggle.hidden = false;
-}
-
 if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const reveal = new IntersectionObserver(entries => {
         for (const entry of entries) {

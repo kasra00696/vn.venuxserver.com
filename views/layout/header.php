@@ -51,10 +51,10 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <style><?php readfile(dirname(__DIR__, 2) . '/assets/fonts/vazirmatn.css'); ?></style>
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css?v=1"><?php endif; ?>
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261228-6">
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261228-7">
   <?php if (!empty($publicLandingShell)): ?><link rel="stylesheet" href="/assets/css/store.css?v=3"><?php endif; ?>
   <?php if (!empty($publicLandingShell)): ?><script src="/assets/landing-offers.js?v=1" defer></script><?php endif; ?>
-  <script src="/assets/landing-navigation.js?v=20261228-hero" defer></script>
+  <script src="/assets/landing-navigation.js?v=20261228-2" defer></script>
   <script src="/assets/scroll-navigation.js?v=20261218-3" defer></script>
 </head>
 <body id="top" class="vn-site <?= !empty($configurator) ? 'vn-configurator' : '' ?>">
