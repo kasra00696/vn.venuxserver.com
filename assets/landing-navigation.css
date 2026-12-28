@@ -134,6 +134,7 @@
     object-fit: cover;
     filter: var(--hero-photo-grade);
 }
+.vn-hero-product .vn-hero-photo { object-position: 70% center; }
 .vn-hero-inner {
     display: grid;
     grid-template-rows: auto 1fr auto;
@@ -311,6 +312,7 @@
     .vn-hero-text { margin-block: 14px 18px; }
     .vn-hero::before { background: var(--hero-scrim-mobile); }
     .vn-hero-photo { object-position: 30% center; }
+    .vn-hero-product .vn-hero-photo { object-position: center; }
     .vn-facts { grid-template-columns: minmax(0, 1fr); }
     .vn-facts > * { min-height: 59px; }
     .vn-facts > * + * { border-inline-start: 0; border-block-start: 1px solid var(--border-subtle); }

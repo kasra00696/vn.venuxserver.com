@@ -11,7 +11,7 @@
       ?>
         <a class="vn-service-card" href="/<?= $escape($path) ?>" data-family="<?= $escape($slug) ?>">
           <div class="vn-card-media">
-            <img src="/assets/services/landing-<?= $escape($media[$path]) ?>-480.webp" width="480" height="245" loading="lazy" decoding="async" alt="">
+            <img src="/assets/services/product-cards/<?= $escape($path) ?>.webp?v=2" width="360" height="160" loading="lazy" decoding="async" alt="">
           </div>
           <div class="vn-card-body">
             <h3><span class="vn-icon-chip"><?= $icon($familyIcons[$slug]) ?></span><?= $escape($entry[0]) ?></h3>

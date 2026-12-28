@@ -26,10 +26,10 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <?php require __DIR__ . '/theme-init.php'; ?>
-  <?php if (isset($heroSmall, $heroLarge)): ?>
+  <?php if (isset($heroSrc)): ?>
     <link rel="preload" as="image" type="image/webp" fetchpriority="high"
       <?php if ($heroSrcset): ?>imagesrcset="<?= $escape($heroSrcset) ?>" imagesizes="<?= $escape($heroSizes) ?>"
-      <?php else: ?>href="<?= $escape($heroSmall) ?>"<?php endif; ?>>
+      <?php else: ?>href="<?= $escape($heroSrc) ?>"<?php endif; ?>>
   <?php endif; ?>
   <title><?= $escape($pageTitle) ?></title>
   <?php if ($canonical): ?>
@@ -51,7 +51,7 @@ $categoryHomeLabel = static fn(string $name): string => 'صفحه اصلی ' . s
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <style><?php readfile(dirname(__DIR__, 2) . '/assets/fonts/vazirmatn.css'); ?></style>
   <?php if (!empty($configurator)): ?><link rel="stylesheet" href="/assets/tailwind.css?v=1"><?php endif; ?>
-  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261228-3">
+  <link rel="stylesheet" href="/assets/landing-navigation.css?v=20261228-4">
   <?php if (!empty($publicLandingShell)): ?><link rel="stylesheet" href="/assets/css/store.css?v=3"><?php endif; ?>
   <?php if (!empty($publicLandingShell)): ?><script src="/assets/landing-offers.js?v=1" defer></script><?php endif; ?>
   <script src="/assets/landing-navigation.js?v=20261218-account" defer></script>

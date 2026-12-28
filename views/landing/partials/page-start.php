@@ -15,20 +15,22 @@ $family = $parent ?? $slug;
 $publicPath = '/' . $slug;
 $displayName = $product[0] ?? $category[0] ?? 'ونوکس سرور';
 $pageTitle = ($searchTitle ?? $title) . ' | ونوکس سرور';
-$media = [
-    '' => 'cloud', 'vps' => 'cloud', 'vps-iran' => 'cloud', 'vps-iran-ryzen' => 'ryzen',
-    'games' => 'minecraft', 'minecraft' => 'minecraft', 'minecraft-ryzen' => 'minecraft',
-    'cs2' => 'cs2', 'cs-1.6' => 'cs16', 'vmp' => 'vmp', 'rust-ryzen' => 'ryzen',
-    'app-servers' => 'voice', 'teamspeak' => 'voice', 'sinusbot' => 'voice', 'database' => 'cloud',
-];
-$cover = $media[$slug];
-$asset = static fn(string $image, int $width): string => '/assets/services/landing-' . $image . '-' . $width . '.jpg';
-$heroBase = '/assets/services/landing-' . ($home ? 'venux-datacenter' : $cover);
-$heroSmall = $heroBase . '-480.webp';
-$heroLarge = $cover === 'voice' ? $heroSmall : $heroBase . '-960.webp';
-$heroSrcset = $heroLarge === $heroSmall ? '' : $heroSmall . ' 480w, ' . $heroLarge . ' 960w';
-$heroSizes = '(max-width: 700px) max(100vw, 155svh), 100vw';
-$shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroBase . '-960.jpg';
+if ($product) {
+    $heroBase = '/assets/services/product-heroes/' . $slug;
+    $heroSrc = $heroBase . '-900.webp';
+    $heroLarge = $heroBase . '-1800.webp';
+    $heroSrcset = $heroSrc . ' 900w, ' . $heroLarge . ' 1800w';
+    $heroSizes = 'max(100vw, 195svh)';
+    $shareImagePath = $heroLarge;
+} else {
+    $covers = ['' => 'venux-datacenter', 'vps' => 'cloud', 'games' => 'minecraft', 'app-servers' => 'voice'];
+    $cover = $covers[$slug];
+    $heroBase = '/assets/services/landing-' . $cover;
+    $heroSrc = $heroBase . '-480.webp';
+    $heroSrcset = $cover === 'voice' ? '' : $heroSrc . ' 480w, ' . $heroBase . '-960.webp 960w';
+    $heroSizes = '(max-width: 700px) max(100vw, 155svh), 100vw';
+    $shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroBase . '-960.jpg';
+}
 $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
     '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
@@ -48,13 +50,10 @@ if ($product) {
 }
 require dirname(__DIR__, 2) . '/layout/header.php';
 ?>
-<header class="vn-hero<?= $home ? ' vn-hero-home' : '' ?>" data-family="<?= $escape($family) ?>">
-  <picture>
-    <source type="image/webp" <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php else: ?>srcset="<?= $escape($heroSmall) ?>"<?php endif; ?>>
-    <img class="vn-hero-photo" src="<?= $escape($heroBase) ?>-480.jpg"
-      <?php if ($heroSrcset): ?>srcset="<?= $escape($heroBase) ?>-480.jpg 480w, <?= $escape($heroBase) ?>-960.jpg 960w" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
-      alt="<?= $home ? 'نمای تصویرسازی‌شده از رک‌های سرور با نور آبی' : '' ?>" fetchpriority="high">
-  </picture>
+<header class="vn-hero<?= $home ? ' vn-hero-home' : ($product ? ' vn-hero-product' : '') ?>" data-family="<?= $escape($family) ?>">
+  <img class="vn-hero-photo" src="<?= $escape($heroSrc) ?>"
+    <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
+    alt="<?= $home ? 'نمای تصویرسازی‌شده از رک‌های سرور با نور آبی' : '' ?>" fetchpriority="high">
   <div class="vn-wrap vn-hero-inner">
     <?php if (!$home): ?>
       <nav class="vn-crumb" aria-label="مسیر صفحه">
