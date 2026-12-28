@@ -27,7 +27,7 @@ $heroBase = '/assets/services/landing-' . ($home ? 'venux-datacenter' : $cover);
 $heroSmall = $heroBase . '-480.webp';
 $heroLarge = $cover === 'voice' ? $heroSmall : $heroBase . '-960.webp';
 $heroSrcset = $heroLarge === $heroSmall ? '' : $heroSmall . ' 480w, ' . $heroLarge . ' 960w';
-$heroSizes = '(max-width: 700px) calc(100vw - 32px), (max-width: 1352px) calc(64vw - 46px), 819px';
+$heroSizes = '100vw';
 $shareImagePath = $cover === 'voice' ? '/assets/images/logo.png' : $heroBase . '-960.jpg';
 $fa = static fn($value): string => strtr((string) $value, [
     '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
@@ -48,7 +48,14 @@ if ($product) {
 }
 require dirname(__DIR__, 2) . '/layout/header.php';
 ?>
-<div class="vn-wrap vn-landing<?= $home ? ' vn-landing-home' : ($category ? ' vn-landing-category' : '') ?><?= !empty($productGuideAnchor) ? ' vn-landing-product' : '' ?>" data-family="<?= $escape($family) ?>">
+<header class="vn-hero<?= $home ? ' vn-hero-home' : '' ?>" data-family="<?= $escape($family) ?>">
+  <picture>
+    <source type="image/webp" <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php else: ?>srcset="<?= $escape($heroSmall) ?>"<?php endif; ?>>
+    <img class="vn-hero-photo" src="<?= $escape($heroBase) ?>-480.jpg"
+      <?php if ($heroSrcset): ?>srcset="<?= $escape($heroBase) ?>-480.jpg 480w, <?= $escape($heroBase) ?>-960.jpg 960w" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
+      alt="<?= $home ? 'نمای تصویرسازی‌شده از رک‌های سرور با نور آبی' : '' ?>" fetchpriority="high">
+  </picture>
+  <div class="vn-wrap vn-hero-inner">
   <?php if (!$home): ?>
     <nav class="vn-crumb" aria-label="مسیر صفحه">
       <ol>
@@ -59,13 +66,6 @@ require dirname(__DIR__, 2) . '/layout/header.php';
     </nav>
   <?php endif; ?>
 
-  <header class="vn-hero <?= $home ? 'vn-hero-home' : '' ?>">
-    <picture>
-      <source type="image/webp" <?php if ($heroSrcset): ?>srcset="<?= $escape($heroSrcset) ?>" sizes="<?= $escape($heroSizes) ?>"<?php else: ?>srcset="<?= $escape($heroSmall) ?>"<?php endif; ?>>
-      <img class="vn-hero-photo" src="<?= $escape($heroBase) ?>-480.jpg"
-        <?php if ($heroSrcset): ?>srcset="<?= $escape($heroBase) ?>-480.jpg 480w, <?= $escape($heroBase) ?>-960.jpg 960w" sizes="<?= $escape($heroSizes) ?>"<?php endif; ?>
-        alt="<?= $home ? 'نمای تصویرسازی‌شده از رک‌های سرور با نور آبی' : '' ?>" fetchpriority="high">
-    </picture>
     <div class="vn-hero-content">
       <h1><?= $escape($home ? 'خرید سرور مجازی و گیم‌سرور از ونوکس' : $title) ?></h1>
       <?php if (!empty($comingSoon)): ?>
@@ -83,7 +83,9 @@ require dirname(__DIR__, 2) . '/layout/header.php';
       </div>
       <?php endif; ?>
     </div>
-    <?php if ($home): ?>
-      <div class="vn-rack" aria-hidden="true"><div class="vn-rack-top"></div><div class="vn-rack-unit"></div><div class="vn-rack-unit"></div><div class="vn-rack-unit"></div></div>
+    <?php if (empty($comingSoon)): ?>
+      <a class="vn-hero-scroll" href="#landing-content" aria-label="مشاهدهٔ ادامهٔ صفحه"><?= $icon('up') ?></a>
     <?php endif; ?>
-  </header>
+  </div>
+</header>
+<div id="landing-content" class="vn-wrap vn-landing<?= $home ? ' vn-landing-home' : ($category ? ' vn-landing-category' : '') ?><?= !empty($productGuideAnchor) ? ' vn-landing-product' : '' ?>" data-family="<?= $escape($family) ?>">
