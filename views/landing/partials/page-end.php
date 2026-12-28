@@ -1,3 +1,5 @@
+  <?php require __DIR__ . '/support-channels.php'; ?>
+
   <?php if ($showPurchaseGuidance ?? true): ?>
     <?php require __DIR__ . '/after-plans.php'; ?>
 

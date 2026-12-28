@@ -43,5 +43,4 @@ require __DIR__ . '/choices.php';
 <?php endif; ?>
 
 <?php
-require __DIR__ . '/support-channels.php';
 require __DIR__ . '/page-end.php';

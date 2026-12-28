@@ -29,3 +29,11 @@
     </a>
   </div>
 </section>
+
+<section class="vn-home-refund" aria-labelledby="refund-title">
+  <span class="vn-icon-chip"><?= $icon('check') ?></span>
+  <div>
+    <h2 id="refund-title">شرایط بازگشت وجه</h2>
+    <p>همهٔ سرویس‌های ونوکس به‌جز سرور مجازی رایزن، طبق شرایط همان سرویس امکان بازگشت وجه دارند. برای اطلاع از مهلت و شرایط بازپرداخت پلن موردنظر، از پشتیبانی بپرسید.</p>
+  </div>
+</section>

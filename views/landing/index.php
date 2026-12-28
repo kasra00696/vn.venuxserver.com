@@ -116,16 +116,6 @@ foreach ($catalog as $familyKey => $group) {
 
 <?php require __DIR__ . '/partials/home-buying-guide.php'; ?>
 
-<?php require __DIR__ . '/partials/support-channels.php'; ?>
-
-<section class="vn-home-refund" aria-labelledby="home-refund-title">
-  <span class="vn-icon-chip"><?= $icon('check') ?></span>
-  <div>
-    <h2 id="home-refund-title">امکان بازگشت وجه</h2>
-    <p>امکان بازگشت وجه برای بعضی سرویس‌ها، از جمله سرورهای مجازی ایران، طبق شرایط همان سرویس وجود دارد. برای اطلاع از مهلت و شرایط بازپرداخت پلن موردنظر، پیش از سفارش از پشتیبانی بپرسید.</p>
-  </div>
-</section>
-
 <section class="vn-section vn-projects" aria-labelledby="venux-sites-title">
   <div class="vn-section-head">
     <h2 id="venux-sites-title">ابزارها و کامیونیتی‌های آنلاین ونوکس سرور</h2>
