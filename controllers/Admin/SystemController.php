@@ -3,6 +3,7 @@
 namespace VnServer\Controllers\Admin;
 
 use VnServer\Core\BillingDates;
+use VnServer\Core\DatabaseBackup;
 use VnServer\Core\LandingOffers;
 use VnServer\Core\SsoServiceKey;
 
@@ -219,5 +220,66 @@ final class SystemController extends AdminController
         $checkedAt = time();
 
         require_once dirname(__DIR__, 2) . '/views/admin/health.php';
+    }
+
+    public function downloadDatabase(): void
+    {
+        $this->requireAdminAuth();
+        $file = tmpfile();
+        try {
+            if ($file === false) {
+                throw new \RuntimeException('Could not open temporary backup file.');
+            }
+            (new DatabaseBackup($this->db->getPdo()))->export($file);
+            rewind($file);
+            $filename = 'vnserver-' . gmdate('Y-m-d-His') . '.jsonl';
+            header('Cache-Control: no-store');
+            header('Content-Type: application/octet-stream');
+            header('Content-Disposition: attachment; filename="' . $filename . '"');
+            fpassthru($file);
+        } catch (\Throwable $error) {
+            error_log('Database backup failed: ' . $error::class . ' (' . $error->getCode() . ')');
+            $_SESSION['flash_error'] = 'تهیهٔ فایل پشتیبان دیتابیس انجام نشد.';
+            header('Location: /admin/health#database', true, 303);
+        } finally {
+            if (is_resource($file)) {
+                fclose($file);
+            }
+        }
+    }
+
+    public function restoreDatabase(): void
+    {
+        $this->requireAdminAuth();
+        $upload = $_FILES['backup'] ?? [];
+        $file = false;
+        try {
+            if (($_POST['confirm_restore'] ?? '') !== '1') {
+                throw new \DomainException('جایگزینی دیتابیس را تأیید کنید.');
+            }
+            if (($upload['error'] ?? null) !== UPLOAD_ERR_OK || !is_string($upload['tmp_name'] ?? null)
+                || !is_uploaded_file($upload['tmp_name'])) {
+                throw new \DomainException('بارگذاری فایل کامل نشد. فایل و محدودیت حجم سرور را بررسی کنید.');
+            }
+            $file = fopen($upload['tmp_name'], 'rb');
+            if ($file === false) {
+                throw new \RuntimeException('Could not open uploaded backup.');
+            }
+            (new DatabaseBackup($this->db->getPdo()))->restore($file);
+            unset($_SESSION['vn_local_admin'], $_SESSION['csrf']);
+            $_SESSION['database_restored'] = true;
+            header('Location: /admin/login', true, 303);
+            return;
+        } catch (\DomainException $error) {
+            $_SESSION['flash_error'] = $error->getMessage();
+        } catch (\Throwable $error) {
+            error_log('Database restore failed: ' . $error::class . ' (' . $error->getCode() . ')');
+            $_SESSION['flash_error'] = 'بازیابی دیتابیس انجام نشد.';
+        } finally {
+            if (is_resource($file)) {
+                fclose($file);
+            }
+        }
+        header('Location: /admin/health#database', true, 303);
     }
 }

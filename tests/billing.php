@@ -782,4 +782,25 @@ if (($argv[2] ?? '') === 'replacement') {
     require __DIR__ . '/replacement.php';
 }
 require __DIR__ . '/service-resize.php';
+$backup = new \VnServer\Core\DatabaseBackup($db->getPdo());
+$backupFile = tmpfile();
+$originalLimit = $db->fetchColumn('SELECT HEX(bucket) FROM vn_login_limits LIMIT 1');
+$sessionVersion = (int)$db->fetchColumn("SELECT session_version FROM vn_admin_users WHERE username = 'fixture'");
+$backup->export($backupFile);
+$db->insert('vn_settings', ['setting_key' => 'after-backup', 'setting_value' => 'keep on rollback']);
+$incomplete = tmpfile();
+rewind($backupFile);
+stream_copy_to_stream($backupFile, $incomplete, fstat($backupFile)['size'] - 1);
+rewind($incomplete);
+check(rejected(fn() => $backup->restore($incomplete))
+    && $db->fetchColumn("SELECT setting_value FROM vn_settings WHERE setting_key = 'after-backup'") === 'keep on rollback',
+    'incomplete database backup rolls back data replacement');
+rewind($backupFile);
+$backup->restore($backupFile);
+check($originalLimit !== false && $db->fetchColumn('SELECT HEX(bucket) FROM vn_login_limits LIMIT 1') === $originalLimit
+    && $db->fetchColumn("SELECT setting_value FROM vn_settings WHERE setting_key = 'after-backup'") === false
+    && (int)$db->fetchColumn("SELECT session_version FROM vn_admin_users WHERE username = 'fixture'") > $sessionVersion,
+    'database backup restores binary data, replaces later records and expires admin sessions');
+fclose($incomplete);
+fclose($backupFile);
 $completed = true;

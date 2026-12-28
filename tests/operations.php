@@ -161,7 +161,10 @@ $serviceDetail = renderPage('/admin/services/' . $serviceId, fn()=>(new Admin\Se
 check(str_contains($serviceDetail, 'id="reconcile-title"') && str_contains($serviceDetail, 'name="verified"')
     && !str_contains($serviceDetail, 'name="reference"') && !str_contains($serviceDetail, 'onTerminate'), 'plain-language reconciliation form');
 $db->update('vn_services', ['pending_operation' => null], 'id = ?', [$serviceId]);
-renderPage('/admin/health', (new Admin\SystemController())->health(...));
+$health = renderPage('/admin/health', (new Admin\SystemController())->health(...));
+check(str_contains($health, '/admin/health/database/download')
+    && str_contains($health, '/admin/health/database/restore')
+    && str_contains($health, 'name="csrf"'), 'database backup controls on the health page');
 $db->insert('vn_invoices', [
     'invoice_number' => 'INV-ORD-HISTORY', 'user_id' => 7, 'order_id' => $historicalOrder,
     'type' => 'new_service', 'description' => 'Order ORD-HISTORY', 'amount_irr' => 0,

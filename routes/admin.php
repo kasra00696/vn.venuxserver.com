@@ -21,6 +21,8 @@ $router->post('/admin/servers/test-connection', [Admin\ServerController::class, 
 $router->get('/admin/logs', [Admin\SystemController::class, 'logs']);
 $router->post('/admin/logs/clear', [Admin\SystemController::class, 'clearLogs']);
 $router->get('/admin/health', [Admin\SystemController::class, 'health']);
+$router->get('/admin/health/database/download', [Admin\SystemController::class, 'downloadDatabase']);
+$router->post('/admin/health/database/restore', [Admin\SystemController::class, 'restoreDatabase']);
 $router->get('/admin/rates', [Admin\PricingController::class, 'rates']);
 $router->post('/admin/pricing-templates/save', [Admin\PricingController::class, 'savePricingTemplate']);
 $router->post('/admin/pricing-templates/delete', [Admin\PricingController::class, 'deletePricingTemplate']);
