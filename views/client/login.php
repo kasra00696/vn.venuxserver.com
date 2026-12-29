@@ -7,9 +7,11 @@ require __DIR__ . '/partials/auth-form-start.php';
     <label>نام کاربری، شماره موبایل یا ایمیل
       <input class="panel-field" name="identifier" value="<?= htmlspecialchars($fields['identifier'] ?? '') ?>" required maxlength="191" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto">
     </label>
-    <label>رمز عبور
-      <input class="panel-field" name="password" type="password" required autocomplete="current-password" dir="ltr">
-    </label>
+    <label for="login-password">رمز عبور</label>
+    <div class="login-password-field">
+      <input class="panel-field" id="login-password" name="password" type="password" required autocomplete="current-password" dir="ltr">
+      <button class="login-password-toggle" type="button" aria-controls="login-password" aria-label="نمایش رمز عبور" aria-pressed="false" hidden>نمایش</button>
+    </div>
     <?php if ($requiresOtp): ?>
       <?php require __DIR__ . '/partials/auth-otp.php'; ?>
     <?php endif; ?>
@@ -22,5 +24,7 @@ require __DIR__ . '/partials/auth-form-start.php';
     <a class="login-back" href="<?= htmlspecialchars('/auth/register' . $query) ?>">ساخت حساب</a>
   </nav>
 </main>
+<link rel="stylesheet" href="/assets/login-password.css?v=1">
+<script src="/assets/js/login-password.js?v=1" defer></script>
 </body>
 </html>
