@@ -231,6 +231,7 @@ final class AuthController extends ClientController
         }
 
         $sms = $_SESSION['account_sms'] ?? [];
+        $trace = $sms['trace'] ?? '';
         $active = ($sms['expires'] ?? 0) > time();
         $sending = !$active || ($_GET['resend'] ?? '') === '1';
         $phone = $sms['phone'] ?? '';
@@ -249,7 +250,7 @@ final class AuthController extends ClientController
             if (!$captchaValid) {
                 $error = 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.';
             } elseif ($sending) {
-                $error = $this->sendLoginSms($phone, $sms);
+                $error = $this->sendLoginSms($phone, $sms, $trace);
                 if ($error === '') {
                     $this->redirectToForm($next, $form);
                     return;
@@ -291,7 +292,7 @@ final class AuthController extends ClientController
         return preg_match('/^09[0-9]{9}$/D', $phone) === 1 ? $phone : null;
     }
 
-    private function sendLoginSms(string $phone, array $sms): string
+    private function sendLoginSms(string $phone, array $sms, string &$trace): string
     {
         if (($sms['retry'] ?? 0) > time()) {
             return 'برای درخواست دوباره، ' . ($sms['retry'] - time()) . ' ثانیه صبر کنید.';
@@ -301,6 +302,7 @@ final class AuthController extends ClientController
             return 'شماره موبایل ایران را با ۰۹ یا ‎+۹۸ وارد کنید.';
         }
         $result = $this->coreBridge->requestLoginSms($phone);
+        $trace = $result['core_request_id'] ?? '';
         $id = $result['request_id'] ?? '';
         if (($result['success'] ?? false) !== true || !is_string($id) || !preg_match('/^[a-f0-9]{48}$/D', $id)) {
             return $result['message'] ?? 'درخواست کد پیامک انجام نشد.';
@@ -309,6 +311,7 @@ final class AuthController extends ClientController
         $_SESSION['account_sms'] = [
             'id' => $id,
             'phone' => $phone,
+            'trace' => $trace,
             'expires' => $now + min(180, max(1, (int)($result['expires_in'] ?? 180))),
             'retry' => $now + max(60, (int)($result['retry_after'] ?? 60)),
         ];
@@ -399,6 +402,7 @@ final class AuthController extends ClientController
             $flow = [];
         }
         $step = isset($flow['token']) ? 'complete_reset' : (isset($flow['id']) ? 'verify_otp' : 'request_otp');
+        $trace = $flow['trace'] ?? '';
         $error = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Csrf::check();
@@ -436,10 +440,14 @@ final class AuthController extends ClientController
                 ]),
             };
 
+            if ($step === 'request_otp') {
+                $trace = $result['core_request_id'] ?? '';
+            }
             if (($result['success'] ?? false) === true) {
                 if ($step === 'request_otp' && (int)($result['request_id'] ?? 0) > 0) {
                     $_SESSION['account_reset'] = [
                         'id' => (int)$result['request_id'],
+                        'trace' => $trace,
                         'expires' => time() + max(1, (int)($result['expires_in_seconds'] ?? 300)),
                     ];
                     header('Location: ' . $url, true, 303);

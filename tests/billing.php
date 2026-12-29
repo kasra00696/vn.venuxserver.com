@@ -187,6 +187,7 @@ $submitAccount = static function (callable $handler, array $fields, bool $smsCap
 $submitAccount($auth->requestSms(...), ['phone' => '(+۹۸) ۹۱۲-۳۴۵-۶۷۸۹'], true);
 check(($_SESSION['account_sms']['phone'] ?? '') === '09123456789' && empty($_SESSION['venux_handoff']),
     'Request an SMS with a normalized mobile number before obtaining the browser handoff');
+check($_SESSION['account_sms']['trace'] === 'fixture-identity', 'Retain the Core SMS request reference');
 $submitAccount($auth->verifySms(...), ['code' => '۰۰۱۲۳۴'], true);
 check(isset($_SESSION['account_sms']['id']) && empty($_SESSION['venux_handoff']) && empty($_SESSION['venux_user']),
     'Keep the SMS challenge while refreshing the browser check');
@@ -201,6 +202,7 @@ foreach (['12345', 'fixture@example.test', '۰۰۹۸ (۹۱۲) ۳۴۵۶۷۸۹'] a
     $submitAccount($auth->forgotPassword(...), ['action' => 'request_otp', 'identifier' => $identifier]);
     check(($_SESSION['account_reset']['id'] ?? null) === 1234567890123, 'Request recovery on the matching Core channel');
 }
+check($_SESSION['account_reset']['trace'] === 'fixture-recovery', 'Retain the Core recovery request reference');
 $submitAccount($auth->forgotPassword(...), ['action' => 'verify_otp', 'code' => '۰۰۱۲۳۴']);
 check(($_SESSION['account_reset']['token'] ?? '') === str_repeat('e', 64), 'Verify the recovery code with its leading zeroes');
 $submitAccount($auth->forgotPassword(...), ['action' => 'complete_reset', 'new_password' => 'fixture-new-password',

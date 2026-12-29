@@ -4,6 +4,9 @@ $standaloneTitle = 'ورود با پیامک';
 $action = $sending ? '/auth/login/sms/request' : '/auth/login/sms/verify';
 require __DIR__ . '/partials/auth-form-start.php';
 ?>
+    <?php if ($trace !== '' && ($error !== '' || !$sending)): ?>
+      <p>شناسهٔ پیگیری درخواست <bdi><?= htmlspecialchars($trace) ?></bdi></p>
+    <?php endif; ?>
     <?php if ($sending): ?>
       <label>شماره موبایل ثبت‌شده در ونوکس
         <input class="panel-field" name="phone" type="tel" value="<?= htmlspecialchars($phone) ?>"

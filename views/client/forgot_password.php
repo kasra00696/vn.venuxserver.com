@@ -14,6 +14,9 @@ require __DIR__ . '/../layout/standalone.php';
     <p>اگر بازیابی برای این حساب ممکن باشد، کد ۶ رقمی را از راه تماس تأییدشدهٔ حساب دریافت می‌کنید.</p>
     <p>اگر پیامک نرسید، از «شروع دوباره» برای درخواست کد با ایمیل تأییدشدهٔ حساب استفاده کنید.</p>
   <?php endif; ?>
+  <?php if ($trace !== '' && ($error !== '' || $step === 'verify_otp')): ?>
+    <p>شناسهٔ پیگیری درخواست <bdi><?= htmlspecialchars($trace) ?></bdi></p>
+  <?php endif; ?>
   <form method="post" action="<?= htmlspecialchars($url) ?>">
     <?= \VnServer\Core\Csrf::field() ?>
     <input type="hidden" name="action" value="<?= $step ?>">

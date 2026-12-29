@@ -94,6 +94,7 @@ if ($path === '/api/auth.php') {
     exit;
 }
 if ($path === '/forgot_password.php' && ($_GET['format'] ?? '') === 'json' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('X-Request-ID: fixture-recovery');
     $request = json_decode(file_get_contents('php://input'), true);
     $fields = match ($request['action'] ?? '') {
         'request_otp' => in_array([$request['identifier'] ?? '', $request['channel'] ?? ''], [

@@ -46,10 +46,16 @@ class VenuxCoreBridge
         return rtrim($this->coreUrl, '/') . '/sso_session.php';
     }
 
-    public function checkSsoServiceKey(#[\SensitiveParameter] string $key): int
+    public function checkSsoServiceKey(#[\SensitiveParameter] string $key, ?string &$smsStatus = null): int
     {
         $response = $this->callApi('POST', '/api/auth.php?action=service_check',
             ['redirect_uri' => $this->browserCallback()], httpStatus: $status, serviceKey: $key);
+        $smsStatus = match (true) {
+            ($response['sms_login_enabled'] ?? null) === false => 'disabled',
+            ($response['sms_gateway_ready'] ?? null) === false => 'gateway_unavailable',
+            ($response['sms_login_enabled'] ?? null) === true && ($response['sms_gateway_ready'] ?? null) === true => 'ready',
+            default => null,
+        };
         return $status === 200 && ($response['success'] ?? false) !== true ? 0 : $status;
     }
 
@@ -99,18 +105,19 @@ class VenuxCoreBridge
 
     private function accountRequest(string $endpoint, #[\SensitiveParameter] array $fields, ?int $timeout = null): array
     {
-        $response = $this->callApi('POST', $endpoint, $fields, httpStatus: $status, sendClientIp: true, timeout: $timeout);
+        $response = $this->callApi('POST', $endpoint, $fields, httpStatus: $status, sendClientIp: true, timeout: $timeout, requestId: $requestId);
+        $trace = $requestId === '' ? [] : ['core_request_id' => $requestId];
         if (is_bool($response['success'] ?? null) && $response['success'] === ($status < 300)) {
             if (isset($response['message']) && !is_string($response['message'])) {
                 unset($response['message']);
             }
-            return $response;
+            return $trace + $response;
         }
         return [
             'success' => false,
             'error_code' => 'CORE_UNAVAILABLE',
             'message' => 'سرویس حساب ونوکس موقتاً در دسترس نیست. دوباره تلاش کنید.',
-        ];
+        ] + $trace;
     }
 
     /**
@@ -470,7 +477,7 @@ class VenuxCoreBridge
     /**
      * متد مشترک ارسال درخواست HTTP cURL با استانداردهای امنیتی
      */
-    private function callApi(string $method, string $endpoint, #[\SensitiveParameter] array $data = [], #[\SensitiveParameter] ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false, #[\SensitiveParameter] ?string $systemKey = null, ?int $timeout = null, #[\SensitiveParameter] ?string $serviceKey = null): ?array
+    private function callApi(string $method, string $endpoint, #[\SensitiveParameter] array $data = [], #[\SensitiveParameter] ?string $bearerToken = null, ?int &$httpStatus = null, bool $sendServiceAuth = true, bool $sendClientIp = false, #[\SensitiveParameter] ?string $systemKey = null, ?int $timeout = null, #[\SensitiveParameter] ?string $serviceKey = null, ?string &$requestId = null): ?array
     {
         $url = rtrim($this->coreUrl, '/') . '/' . ltrim($endpoint, '/');
 

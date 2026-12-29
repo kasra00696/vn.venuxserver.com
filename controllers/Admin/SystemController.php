@@ -71,7 +71,8 @@ final class SystemController extends AdminController
         $input = $_POST['sso_key'] ?? '';
         $replacement = is_string($input) ? trim($input) : null;
         $key = $replacement === '' ? VENUX_API_SECRET : $replacement;
-        $status = is_string($key) && SsoServiceKey::valid($key) ? $this->coreBridge->checkSsoServiceKey($key) : null;
+        $smsStatus = null;
+        $status = is_string($key) && SsoServiceKey::valid($key) ? $this->coreBridge->checkSsoServiceKey($key, $smsStatus) : null;
         $error = match ($status) {
             null => 'کلید SSO باید ۶۴ رقم یا حرف کوچک از 0 تا 9 و a تا f باشد.',
             401 => 'Core اعتبارنامهٔ سرویس vnserver را نپذیرفت. هش همان کلید و مجوز فرم داخلی را در Core بررسی کنید.',
@@ -88,6 +89,12 @@ final class SystemController extends AdminController
         } else {
             $_SESSION['flash_success'] = $replacement === ''
                 ? 'Core کلید فعلی و نشانی بازگشت را تأیید کرد.' : 'Core کلید جدید را تأیید کرد و کلید ذخیره شد.';
+            $_SESSION['flash_success'] .= match ($smsStatus) {
+                'disabled' => ' ورود پیامکی برای vnserver در Core غیرفعال است.',
+                'gateway_unavailable' => ' تنظیمات درگاه پیامک Core کامل نیست.',
+                'ready' => ' ورود پیامکی در تنظیمات Core فعال است.',
+                default => '',
+            };
         }
         header('Location: /' . $this->adminSlug . '/config?tab=general#sso-key', true, 303);
     }
