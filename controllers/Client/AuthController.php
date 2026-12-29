@@ -8,7 +8,12 @@ use VnServer\Core\ClientSessions;
 
 final class AuthController extends ClientController
 {
-    private const FORMS = ['login' => '/auth/login', 'register' => '/auth/register', 'sms' => '/auth/login/sms'];
+    private const FORMS = [
+        'login' => '/auth/login', 'register' => '/auth/register', 'sms' => '/auth/login/sms',
+        'sms-code' => '/auth/login/sms/code',
+    ];
+    private const CAPTCHA_THRESHOLD = 3;
+    private const CAPTCHA_ERROR = 'کد تصویر را وارد کنید. اگر کد قبلی منقضی شده، از تصویر جدید استفاده کنید.';
 
     public function startLogin(): void
     {
@@ -54,16 +59,16 @@ final class AuthController extends ClientController
                 }
             }
 
-            $captchaValid = $this->consumeCaptcha($form);
             if ($this->formValue('refresh_captcha') === '1') {
-                $captcha = AccountCaptcha::issue($form);
+                $this->consumeCaptcha($form);
+                $captcha = $this->captchaFor($form);
                 require $view;
                 return;
             }
             $handoff = $this->browserHandoff();
             $otp = self::asciiDigits(trim($this->formValue('otp')));
-            if (!$captchaValid) {
-                $result = ['message' => 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.'];
+            if (!$this->allowCaptchaAttempt($form)) {
+                $result = ['message' => self::CAPTCHA_ERROR];
                 $errorField = 'captcha_answer';
             } elseif ($handoff === null) {
                 $this->retryFromForm($next, $form);
@@ -96,7 +101,7 @@ final class AuthController extends ClientController
             }
             $error = $result['message'] ?? 'درخواست حساب انجام نشد.';
         }
-        $captcha = AccountCaptcha::issue($form);
+        $captcha = $this->captchaFor($form);
         require $view;
     }
 
@@ -205,6 +210,46 @@ final class AuthController extends ClientController
             self::asciiDigits(trim($this->formValue('captcha_answer'))));
     }
 
+    private function captchaBucket(string $form): string
+    {
+        return hash('sha256', "client-auth\0" . $form . "\0" . ($_SERVER['REMOTE_ADDR'] ?? ''));
+    }
+
+    private function captchaFor(string $form): ?array
+    {
+        $required = $form === 'register' || (int)$this->db->fetchColumn(
+            'SELECT attempts FROM vn_login_limits WHERE bucket = UNHEX(?) AND expires_at > NOW()',
+            [$this->captchaBucket($form)]
+        ) >= self::CAPTCHA_THRESHOLD;
+        return $required ? AccountCaptcha::issue($form) : null;
+    }
+
+    private function allowCaptchaAttempt(string $form): bool
+    {
+        if ($form === 'register') {
+            return $this->consumeCaptcha($form);
+        }
+
+        $bucket = $this->captchaBucket($form);
+        $this->db->beginTransaction();
+        try {
+            // Reserve a slot while holding the row lock so parallel submissions share the same allowance.
+            $this->db->query("INSERT INTO vn_login_limits (bucket, attempts, expires_at)
+                VALUES (UNHEX(?), 1, NOW() + INTERVAL 5 MINUTE)
+                ON DUPLICATE KEY UPDATE attempts = IF(expires_at <= NOW(), 1, LEAST(attempts + 1, ?)),
+                expires_at = IF(expires_at <= NOW(), NOW() + INTERVAL 5 MINUTE, expires_at)",
+                [$bucket, self::CAPTCHA_THRESHOLD + 1]);
+            $attempts = (int)$this->db->fetchColumn(
+                'SELECT attempts FROM vn_login_limits WHERE bucket = UNHEX(?)', [$bucket]
+            );
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return $attempts <= self::CAPTCHA_THRESHOLD || $this->consumeCaptcha($form);
+    }
+
     private function validFactor(string $otp): bool
     {
         return $otp === '' || preg_match('/^(?:[0-9]{6}|[a-f0-9]{20})$/D', $otp) === 1;
@@ -213,6 +258,11 @@ final class AuthController extends ClientController
     public function smsLogin(): void
     {
         $this->smsForm();
+    }
+
+    public function smsCode(): void
+    {
+        $this->smsForm(false);
     }
 
     public function requestSms(): void
@@ -230,14 +280,18 @@ final class AuthController extends ClientController
         header('Cache-Control: no-store');
         $next = $this->accountNext();
         $form = 'sms';
-        if ($this->checkOnFirstVisit($next, $form)) {
+        if ($this->checkOnFirstVisit($next, $requestCode === false ? 'sms-code' : $form)) {
             return;
         }
 
         $sms = $_SESSION['account_sms'] ?? [];
         $trace = $sms['trace'] ?? '';
         $active = ($sms['expires'] ?? 0) > time();
-        $sending = !$active || ($_GET['resend'] ?? '') === '1';
+        $sending = $requestCode !== false || !$active;
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && $requestCode === false && !$active) {
+            $this->redirectToForm($next, $form);
+            return;
+        }
         $phone = $sms['phone'] ?? '';
         $notice = $this->takeNotice();
         $error = '';
@@ -246,26 +300,25 @@ final class AuthController extends ClientController
             Csrf::check();
             $sending = $requestCode;
             $phone = $sending ? trim($this->formValue('phone')) : $phone;
-            $captchaValid = $this->consumeCaptcha($form);
-            if ($this->formValue('refresh_captcha') === '1') {
-                $captcha = AccountCaptcha::issue($form);
+            if (!$sending && !$active) {
+                $sending = true;
+                $error = 'مهلت کد پیامک تمام شده است. کد تازه بگیرید.';
+            } elseif ($this->formValue('refresh_captcha') === '1') {
+                $this->consumeCaptcha($form);
+                $captcha = $this->captchaFor($form);
                 require dirname(__DIR__, 2) . '/views/client/login_sms.php';
                 return;
-            }
-            if (!$captchaValid) {
-                $error = 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.';
+            } elseif (!$this->allowCaptchaAttempt($form)) {
+                $error = self::CAPTCHA_ERROR;
                 $errorField = 'captcha_answer';
             } elseif ($sending) {
                 $error = $this->sendLoginSms($phone, $sms, $trace, $errorField);
                 if ($error === '') {
-                    $this->redirectToForm($next, $form);
+                    $this->redirectToForm($next, 'sms-code');
                     return;
                 }
-            } elseif (!$active) {
-                $sending = true;
-                $error = 'مهلت کد پیامک تمام شده است. کد تازه بگیرید.';
             } elseif (($handoff = $this->browserHandoff()) === null) {
-                $this->retryFromForm($next, $form);
+                $this->retryFromForm($next, 'sms-code');
                 return;
             } else {
                 $code = self::asciiDigits(trim($this->formValue('code')));
@@ -291,7 +344,7 @@ final class AuthController extends ClientController
             }
         }
 
-        $captcha = AccountCaptcha::issue($form);
+        $captcha = $this->captchaFor($form);
         require dirname(__DIR__, 2) . '/views/client/login_sms.php';
     }
 
@@ -431,6 +484,13 @@ final class AuthController extends ClientController
             }
             $password = $this->formValue('new_password');
             $identifier = trim($this->formValue('identifier'));
+            if ($this->formValue('refresh_captcha') === '1') {
+                $this->consumeCaptcha('reset');
+                $captcha = $this->captchaFor('reset');
+                require dirname(__DIR__, 2) . '/views/client/forgot_password.php';
+                return;
+            }
+            $captchaRejected = $action === $step && !$this->allowCaptchaAttempt('reset');
             $phone = self::normalizeSmsPhone($identifier);
             $channel = str_contains($identifier, '@') ? 'email'
                 : ($phone === null ? 'auto' : 'sms');
@@ -440,6 +500,7 @@ final class AuthController extends ClientController
             $passwordMismatch = $step === 'complete_reset' && $password !== $this->formValue('password_confirmation');
             $result = match (true) {
                 $action !== $step => ['message' => 'مرحلهٔ بازیابی تغییر کرده است. فرم را دوباره تکمیل کنید.'],
+                $captchaRejected => ['message' => self::CAPTCHA_ERROR],
                 $invalidPhone => ['message' => 'شماره موبایل ایران را با ۰۹ یا ‎+۹۸ وارد کنید.'],
                 $step === 'request_otp' => $this->coreBridge->resetPassword($step, [
                     'identifier' => $phone ?? $identifier,
@@ -491,6 +552,7 @@ final class AuthController extends ClientController
             $error = $result['message'] ?? 'بازیابی انجام نشد. دوباره تلاش کنید.';
             if ($action === $step) {
                 $errorField = match (true) {
+                    $captchaRejected => 'captcha_answer',
                     $invalidPhone => 'identifier',
                     $invalidCode => 'code',
                     $passwordMismatch => 'password_confirmation',
@@ -498,6 +560,7 @@ final class AuthController extends ClientController
                 };
             }
         }
+        $captcha = $this->captchaFor('reset');
         require dirname(__DIR__, 2) . '/views/client/forgot_password.php';
     }
 

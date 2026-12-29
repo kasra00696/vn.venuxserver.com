@@ -26,16 +26,14 @@ require __DIR__ . '/partials/auth-form-start.php';
                required autocapitalize="none" spellcheck="false" <?= $fieldAttributes('identifier') ?>>
         <?php $fieldMessage('identifier'); ?>
       </div>
-      <button class="panel-button auth-primary" type="submit">ارسال کد بازیابی</button>
     <?php elseif ($step === 'verify_otp'): ?>
-      <div class="auth-field">
-        <label for="reset-code">کد بازیابی</label>
-        <input class="panel-field auth-code" id="reset-code" name="code" required minlength="6" maxlength="6"
-               inputmode="numeric" autocomplete="one-time-code" dir="ltr"
-               <?= !empty($mobileCode) ? 'data-sms-code data-otp-submit' : '' ?> <?= $fieldAttributes('code') ?>>
-        <?php $fieldMessage('code'); ?>
-      </div>
-      <button class="panel-button auth-primary" type="submit">تأیید کد</button>
+      <?php
+      $codeId = 'reset-code';
+      $codeLabel = 'کد شش‌رقمی بازیابی';
+      $codeFromSms = !empty($mobileCode);
+      $submitOtp = $codeFromSms;
+      require __DIR__ . '/partials/auth-code.php';
+      ?>
     <?php else: ?>
       <?php
       $passwordField = [
@@ -55,8 +53,9 @@ require __DIR__ . '/partials/auth-form-start.php';
       ];
       require __DIR__ . '/partials/auth-password.php';
       ?>
-      <button class="panel-button auth-primary" type="submit">ثبت رمز جدید</button>
     <?php endif; ?>
+    <?php require __DIR__ . '/partials/auth-captcha.php'; ?>
+    <button class="panel-button auth-primary" type="submit"><?= ['ارسال کد بازیابی', 'تأیید کد', 'ثبت رمز جدید'][$currentStep] ?></button>
   </form>
   <div class="auth-footer">
     <?php if ($step === 'request_otp'): ?>

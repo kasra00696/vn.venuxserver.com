@@ -6,7 +6,8 @@ $loginMethod = 'sms';
 $action = $sending ? '/auth/login/sms/request' : '/auth/login/sms/verify';
 require __DIR__ . '/partials/auth-form-start.php';
 $smsUrl = '/auth/login/sms' . $query;
-$requestUrl = $smsUrl . '&resend=1';
+$requestUrl = $smsUrl;
+$codeUrl = '/auth/login/sms/code' . $query;
 $retrySeconds = max(0, ($sms['retry'] ?? 0) - time());
 ?>
     <?php if ($sending): ?>
@@ -22,12 +23,13 @@ $retrySeconds = max(0, ($sms['retry'] ?? 0) - time());
         <span>شماره موبایل <bdi dir="ltr"><?= htmlspecialchars(substr($phone, 0, 2) . '•• ••• ' . substr($phone, -4)) ?></bdi></span>
         <a href="<?= htmlspecialchars($requestUrl) ?>">ویرایش شماره</a>
       </div>
-      <div class="auth-field">
-        <label for="sms-code">کد پیامک</label>
-        <input class="panel-field auth-code" id="sms-code" name="code" required minlength="6" maxlength="6" inputmode="numeric"
-               autocomplete="one-time-code" dir="ltr" data-sms-code <?= $fieldAttributes('code') ?>>
-        <?php $fieldMessage('code'); ?>
-      </div>
+      <?php
+      $codeId = 'sms-code';
+      $codeLabel = 'کد شش‌رقمی پیامک';
+      $codeFromSms = true;
+      $submitOtp = false;
+      require __DIR__ . '/partials/auth-code.php';
+      ?>
       <?php if (!empty($sms['mfa'])): ?>
         <?php $otpRequired = true; ?>
         <?php require __DIR__ . '/partials/auth-otp.php'; ?>
@@ -40,7 +42,7 @@ $retrySeconds = max(0, ($sms['retry'] ?? 0) - time());
     <?php if (!$sending): ?>
       <span>کد نرسیده؟ <a href="<?= htmlspecialchars($requestUrl) ?>">درخواست کد تازه</a></span>
     <?php elseif ($active): ?>
-      <a href="<?= htmlspecialchars($smsUrl) ?>">وارد کردن کد فعلی</a>
+      <a href="<?= htmlspecialchars($codeUrl) ?>">وارد کردن کد فعلی</a>
     <?php else: ?>
       <span>حساب ندارید؟ <a href="<?= htmlspecialchars('/auth/register' . $query) ?>">ساخت حساب</a></span>
     <?php endif; ?>

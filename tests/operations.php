@@ -477,7 +477,7 @@ check(!array_diff(array_map('realpath', glob(dirname(__DIR__) . '/views/landing/
 $login = renderPage('/auth/login?next=%2Fclient', $router->dispatch(...));
 $register = renderPage('/auth/register?next=%2Fclient', $router->dispatch(...));
 check(str_contains($login, 'action="/auth/login?next=%2Fclient"') && str_contains($login, 'name="identifier"')
-    && str_contains($login, 'name="captcha_id"'), 'login form and shared captcha');
+    && !str_contains($login, 'name="captcha_id"'), 'initial login form has no captcha');
 check(str_contains($register, 'action="/auth/register?next=%2Fclient"') && str_contains($register, 'name="password_confirmation"')
     && str_contains($register, 'name="captcha_id"'), 'registration form and shared captcha');
 $notFound = renderPage('/missing-page', $router->dispatch(...));

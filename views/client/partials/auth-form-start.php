@@ -23,7 +23,7 @@ require dirname(__DIR__, 2) . '/layout/standalone.php';
         <img src="/assets/images/logo.png" width="32" height="32" alt="">
         <span>ونوکس سرور</span>
       </a>
-      <button class="auth-theme" type="button" hidden>تغییر تم</button>
+      <?php require dirname(__DIR__, 2) . '/layout/theme-toggle.php'; ?>
     </div>
     <h1><?= htmlspecialchars($standaloneTitle) ?></h1>
     <?php if (!empty($authIntro)): ?><p><?= htmlspecialchars($authIntro) ?></p><?php endif; ?>

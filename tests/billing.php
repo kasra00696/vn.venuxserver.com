@@ -180,11 +180,11 @@ check(!empty($_SESSION['venux_file_identity']) && ClientSessions::verifyCurrent(
     'Confirmed browser handoff can use an audience-less token issued for the file-configured client');
 $sessions->forgetCurrent();
 $_SESSION = $_GET = [];
-$submitAccount = static function (callable $handler, array $fields, bool $smsCaptcha = false): string {
+$submitAccount = static function (callable $handler, array $fields, string $captchaForm = ''): string {
     $_SERVER['REQUEST_METHOD'] = 'POST';
     $_POST = $fields + ['csrf' => \VnServer\Core\Csrf::token()];
-    if ($smsCaptcha) {
-        $id = \VnServer\Core\AccountCaptcha::issue('sms')['id'];
+    if ($captchaForm !== '') {
+        $id = \VnServer\Core\AccountCaptcha::issue($captchaForm)['id'];
         $_POST += ['captcha_id' => $id, 'captcha_answer' => $_SESSION['account_captcha'][$id]['code']];
     }
     ob_start();
@@ -195,19 +195,25 @@ $submitAccount = static function (callable $handler, array $fields, bool $smsCap
     $_SERVER['REQUEST_METHOD'] = 'GET';
     return $html;
 };
-$submitAccount($auth->requestSms(...), ['phone' => '(+۹۸) ۹۱۲-۳۴۵-۶۷۸۹'], true);
+$submitAccount($auth->requestSms(...), ['phone' => '(+۹۸) ۹۱۲-۳۴۵-۶۷۸۹']);
 check(($_SESSION['account_sms']['phone'] ?? '') === '09123456789' && empty($_SESSION['venux_handoff']),
     'Request an SMS with a normalized mobile number before obtaining the browser handoff');
 check($_SESSION['account_sms']['trace'] === 'fixture-identity', 'Retain the Core SMS request reference');
-$submitAccount($auth->verifySms(...), ['code' => '۰۰۱۲۳۴'], true);
+$submitAccount($auth->verifySms(...), ['code' => '۰۰۱۲۳۴']);
 check(isset($_SESSION['account_sms']['id']) && empty($_SESSION['venux_handoff']) && empty($_SESSION['venux_user']),
     'Keep the SMS challenge while refreshing the browser check');
 $_SESSION['venux_browser_check'] = ['challenge' => str_repeat('a', 64), 'expires' => time() + 600];
-$smsHandoff = $submitAccount($auth->verifySms(...), ['code' => '۰۰۱۲۳۴'], true);
+$smsHandoff = $submitAccount($auth->verifySms(...), ['code' => '۰۰۱۲۳۴']);
 check(str_contains($smsHandoff, 'name="handoff_code"') && !str_contains($smsHandoff, $token)
     && !isset($_SESSION['account_sms']) && isset($_SESSION['venux_handoff']),
     'Verify the SMS code as a string and use the authenticated browser handoff');
 $_SESSION = [];
+$blockedSms = $submitAccount($auth->requestSms(...), ['phone' => 'invalid']);
+check(str_contains($blockedSms, 'id="auth-captcha_answer-error" data-field-error>'),
+    'The fourth SMS attempt requires captcha even in a fresh session');
+$solvedSms = $submitAccount($auth->requestSms(...), ['phone' => 'invalid'], 'sms');
+check(str_contains($solvedSms, 'id="auth-phone-error" data-field-error>'),
+    'A valid captcha allows the next SMS submission to proceed to validation');
 $invalidRecovery = $submitAccount($auth->forgotPassword(...), [
     'action' => 'request_otp', 'recovery_method' => 'phone', 'identifier' => 'fixture@example.test',
 ]);
@@ -215,7 +221,7 @@ check(!isset($_SESSION['account_reset']) && str_contains($invalidRecovery, 'id="
     'Mobile recovery rejects a non-phone identifier and shows its field error');
 foreach (['12345', 'fixture@example.test', '۰۰۹۸ (۹۱۲) ۳۴۵۶۷۸۹'] as $identifier) {
     unset($_SESSION['account_reset']);
-    $submitAccount($auth->forgotPassword(...), ['action' => 'request_otp', 'identifier' => $identifier]);
+    $submitAccount($auth->forgotPassword(...), ['action' => 'request_otp', 'identifier' => $identifier], 'reset');
     check(($_SESSION['account_reset']['id'] ?? null) === 1234567890123, 'Request recovery on the matching Core channel');
 }
 check($_SESSION['account_reset']['trace'] === 'fixture-recovery', 'Retain the Core recovery request reference');
@@ -224,11 +230,33 @@ $auth->forgotPassword();
 $recoveryCodeView = ob_get_clean();
 check(($_SESSION['account_reset']['channel'] ?? '') === 'sms' && str_contains($recoveryCodeView, 'data-sms-code data-otp-submit'),
     'Enable browser SMS autofill for the mobile recovery challenge');
-$submitAccount($auth->forgotPassword(...), ['action' => 'verify_otp', 'code' => '۰۰۱۲۳۴']);
+$blockedRecovery = $submitAccount($auth->forgotPassword(...), ['action' => 'verify_otp', 'code' => '۰۰۱۲۳۴']);
+check(!isset($_SESSION['account_reset']['token'])
+    && str_contains($blockedRecovery, 'id="auth-captcha_answer-error" data-field-error>'),
+    'Recovery requires captcha after three submissions even on the code step');
+$submitAccount($auth->forgotPassword(...), ['action' => 'verify_otp', 'code' => '۰۰۱۲۳۴'], 'reset');
 check(($_SESSION['account_reset']['token'] ?? '') === str_repeat('e', 64), 'Verify the recovery code with its leading zeroes');
 $submitAccount($auth->forgotPassword(...), ['action' => 'complete_reset', 'new_password' => 'fixture-new-password',
-    'password_confirmation' => 'fixture-new-password']);
+    'password_confirmation' => 'fixture-new-password'], 'reset');
 check(!isset($_SESSION['account_reset']) && !empty($_SESSION['account_notice']), 'Complete recovery and return to sign-in');
+$_SESSION = [];
+$previousAddress = $_SERVER['REMOTE_ADDR'] ?? null;
+$_SERVER['REMOTE_ADDR'] = '192.0.2.41';
+$_SESSION['venux_browser_check'] = ['challenge' => str_repeat('a', 64), 'expires' => time() + 600];
+$loginAttempt = ['identifier' => 'fixture', 'password' => str_repeat('a', 4097)];
+for ($attempt = 0; $attempt < 3; ++$attempt) {
+    $loginForm = $submitAccount($auth->startLogin(...), $loginAttempt);
+    check(!str_contains($loginForm, 'id="auth-captcha_answer-error" data-field-error>'),
+        'Each of the first three password submissions can proceed without captcha');
+}
+$blockedLogin = $submitAccount($auth->startLogin(...), $loginAttempt);
+check(str_contains($blockedLogin, 'id="auth-captcha_answer-error" data-field-error>'),
+    'The fourth password submission requires captcha');
+if ($previousAddress === null) {
+    unset($_SERVER['REMOTE_ADDR']);
+} else {
+    $_SERVER['REMOTE_ADDR'] = $previousAddress;
+}
 $_SESSION = [];
 $testConfig = sys_get_temp_dir() . '/vn-config-' . bin2hex(random_bytes(6));
 mkdir($testConfig, 0700);

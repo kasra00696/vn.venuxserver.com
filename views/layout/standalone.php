@@ -10,8 +10,9 @@
   <link rel="stylesheet" href="/assets/fonts/vazirmatn.css?v=1">
   <link rel="stylesheet" href="/assets/panel-forms.css?v=20261220-1">
   <?php if (!empty($clientAuthPage)): ?>
-    <link rel="stylesheet" href="/assets/client-auth.css?v=2">
-    <script src="/assets/js/client-auth.js?v=2" defer></script>
+    <link rel="stylesheet" href="/assets/client-auth.css?v=3">
+    <script src="/assets/js/panel-theme.js?v=20261217-theme" defer></script>
+    <script src="/assets/js/client-auth.js?v=3" defer></script>
   <?php endif; ?>
   </head>
 <body class="admin-login">

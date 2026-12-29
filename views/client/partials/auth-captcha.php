@@ -1,3 +1,4 @@
+    <?php if (!empty($captcha)): ?>
     <!-- Keep Enter bound to the main form action even though refresh comes first visually. -->
     <button type="submit" hidden>ارسال فرم</button>
     <input type="hidden" name="captcha_id" value="<?= htmlspecialchars($captcha['id']) ?>">
@@ -14,3 +15,4 @@
              required maxlength="6" inputmode="numeric" autocomplete="off" dir="ltr" <?= $fieldAttributes('captcha_answer') ?>>
       <?php $fieldMessage('captcha_answer'); ?>
     </div>
+    <?php endif; ?>

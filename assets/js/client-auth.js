@@ -3,23 +3,6 @@
   const form = card?.querySelector('.auth-form');
   if (!form) return;
 
-  const theme = card.querySelector('.auth-theme');
-  const root = document.documentElement;
-  const updateThemeButton = () => {
-    const dark = root.dataset.theme === 'navy';
-    theme.textContent = dark ? '☀ روشن' : '☾ تیره';
-    theme.setAttribute('aria-label', dark ? 'تغییر به تم روشن' : 'تغییر به تم تیره');
-  };
-  theme.hidden = false;
-  updateThemeButton();
-  theme.addEventListener('click', () => {
-    animateThemeChange(theme, () => {
-      root.dataset.theme = root.dataset.theme === 'navy' ? 'cream' : 'navy';
-      try { localStorage.setItem('venux_theme', root.dataset.theme); } catch {}
-      updateThemeButton();
-    });
-  });
-
   for (const button of form.querySelectorAll('.auth-password-toggle')) {
     const input = document.getElementById(button.getAttribute('aria-controls'));
     const label = button.dataset.passwordLabel;
@@ -70,6 +53,7 @@
     const { validity } = field;
     const message = validity.valueMissing ? 'این فیلد را تکمیل کنید.'
       : validity.typeMismatch && field.type === 'email' ? 'یک نشانی ایمیل معتبر وارد کنید.'
+      : field.name === 'code' ? 'کد شش‌رقمی را کامل وارد کنید.'
       : validity.tooShort ? `حداقل ${locale.format(field.minLength)} کاراکتر وارد کنید.`
       : field.validationMessage;
     event.preventDefault();
@@ -123,9 +107,26 @@
     }
   });
 
+  const codeEntry = form.querySelector('.auth-code-entry');
+  if (codeEntry) {
+    const input = codeEntry.querySelector('input');
+    const slots = codeEntry.querySelector('.auth-code-slots');
+    const digits = slots.querySelectorAll('span');
+    const renderCode = () => {
+      digits.forEach((slot, index) => {
+        slot.textContent = input.value[index] ?? '';
+      });
+    };
+    input.addEventListener('input', renderCode);
+    window.addEventListener('pageshow', renderCode);
+    renderCode();
+    slots.hidden = false;
+    codeEntry.classList.add('auth-code-enhanced');
+  }
+
   const smsCode = form.querySelector('[data-sms-code]');
   if (smsCode) {
-    const autoSubmit = smsCode.hasAttribute('data-otp-submit');
+    const autoSubmit = smsCode.hasAttribute('data-otp-submit') && !form.elements.captcha_answer;
     const completeCode = (code) => /^[0-9۰-۹٠-٩]{6}$/.test(code);
     if (autoSubmit) {
       smsCode.addEventListener('input', (event) => {
@@ -143,6 +144,7 @@
         .then((credential) => {
           if (!credential || !completeCode(credential.code) || smsCode.value) return;
           smsCode.value = credential.code;
+          smsCode.dispatchEvent(new Event('input', {bubbles: true}));
           setFieldError(smsCode, '');
           if (autoSubmit) form.requestSubmit();
         })
