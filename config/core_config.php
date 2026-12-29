@@ -45,7 +45,7 @@ if (!defined('ADMIN_GATE_PIN')) {
 }
 
 if (!defined('VNSERVER_BASE_URL')) {
-    define('VNSERVER_BASE_URL', rtrim(getenv('VNSERVER_BASE_URL') ?: 'https://new.venuxserver.com', '/'));
+    define('VNSERVER_BASE_URL', rtrim(getenv('VNSERVER_BASE_URL') ?: 'https://venuxserver.com', '/'));
 }
 
 if (!defined('VENUX_SSO_LOGIN_URL')) {

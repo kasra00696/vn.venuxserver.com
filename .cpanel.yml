@@ -1,4 +1,4 @@
 ---
 deployment:
   tasks:
-    - /bin/bash deploy/release.sh /home/venuxserver/public_html/new.venuxserver.com
+    - /bin/bash deploy/release.sh /home/venuxserver/public_html/venuxserver.com

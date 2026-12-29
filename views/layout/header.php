@@ -14,7 +14,7 @@ $accountLabel = $accountName !== '' ? $accountName : 'حساب من';
 if ($accountSignedIn) {
     header('Cache-Control: private, no-store');
 }
-$siteUrl = defined('VNSERVER_BASE_URL') ? VNSERVER_BASE_URL : 'https://new.venuxserver.com';
+$siteUrl = defined('VNSERVER_BASE_URL') ? VNSERVER_BASE_URL : 'https://venuxserver.com';
 $canonical = isset($publicPath) ? $siteUrl . $publicPath : null;
 $shareImage = $siteUrl . ($shareImagePath ?? '/assets/images/logo.png');
 $navGroup = $parent ?? (!empty($category) ? $slug : null);
