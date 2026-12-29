@@ -19,6 +19,7 @@ use VnServer\Core\Database;
 use VnServer\Core\BillingDates;
 use VnServer\Core\PricingEngine;
 use VnServer\Core\VenuxCoreBridge;
+use VnServer\Core\VisitorAnalytics;
 
 $db = Database::getInstance();
 if ((int)$db->fetchColumn("SELECT GET_LOCK(CONCAT('vnserver-billing:', SHA1(DATABASE())), 0)") !== 1) {
@@ -32,6 +33,13 @@ $nowTime = date('Y-m-d H:i:s');
 echo "[{$nowTime}] === شروع پردازش کران‌جاب زمان‌بندی مالی و زیرساخت vnserver ===\n";
 
 \VnServer\Core\ServiceCredentials::migrateLegacy($db);
+
+try {
+    $cutoff = VisitorAnalytics::today()->modify('-89 days')->format('Y-m-d');
+    $db->getPdo()->prepare('DELETE FROM vn_visitor_daily WHERE day < ? ORDER BY day LIMIT 1000')->execute([$cutoff]);
+} catch (Throwable $error) {
+    error_log('Visitor analytics cleanup failed (' . $error->getCode() . ')');
+}
 
 $delivery = new \VnServer\Core\OrderDelivery($db, $coreBridge);
 $errors = 0;

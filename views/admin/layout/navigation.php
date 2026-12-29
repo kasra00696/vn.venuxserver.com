@@ -40,6 +40,11 @@
         </a>
 
         <?php if ($isFullAdmin): ?>
+        <?php $visitorsActive = rtrim($currentUri, '/') === '/' . $adminSlug . '/visitors'; ?>
+        <a href="/<?= $adminSlug ?>/visitors" class="flex items-center gap-3 p-2.5 rounded-2xl transition-colors <?= $visitorsActive ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)]' ?>" <?= $visitorsActive ? 'aria-current="page"' : '' ?>>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-4m5 4V8m5 8V5"/></svg>
+          <span>بازدیدکنندگان</span>
+        </a>
         <a href="/<?= $adminSlug ?>/health" class="flex items-center gap-3 p-2.5 rounded-2xl <?= strpos($currentUri, '/' . $adminSlug . '/health') === 0 ? 'bg-[var(--accent-vivid)] text-white font-bold shadow-sm' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)]' ?> transition-colors">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
           <span>سلامت سیستم</span>

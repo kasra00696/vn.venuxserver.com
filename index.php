@@ -35,9 +35,10 @@ try {
         && in_array($requestPath, PublicSite::paths(), true);
     $landingOffersRequest = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
         && ($requestPath === '/api/landing/offers' || str_starts_with($requestPath, '/api/landing/offers/'));
+    $analyticsRequest = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $requestPath === '/api/landing/analytics';
     $hasSessionCookie = isset($_COOKIE[session_name()]);
 
-    if (!$landingOffersRequest && session_status() === PHP_SESSION_NONE && (!$publicLanding || $hasSessionCookie)) {
+    if (!$landingOffersRequest && !$analyticsRequest && session_status() === PHP_SESSION_NONE && (!$publicLanding || $hasSessionCookie)) {
         session_start([
             'use_strict_mode' => 1, 'use_only_cookies' => 1, 'cookie_httponly' => 1,
             'cookie_secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -58,7 +59,7 @@ try {
                 session_abort();
                 $_SESSION = [];
             }
-        } elseif (!$landingOffersRequest && $requestPath !== '/auth/logout') {
+        } elseif (!$landingOffersRequest && !$analyticsRequest && $requestPath !== '/auth/logout') {
             ClientSessions::refreshCurrent();
         }
     }

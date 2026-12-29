@@ -370,4 +370,17 @@ CREATE TABLE IF NOT EXISTS `vn_os_templates` (
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS vn_visitor_daily (
+    day DATE NOT NULL,
+    page VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    event VARCHAR(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    visitor BINARY(16) NOT NULL,
+    os VARCHAR(24) NOT NULL,
+    browser VARCHAR(24) NOT NULL,
+    device VARCHAR(16) NOT NULL,
+    hits BIGINT UNSIGNED NOT NULL,
+    identified TINYINT(1) NOT NULL,
+    PRIMARY KEY (day, page, event, visitor, os, browser, device)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

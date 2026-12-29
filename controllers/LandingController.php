@@ -14,6 +14,7 @@ use VnServer\Core\ModuleCheckout;
 use VnServer\Core\SalesCatalog;
 use VnServer\Core\LandingOffers;
 use VnServer\Core\PublicSite;
+use VnServer\Core\VisitorAnalytics;
 
 class LandingController
 {
@@ -31,6 +32,8 @@ class LandingController
         $publicLandingShell = true;
         $page = $slug === '' ? 'index' : $slug;
         require dirname(__DIR__) . '/views/landing/' . $page . '.php';
+
+        VisitorAnalytics::captureBot('/' . $slug);
 
         header('Vary: Cookie', false);
         header('Vary: Accept-Encoding', false);
