@@ -64,7 +64,7 @@ register_shutdown_function(static function () use (&$completed) {
     }
 });
 $migrations = new SchemaMigrations($pdo);
-check($migrations->run() === range(1, 27) && !$migrations->run(), 'install and rerun migrations');
+check($migrations->run() === range(1, 28) && !$migrations->run(), 'install and rerun migrations');
 $reflection = new ReflectionClass(Database::class);
 $db = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('pdo')->setValue($db, $pdo);
@@ -98,7 +98,18 @@ $http = new VenuxCoreBridge();
 check($http->acceptsSystemKey('vns_' . str_repeat('a', 64)), 'System key validation uses the registered service');
 $token = str_repeat('c', 64);
 $auth = new \VnServer\Controllers\Client\AuthController();
-$sms = $http->requestLoginSms('09123456789');
+$smsLog = tempnam(sys_get_temp_dir(), 'venux-sms-log-');
+$previousLog = ini_set('error_log', $smsLog);
+try {
+    $sms = $http->requestLoginSms('09123456789');
+    $loggedSms = file_get_contents($smsLog);
+    check(str_contains($loggedSms, 'sms_request accepted HTTP 200, X-Request-ID fixture-identity')
+        && !str_contains($loggedSms, '09123456789') && !str_contains($loggedSms, VENUX_API_SECRET),
+        'accepted SMS requests are logged with a trace and without credentials or recipient');
+} finally {
+    ini_set('error_log', $previousLog);
+    unlink($smsLog);
+}
 check(($http->login('fixture', 'fixture-password', '', [])['error_code'] ?? '') === 'OTP_REQUIRED'
     && $http->login('fixture', 'fixture-password', '012345', [])['success']
     && $http->verifyLoginSms($sms['request_id'], '001234', '', [])['success'],

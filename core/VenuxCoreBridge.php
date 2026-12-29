@@ -107,6 +107,20 @@ class VenuxCoreBridge
     {
         $response = $this->callApi('POST', $endpoint, $fields, httpStatus: $status, sendClientIp: true, timeout: $timeout, requestId: $requestId);
         $trace = $requestId === '' ? [] : ['core_request_id' => $requestId];
+        $operation = match (true) {
+            $endpoint === '/api/auth.php?action=sms_request' => 'sms_request',
+            $endpoint === '/forgot_password.php?format=json' && $fields['action'] === 'request_otp' => 'recovery_request',
+            default => null,
+        };
+        if ($operation !== null) {
+            $outcome = match (true) {
+                $status >= 200 && $status < 300 && ($response['success'] ?? null) === true => 'accepted',
+                $status >= 400 && $status < 500 && ($response['success'] ?? null) === false => 'rejected',
+                default => 'unavailable',
+            };
+            error_log(sprintf('Venux identity %s %s HTTP %d, X-Request-ID %s',
+                $operation, $outcome, $status, $requestId === '' ? 'unavailable' : $requestId));
+        }
         if (is_bool($response['success'] ?? null) && $response['success'] === ($status < 300)) {
             if (isset($response['message']) && !is_string($response['message'])) {
                 unset($response['message']);
@@ -527,20 +541,21 @@ class VenuxCoreBridge
 
         $response = curl_exec($ch);
         $httpStatus = $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
 
         if ($response === false) {
-            error_log("VenuxCoreBridge Error calling {$url}: {$curlError}");
+            error_log("VenuxCoreBridge transport failure for {$endpoint} (cURL " . curl_errno($ch) . ')');
             return null;
         }
 
         $decoded = json_decode($response, true);
-        if ((str_starts_with($endpoint, '/api/auth.php?') || str_starts_with($endpoint, '/forgot_password.php?'))
+        if (!($endpoint === '/api/auth.php?action=sms_request'
+              || ($endpoint === '/forgot_password.php?format=json' && ($data['action'] ?? null) === 'request_otp'))
+            && (str_starts_with($endpoint, '/api/auth.php?') || str_starts_with($endpoint, '/forgot_password.php?'))
             && ($httpCode >= 400 || ($decoded['success'] ?? null) !== true) && $requestId !== '') {
             error_log("Venux identity: {$endpoint} HTTP {$httpCode}, X-Request-ID {$requestId}");
         }
         if ($decoded === null && !empty($response)) {
-            error_log("VenuxCoreBridge Non-JSON response from {$url} (HTTP {$httpCode})");
+            error_log("VenuxCoreBridge Non-JSON response for {$endpoint} (HTTP {$httpCode})");
         }
 
         $validStatus = ($httpCode >= 200 && $httpCode < 300)
