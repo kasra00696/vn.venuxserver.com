@@ -110,3 +110,7 @@ if ($publicLanding && empty($_SESSION['venux_user']) && http_response_code() ===
     ob_end_flush();
 }
 
+if ($publicLanding && http_response_code() === 200) {
+    \VnServer\Core\VisitorAnalytics::captureBot($requestPath);
+}
+

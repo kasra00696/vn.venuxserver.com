@@ -19,22 +19,39 @@
         // Browsers that block storage still contribute to aggregate page views.
     }
 
-    const send = (kind) => {
-        const body = JSON.stringify({ path, kind, visitor: kind === 'view' ? visitor : null });
+    let events = {};
+    let timer;
+    const flush = () => {
+        clearTimeout(timer);
+        timer = undefined;
+        if (!Object.keys(events).length) return;
+        const body = JSON.stringify({ path, events, visitor: events.view ? visitor : null });
+        events = {};
         fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body,
             credentials: 'omit',
             referrerPolicy: 'no-referrer',
-            keepalive: true
+            keepalive: true,
+            priority: 'low'
         }).catch(() => {});
     };
 
+    const queue = (kind) => {
+        events[kind] = (events[kind] || 0) + 1;
+        if (events[kind] === 20) flush();
+        else if (timer === undefined) timer = setTimeout(flush, 1500);
+    };
+
     const activate = () => {
-        send('view');
+        queue('view');
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flush();
+        });
+        window.addEventListener('pagehide', flush);
         window.addEventListener('pageshow', (event) => {
-            if (event.persisted) send('view');
+            if (event.persisted) queue('view');
         });
         const captureClick = (event) => {
             if (!event.isTrusted || !(event.target instanceof Element)) return;
@@ -59,7 +76,7 @@
                     return;
                 }
             }
-            send(kind);
+            queue(kind);
         };
         document.addEventListener('click', captureClick, true);
         document.addEventListener('auxclick', (event) => {
