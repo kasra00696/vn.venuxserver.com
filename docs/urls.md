@@ -40,7 +40,7 @@
 | `/auth/forgot-password` | `GET`، `POST` | نمایش و ارسال درخواست بازیابی رمز |
 | `/auth/session` | `GET` | بررسی نشست مرورگر |
 | `/auth/start` | `GET` | شروع دوبارهٔ بررسی نشست |
-| `/auth/login/sms` | `GET` | فرم ورود با شمارهٔ تأییدشده |
+| `/auth/login/sms` | `GET` | فرم ورود با شمارهٔ ثبت‌شده |
 | `/auth/login/sms/request` | `POST` | درخواست کد ورود پیامکی |
 | `/auth/login/sms/verify` | `POST` | بررسی کد پیامک و عامل دوم |
 | `/auth/callback` | `GET` | دریافت نتیجهٔ ورود متمرکز Venux Core |

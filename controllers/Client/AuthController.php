@@ -311,7 +311,7 @@ final class AuthController extends ClientController
             'expires' => $now + min(180, max(1, (int)($result['expires_in'] ?? 180))),
             'retry' => $now + max(60, (int)($result['retry_after'] ?? 60)),
         ];
-        $_SESSION['account_notice'] = 'اگر این شماره در حساب ونوکس تأیید شده باشد، پیامک ورود را دریافت می‌کنید.';
+        $_SESSION['account_notice'] = 'اگر این شماره در حساب ونوکس ثبت شده باشد، پیامک ورود را دریافت می‌کنید.';
         return '';
     }
 

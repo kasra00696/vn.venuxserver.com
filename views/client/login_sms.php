@@ -5,7 +5,7 @@ $action = $sending ? '/auth/login/sms/request' : '/auth/login/sms/verify';
 require __DIR__ . '/partials/auth-form-start.php';
 ?>
     <?php if ($sending): ?>
-      <label>شماره موبایل تأییدشده در ونوکس
+      <label>شماره موبایل ثبت‌شده در ونوکس
         <input class="panel-field" name="phone" type="tel" value="<?= htmlspecialchars($phone) ?>"
                required maxlength="32" autocomplete="tel" dir="ltr">
       </label>
