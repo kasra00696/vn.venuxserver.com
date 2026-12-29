@@ -10,6 +10,7 @@ require __DIR__ . '/partials/auth-form-start.php';
                required maxlength="32" autocomplete="tel" dir="ltr">
       </label>
     <?php else: ?>
+      <p>اگر کد نرسیده، شمارهٔ ثبت‌شده در حسابتان را بررسی کنید یا با رمز عبور وارد شوید.</p>
       <label>کد پیامک
         <input class="panel-field" name="code" required maxlength="6" inputmode="numeric"
                autocomplete="<?= empty($sms['mfa']) ? 'one-time-code' : 'off' ?>" dir="ltr">
