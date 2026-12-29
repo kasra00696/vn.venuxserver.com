@@ -5,9 +5,9 @@
       <label for="captcha-answer">کد امنیتی شش‌رقمی</label>
       <div class="captcha-controls">
         <img src="<?= htmlspecialchars($captcha['image']) ?>" width="184" height="54" alt="تصویر کد امنیتی شش‌رقمی">
-        <button class="panel-button captcha-refresh" type="submit" name="refresh_captcha" value="1" formnovalidate>
+        <button class="panel-button captcha-refresh" type="submit" name="refresh_captcha" value="1" formnovalidate aria-label="تصویر جدید">
           <span aria-hidden="true">↻</span>
-          تصویر جدید
+          <span class="auth-refresh-label">تصویر جدید</span>
         </button>
       </div>
       <input class="panel-field" id="captcha-answer" name="captcha_answer" type="text"

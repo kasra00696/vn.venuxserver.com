@@ -3,6 +3,23 @@
   const form = card?.querySelector('.auth-form');
   if (!form) return;
 
+  const theme = card.querySelector('.auth-theme');
+  const root = document.documentElement;
+  const updateThemeButton = () => {
+    const dark = root.dataset.theme === 'navy';
+    theme.textContent = dark ? '☀ روشن' : '☾ تیره';
+    theme.setAttribute('aria-label', dark ? 'تغییر به تم روشن' : 'تغییر به تم تیره');
+  };
+  theme.hidden = false;
+  updateThemeButton();
+  theme.addEventListener('click', () => {
+    animateThemeChange(theme, () => {
+      root.dataset.theme = root.dataset.theme === 'navy' ? 'cream' : 'navy';
+      try { localStorage.setItem('venux_theme', root.dataset.theme); } catch {}
+      updateThemeButton();
+    });
+  });
+
   for (const button of form.querySelectorAll('.auth-password-toggle')) {
     const input = document.getElementById(button.getAttribute('aria-controls'));
     const label = button.dataset.passwordLabel;
@@ -29,9 +46,27 @@
   };
   const locale = new Intl.NumberFormat('fa-IR');
   let firstInvalid;
+  const contact = form.querySelector('[data-contact-fields]');
+  const account = form.querySelector('[data-signup-account]');
+  const phone = form.elements.phone;
+  const email = form.elements.email;
+  const showSignupAccount = (show) => {
+    contact.hidden = show;
+    account.hidden = !show;
+    form.noValidate = !show;
+  };
+  const validateContact = () => {
+    if (phone.value.trim() || email.value.trim()) return true;
+    setFieldError(phone, 'شماره موبایل یا ایمیل را وارد کنید.');
+    phone.focus();
+    return false;
+  };
 
   form.addEventListener('invalid', (event) => {
     const field = event.target;
+    if (contact?.contains(field) && contact.hidden) showSignupAccount(false);
+    const disclosure = field.closest('details');
+    if (disclosure) disclosure.open = true;
     const { validity } = field;
     const message = validity.valueMissing ? 'این فیلد را تکمیل کنید.'
       : validity.typeMismatch && field.type === 'email' ? 'یک نشانی ایمیل معتبر وارد کنید.'
@@ -48,9 +83,20 @@
     }
   }, true);
 
-  const contact = form.querySelector('[data-contact-fields]');
   const password = form.elements.new_password ?? form.elements.password;
   const confirmation = form.elements.password_confirmation;
+
+  if (account) {
+    const next = form.querySelector('[data-signup-next]');
+    const back = form.querySelector('[data-signup-back]');
+    next.hidden = back.hidden = false;
+    showSignupAccount(account.hasAttribute('data-signup-review'));
+    next.addEventListener('click', () => form.requestSubmit());
+    back.addEventListener('click', () => {
+      showSignupAccount(false);
+      (email.value ? email : phone).focus();
+    });
+  }
 
   form.addEventListener('input', ({ target }) => {
     setFieldError(target, '');
@@ -60,18 +106,50 @@
 
   form.addEventListener('submit', (event) => {
     if (event.submitter?.formNoValidate) return;
-    const phone = form.elements.phone;
-    const email = form.elements.email;
-    if (contact && !phone.value.trim() && !email.value.trim()) {
+    if (account && !contact.hidden) {
       event.preventDefault();
-      setFieldError(phone, 'حداقل یکی از ایمیل یا شماره موبایل را وارد کنید.');
-      phone.focus();
+      if (validateContact() && email.reportValidity()) {
+        showSignupAccount(true);
+        form.elements.username.focus();
+      }
+    } else if (account && !phone.value.trim() && !email.value.trim()) {
+      event.preventDefault();
+      showSignupAccount(false);
+      validateContact();
     } else if (confirmation && password.value !== confirmation.value) {
       event.preventDefault();
       setFieldError(confirmation, 'رمز عبور و تکرار آن یکسان نیستند.');
       confirmation.focus();
     }
   });
+
+  const smsCode = form.querySelector('[data-sms-code]');
+  if (smsCode) {
+    const autoSubmit = smsCode.hasAttribute('data-otp-submit');
+    const completeCode = (code) => /^[0-9۰-۹٠-٩]{6}$/.test(code);
+    if (autoSubmit) {
+      smsCode.addEventListener('input', (event) => {
+        if (event.inputType === 'insertReplacementText' && completeCode(smsCode.value)) form.requestSubmit();
+      });
+    }
+
+    if (window.isSecureContext && 'OTPCredential' in window) {
+      const request = new AbortController();
+      const timeout = setTimeout(() => request.abort(), 120000);
+      const stop = () => request.abort();
+      form.addEventListener('submit', stop, {once: true});
+      window.addEventListener('pagehide', stop, {once: true});
+      navigator.credentials.get({otp: {transport: ['sms']}, signal: request.signal})
+        .then((credential) => {
+          if (!credential || !completeCode(credential.code) || smsCode.value) return;
+          smsCode.value = credential.code;
+          setFieldError(smsCode, '');
+          if (autoSubmit) form.requestSubmit();
+        })
+        .catch(() => {})
+        .finally(() => clearTimeout(timeout));
+    }
+  }
 
   const wait = card.querySelector('[data-sms-wait]');
   if (!wait) return;

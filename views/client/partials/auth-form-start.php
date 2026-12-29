@@ -18,12 +18,15 @@ require dirname(__DIR__, 2) . '/layout/standalone.php';
 ?>
 <main class="login-card client-auth">
   <header class="auth-header">
-    <a class="auth-brand" href="/" aria-label="صفحهٔ اصلی ونوکس سرور">
-      <img src="/assets/images/logo.png" width="40" height="40" alt="">
-      <span>ونوکس سرور</span>
-    </a>
+    <div class="auth-top">
+      <a class="auth-brand" href="/" aria-label="صفحهٔ اصلی ونوکس سرور">
+        <img src="/assets/images/logo.png" width="32" height="32" alt="">
+        <span>ونوکس سرور</span>
+      </a>
+      <button class="auth-theme" type="button" hidden>تغییر تم</button>
+    </div>
     <h1><?= htmlspecialchars($standaloneTitle) ?></h1>
-    <p><?= htmlspecialchars($authIntro) ?></p>
+    <?php if (!empty($authIntro)): ?><p><?= htmlspecialchars($authIntro) ?></p><?php endif; ?>
   </header>
   <?php if (isset($loginMethod)): ?>
     <nav class="auth-methods" aria-label="روش ورود">
@@ -47,5 +50,5 @@ require dirname(__DIR__, 2) . '/layout/standalone.php';
   <?php if ($error !== ''): ?>
     <p class="<?= $errorField === '' ? 'auth-alert' : 'auth-visually-hidden' ?>" role="alert"><?= htmlspecialchars($error) ?></p>
   <?php endif; ?>
-  <form class="auth-form" method="post" action="<?= htmlspecialchars($action . $query) ?>">
+  <form class="auth-form" method="post" action="<?= htmlspecialchars($formAction ?? $action . $query) ?>">
     <?= \VnServer\Core\Csrf::field() ?>

@@ -1,6 +1,8 @@
 <?php
 $standaloneTitle = 'بازیابی رمز عبور';
 $action = '/auth/forgot-password';
+$formAction = $url;
+$byPhone = ($recoveryMethod ?? 'phone') === 'phone';
 $authProgress = ['دریافت کد', 'تأیید کد', 'رمز جدید'];
 $currentStep = match ($step) {
     'request_otp' => 0,
@@ -8,20 +10,20 @@ $currentStep = match ($step) {
     default => 2,
 };
 $authIntro = match ($step) {
-    'request_otp' => 'برای بازیابی، یکی از اطلاعات حساب خود را وارد کنید.',
-    'verify_otp' => 'اگر بازیابی برای این حساب ممکن باشد، کد شش‌رقمی را از راه تماس حساب دریافت می‌کنید.',
+    'request_otp' => '',
+    'verify_otp' => 'اگر بازیابی برای حساب ممکن باشد، کد شش‌رقمی را دریافت می‌کنید.',
     default => 'رمز تازه‌ای انتخاب کنید تا با آن وارد حساب شوید.',
 };
 require __DIR__ . '/partials/auth-form-start.php';
 ?>
     <input type="hidden" name="action" value="<?= htmlspecialchars($step) ?>">
     <?php if ($step === 'request_otp'): ?>
+      <input type="hidden" name="recovery_method" value="<?= $byPhone ? 'phone' : 'account' ?>">
       <div class="auth-field">
-        <label for="reset-identifier">نام کاربری، شماره موبایل یا ایمیل</label>
+        <label for="reset-identifier"><?= $byPhone ? 'شماره موبایل ثبت‌شده' : 'ایمیل تأییدشده یا نام کاربری' ?></label>
         <input class="panel-field" id="reset-identifier" name="identifier" value="<?= htmlspecialchars($identifier ?? '') ?>"
-               required maxlength="191" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto"
-               <?= $fieldAttributes('identifier', 'reset-identifier-help') ?>>
-        <small class="auth-hint" id="reset-identifier-help">برای پیامک از شمارهٔ ثبت‌شده و برای ایمیل از نشانی تأییدشدهٔ حساب استفاده کنید.</small>
+               <?= $byPhone ? 'type="tel" maxlength="32" autocomplete="tel" dir="ltr"' : 'maxlength="191" autocomplete="username" dir="auto"' ?>
+               required autocapitalize="none" spellcheck="false" <?= $fieldAttributes('identifier') ?>>
         <?php $fieldMessage('identifier'); ?>
       </div>
       <button class="panel-button auth-primary" type="submit">ارسال کد بازیابی</button>
@@ -29,7 +31,8 @@ require __DIR__ . '/partials/auth-form-start.php';
       <div class="auth-field">
         <label for="reset-code">کد بازیابی</label>
         <input class="panel-field auth-code" id="reset-code" name="code" required minlength="6" maxlength="6"
-               inputmode="numeric" autocomplete="one-time-code" dir="ltr" <?= $fieldAttributes('code') ?>>
+               inputmode="numeric" autocomplete="one-time-code" dir="ltr"
+               <?= !empty($mobileCode) ? 'data-sms-code data-otp-submit' : '' ?> <?= $fieldAttributes('code') ?>>
         <?php $fieldMessage('code'); ?>
       </div>
       <button class="panel-button auth-primary" type="submit">تأیید کد</button>
@@ -56,10 +59,9 @@ require __DIR__ . '/partials/auth-form-start.php';
     <?php endif; ?>
   </form>
   <div class="auth-footer">
-    <?php if ($step !== 'request_otp'): ?>
-      <?php if ($step === 'verify_otp'): ?>
-        <small class="auth-hint">اگر پیامک نرسید، می‌توانید با ایمیل تأییدشدهٔ حساب دوباره درخواست کد بدهید.</small>
-      <?php endif; ?>
+    <?php if ($step === 'request_otp'): ?>
+      <a href="<?= htmlspecialchars($action . $query . ($byPhone ? '&method=account' : '')) ?>"><?= $byPhone ? 'بازیابی با ایمیل یا نام کاربری' : 'بازیابی با شماره موبایل' ?></a>
+    <?php else: ?>
       <form class="auth-restart" method="post" action="<?= htmlspecialchars($url) ?>">
         <?= \VnServer\Core\Csrf::field() ?>
         <button class="auth-link-button" type="submit" name="action" value="restart"><?= $step === 'verify_otp' ? 'تغییر روش بازیابی' : 'شروع دوباره' ?></button>

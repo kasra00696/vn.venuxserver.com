@@ -405,8 +405,12 @@ final class AuthController extends ClientController
     {
         header('Cache-Control: no-store');
         $next = $this->accountNext();
+        $recoveryMethod = ($_GET['method'] ?? '') === 'account' ? 'account' : 'phone';
         $query = '?' . http_build_query(['next' => $next]);
         $url = '/auth/forgot-password' . $query;
+        if ($recoveryMethod === 'account') {
+            $url .= '&method=account';
+        }
         $flow = $_SESSION['account_reset'] ?? [];
         if (($flow['expires'] ?? 0) <= time()) {
             unset($_SESSION['account_reset']);
@@ -414,6 +418,7 @@ final class AuthController extends ClientController
         }
         $step = isset($flow['token']) ? 'complete_reset' : (isset($flow['id']) ? 'verify_otp' : 'request_otp');
         $trace = $flow['trace'] ?? '';
+        $mobileCode = ($flow['channel'] ?? '') === 'sms';
         $error = '';
         $errorField = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -430,10 +435,12 @@ final class AuthController extends ClientController
             $channel = str_contains($identifier, '@') ? 'email'
                 : ($phone === null ? 'auto' : 'sms');
             $code = self::asciiDigits(trim($this->formValue('code')));
+            $invalidPhone = $step === 'request_otp' && $this->formValue('recovery_method') === 'phone' && $phone === null;
             $invalidCode = $step === 'verify_otp' && !preg_match('/^[0-9]{6}$/D', $code);
             $passwordMismatch = $step === 'complete_reset' && $password !== $this->formValue('password_confirmation');
             $result = match (true) {
                 $action !== $step => ['message' => 'مرحلهٔ بازیابی تغییر کرده است. فرم را دوباره تکمیل کنید.'],
+                $invalidPhone => ['message' => 'شماره موبایل ایران را با ۰۹ یا ‎+۹۸ وارد کنید.'],
                 $step === 'request_otp' => $this->coreBridge->resetPassword($step, [
                     'identifier' => $phone ?? $identifier,
                     'channel' => $channel,
@@ -462,6 +469,7 @@ final class AuthController extends ClientController
                     $_SESSION['account_reset'] = [
                         'id' => (int)$result['request_id'],
                         'trace' => $trace,
+                        'channel' => $channel,
                         'expires' => time() + max(1, (int)($result['expires_in_seconds'] ?? 300)),
                     ];
                     header('Location: ' . $url, true, 303);
@@ -482,7 +490,12 @@ final class AuthController extends ClientController
             }
             $error = $result['message'] ?? 'بازیابی انجام نشد. دوباره تلاش کنید.';
             if ($action === $step) {
-                $errorField = $invalidCode ? 'code' : ($passwordMismatch ? 'password_confirmation' : '');
+                $errorField = match (true) {
+                    $invalidPhone => 'identifier',
+                    $invalidCode => 'code',
+                    $passwordMismatch => 'password_confirmation',
+                    default => '',
+                };
             }
         }
         require dirname(__DIR__, 2) . '/views/client/forgot_password.php';

@@ -25,7 +25,7 @@ $retrySeconds = max(0, ($sms['retry'] ?? 0) - time());
       <div class="auth-field">
         <label for="sms-code">کد پیامک</label>
         <input class="panel-field auth-code" id="sms-code" name="code" required minlength="6" maxlength="6" inputmode="numeric"
-               autocomplete="one-time-code" dir="ltr" <?= $fieldAttributes('code') ?>>
+               autocomplete="one-time-code" dir="ltr" data-sms-code <?= $fieldAttributes('code') ?>>
         <?php $fieldMessage('code'); ?>
       </div>
       <?php if (!empty($sms['mfa'])): ?>

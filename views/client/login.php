@@ -1,7 +1,6 @@
 <?php
 
 $standaloneTitle = 'ورود به حساب کاربری';
-$authIntro = 'برای دسترسی به حساب ونوکس سرور، روش ورود را انتخاب کنید.';
 $loginMethod = 'password';
 $action = '/auth/login';
 require __DIR__ . '/partials/auth-form-start.php';

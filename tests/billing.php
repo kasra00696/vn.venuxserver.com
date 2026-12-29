@@ -208,12 +208,22 @@ check(str_contains($smsHandoff, 'name="handoff_code"') && !str_contains($smsHand
     && !isset($_SESSION['account_sms']) && isset($_SESSION['venux_handoff']),
     'Verify the SMS code as a string and use the authenticated browser handoff');
 $_SESSION = [];
+$invalidRecovery = $submitAccount($auth->forgotPassword(...), [
+    'action' => 'request_otp', 'recovery_method' => 'phone', 'identifier' => 'fixture@example.test',
+]);
+check(!isset($_SESSION['account_reset']) && str_contains($invalidRecovery, 'id="auth-identifier-error" data-field-error>'),
+    'Mobile recovery rejects a non-phone identifier and shows its field error');
 foreach (['12345', 'fixture@example.test', '۰۰۹۸ (۹۱۲) ۳۴۵۶۷۸۹'] as $identifier) {
     unset($_SESSION['account_reset']);
     $submitAccount($auth->forgotPassword(...), ['action' => 'request_otp', 'identifier' => $identifier]);
     check(($_SESSION['account_reset']['id'] ?? null) === 1234567890123, 'Request recovery on the matching Core channel');
 }
 check($_SESSION['account_reset']['trace'] === 'fixture-recovery', 'Retain the Core recovery request reference');
+ob_start();
+$auth->forgotPassword();
+$recoveryCodeView = ob_get_clean();
+check(($_SESSION['account_reset']['channel'] ?? '') === 'sms' && str_contains($recoveryCodeView, 'data-sms-code data-otp-submit'),
+    'Enable browser SMS autofill for the mobile recovery challenge');
 $submitAccount($auth->forgotPassword(...), ['action' => 'verify_otp', 'code' => '۰۰۱۲۳۴']);
 check(($_SESSION['account_reset']['token'] ?? '') === str_repeat('e', 64), 'Verify the recovery code with its leading zeroes');
 $submitAccount($auth->forgotPassword(...), ['action' => 'complete_reset', 'new_password' => 'fixture-new-password',
