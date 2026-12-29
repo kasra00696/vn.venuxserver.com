@@ -104,7 +104,7 @@ final class AuthController extends ClientController
         }
         $browser = $_SESSION['venux_browser_check'] ?? null;
         // An empty result records a failed Core check and prevents a redirect loop.
-        $expiredLoginCheck = $form === 'login' && isset($browser['challenge']) && $this->browserChallenge() === null;
+        $expiredLoginCheck = $form !== 'register' && isset($browser['challenge']) && $this->browserChallenge() === null;
         if ($browser !== null && !$expiredLoginCheck) {
             return false;
         }
@@ -239,9 +239,8 @@ final class AuthController extends ClientController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Csrf::check();
             $sending = $requestCode;
-            $phone = $sending ? self::normalizeSmsPhone($this->formValue('phone')) : $phone;
+            $phone = $sending ? trim($this->formValue('phone')) : $phone;
             $captchaValid = $this->consumeCaptcha($form);
-            $handoff = $this->browserHandoff();
             if ($this->formValue('refresh_captcha') === '1') {
                 $captcha = AccountCaptcha::issue($form);
                 require dirname(__DIR__, 2) . '/views/client/login_sms.php';
@@ -249,9 +248,6 @@ final class AuthController extends ClientController
             }
             if (!$captchaValid) {
                 $error = 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.';
-            } elseif ($handoff === null) {
-                $this->retryFromForm($next, $form);
-                return;
             } elseif ($sending) {
                 $error = $this->sendLoginSms($phone, $sms);
                 if ($error === '') {
@@ -261,6 +257,9 @@ final class AuthController extends ClientController
             } elseif (!$active) {
                 $sending = true;
                 $error = 'مهلت کد پیامک تمام شده است. کد تازه بگیرید.';
+            } elseif (($handoff = $this->browserHandoff()) === null) {
+                $this->retryFromForm($next, $form);
+                return;
             } else {
                 $code = self::asciiDigits(trim($this->formValue('code')));
                 $otp = self::asciiDigits(trim($this->formValue('otp')));
@@ -285,10 +284,11 @@ final class AuthController extends ClientController
         require dirname(__DIR__, 2) . '/views/client/login_sms.php';
     }
 
-    private static function normalizeSmsPhone(string $phone): string
+    private static function normalizeSmsPhone(string $phone): ?string
     {
-        $phone = preg_replace('/[\s-]+/u', '', self::asciiDigits($phone)) ?? '';
-        return preg_replace('/^(?:\+98|0098|98)(?=9[0-9]{9}$)/D', '0', $phone) ?? '';
+        $phone = preg_replace('/[\s()-]+/u', '', self::asciiDigits($phone)) ?? '';
+        $phone = preg_replace('/^(?:\+98|0098|98)(?=9[0-9]{9}$)/D', '0', $phone) ?? '';
+        return preg_match('/^09[0-9]{9}$/D', $phone) === 1 ? $phone : null;
     }
 
     private function sendLoginSms(string $phone, array $sms): string
@@ -296,7 +296,8 @@ final class AuthController extends ClientController
         if (($sms['retry'] ?? 0) > time()) {
             return 'برای درخواست دوباره، ' . ($sms['retry'] - time()) . ' ثانیه صبر کنید.';
         }
-        if (!preg_match('/^09[0-9]{9}$/D', $phone)) {
+        $phone = self::normalizeSmsPhone($phone);
+        if ($phone === null) {
             return 'شماره موبایل ایران را با ۰۹ یا ‎+۹۸ وارد کنید.';
         }
         $result = $this->coreBridge->requestLoginSms($phone);
@@ -409,18 +410,22 @@ final class AuthController extends ClientController
             }
             $password = $this->formValue('new_password');
             $identifier = trim($this->formValue('identifier'));
-            $phone = preg_replace('/[\s()-]+/u', '', self::asciiDigits($identifier)) ?? '';
+            $phone = self::normalizeSmsPhone($identifier);
             $channel = str_contains($identifier, '@') ? 'email'
-                : (preg_match('/^\+?[0-9]+$/D', $phone) ? 'sms' : 'auto');
+                : ($phone === null ? 'auto' : 'sms');
+            $code = self::asciiDigits(trim($this->formValue('code')));
             $result = match (true) {
                 $action !== $step => ['message' => 'مرحلهٔ بازیابی تغییر کرده است. فرم را دوباره تکمیل کنید.'],
                 $step === 'request_otp' => $this->coreBridge->resetPassword($step, [
-                    'identifier' => $channel === 'sms' ? $phone : $identifier,
+                    'identifier' => $phone ?? $identifier,
                     'channel' => $channel,
                 ]),
+                $step === 'verify_otp' && !preg_match('/^[0-9]{6}$/D', $code) => [
+                    'message' => 'کد بازیابی را به‌صورت عدد شش‌رقمی وارد کنید.',
+                ],
                 $step === 'verify_otp' => $this->coreBridge->resetPassword($step, [
                     'request_id' => $flow['id'],
-                    'code' => self::asciiDigits(trim($this->formValue('code'))),
+                    'code' => $code,
                 ]),
                 $password !== $this->formValue('password_confirmation') => [
                     'message' => 'رمز عبور و تکرار آن یکسان نیستند.',
@@ -435,7 +440,6 @@ final class AuthController extends ClientController
                 if ($step === 'request_otp' && (int)($result['request_id'] ?? 0) > 0) {
                     $_SESSION['account_reset'] = [
                         'id' => (int)$result['request_id'],
-                        'destination' => (string)($result['masked_destination'] ?? ''),
                         'expires' => time() + max(1, (int)($result['expires_in_seconds'] ?? 300)),
                     ];
                     header('Location: ' . $url, true, 303);

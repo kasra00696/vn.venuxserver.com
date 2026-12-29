@@ -42,8 +42,17 @@ if ($path === '/api/auth.php') {
             $result = ['success' => true, 'request_id' => str_repeat('f', 48), 'expires_in' => 180, 'retry_after' => 60];
         } elseif ($action === 'sms_verify' && ($request['request_id'] ?? '') === str_repeat('f', 48)
             && ($request['code'] ?? '') === '001234') {
-            $status = 200;
-            $result = ['success' => true, 'token_data' => ['token' => $token]];
+            $handoff = $request['browser_handoff'] ?? null;
+            if ($handoff === null) {
+                $status = 200;
+                $result = ['success' => true, 'token_data' => ['token' => $token]];
+            } elseif (($handoff['redirect_uri'] ?? '') === 'https://portal.example.test/auth/callback'
+                && ($handoff['browser_challenge'] ?? '') === str_repeat('a', 64)
+                && preg_match('/^[a-f0-9]{64}$/D', $handoff['state'] ?? '')) {
+                $status = 200;
+                $result = ['success' => true, 'token_data' => ['token' => $token],
+                    'browser_handoff' => ['code' => str_repeat('d', 64), 'expires_in' => 90]];
+            }
         }
     } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'exchange_code' && $auth === ''
         && ($request['client_id'] ?? '') === 'vnserver' && ($request['code'] ?? '') === str_repeat('b', 64)
@@ -82,6 +91,23 @@ if ($path === '/api/auth.php') {
     header('X-Request-ID: fixture-identity');
     http_response_code($status);
     echo json_encode($result);
+    exit;
+}
+if ($path === '/forgot_password.php' && ($_GET['format'] ?? '') === 'json' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $request = json_decode(file_get_contents('php://input'), true);
+    $fields = match ($request['action'] ?? '') {
+        'request_otp' => in_array([$request['identifier'] ?? '', $request['channel'] ?? ''], [
+            ['09123456789', 'sms'], ['12345', 'auto'], ['fixture@example.test', 'email'],
+        ], true) ? ['request_id' => 1234567890123, 'expires_in_seconds' => 300] : null,
+        'verify_otp' => ($request['request_id'] ?? null) === 1234567890123 && ($request['code'] ?? '') === '001234'
+            ? ['reset_token' => str_repeat('e', 64)] : null,
+        'complete_reset' => ($request['reset_token'] ?? '') === str_repeat('e', 64)
+            && ($request['new_password'] ?? '') === 'fixture-new-password' ? [] : null,
+        default => null,
+    };
+    http_response_code($fields === null ? 400 : 200);
+    echo json_encode($fields === null ? ['success' => false, 'message' => 'Unexpected recovery request']
+        : ['success' => true] + $fields);
     exit;
 }
 if ($path === '/api/system.php') {

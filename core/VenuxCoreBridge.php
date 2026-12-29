@@ -9,6 +9,8 @@ namespace VnServer\Core;
 
 class VenuxCoreBridge
 {
+    private const OTP_REQUEST_TIMEOUT = 25;
+
     private string $coreUrl;
     private string $clientId;
     private string $apiSecret;
@@ -85,12 +87,14 @@ class VenuxCoreBridge
             error_log('Venux SSO: VENUX_API_SECRET is missing or malformed.');
             return ['success' => false, 'message' => 'ورود و ثبت‌نام ونوکس موقتاً در دسترس نیست.'];
         }
-        return $this->accountRequest('/api/auth.php?action=' . $action, $fields, $action === 'sms_request' ? 25 : null);
+        return $this->accountRequest('/api/auth.php?action=' . $action, $fields,
+            $action === 'sms_request' ? max($this->timeout, self::OTP_REQUEST_TIMEOUT) : null);
     }
 
     public function resetPassword(string $action, #[\SensitiveParameter] array $fields): array
     {
-        return $this->accountRequest('/forgot_password.php?format=json', ['action' => $action] + $fields);
+        return $this->accountRequest('/forgot_password.php?format=json', ['action' => $action] + $fields,
+            $action === 'request_otp' ? max($this->timeout, self::OTP_REQUEST_TIMEOUT) : null);
     }
 
     private function accountRequest(string $endpoint, #[\SensitiveParameter] array $fields, ?int $timeout = null): array

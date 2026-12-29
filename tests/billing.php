@@ -169,6 +169,44 @@ check(!empty($_SESSION['venux_file_identity']) && ClientSessions::verifyCurrent(
     'Confirmed browser handoff can use an audience-less token issued for the file-configured client');
 $sessions->forgetCurrent();
 $_SESSION = $_GET = [];
+$submitAccount = static function (callable $handler, array $fields, bool $smsCaptcha = false): string {
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $_POST = $fields + ['csrf' => \VnServer\Core\Csrf::token()];
+    if ($smsCaptcha) {
+        $id = \VnServer\Core\AccountCaptcha::issue('sms')['id'];
+        $_POST += ['captcha_id' => $id, 'captcha_answer' => $_SESSION['account_captcha'][$id]['code']];
+    }
+    ob_start();
+    $handler();
+    $html = ob_get_clean();
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    $_POST = [];
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    return $html;
+};
+$submitAccount($auth->requestSms(...), ['phone' => '(+۹۸) ۹۱۲-۳۴۵-۶۷۸۹'], true);
+check(($_SESSION['account_sms']['phone'] ?? '') === '09123456789' && empty($_SESSION['venux_handoff']),
+    'Request an SMS with a normalized mobile number before obtaining the browser handoff');
+$submitAccount($auth->verifySms(...), ['code' => '۰۰۱۲۳۴'], true);
+check(isset($_SESSION['account_sms']['id']) && empty($_SESSION['venux_handoff']) && empty($_SESSION['venux_user']),
+    'Keep the SMS challenge while refreshing the browser check');
+$_SESSION['venux_browser_check'] = ['challenge' => str_repeat('a', 64), 'expires' => time() + 600];
+$smsHandoff = $submitAccount($auth->verifySms(...), ['code' => '۰۰۱۲۳۴'], true);
+check(str_contains($smsHandoff, 'name="handoff_code"') && !str_contains($smsHandoff, $token)
+    && !isset($_SESSION['account_sms']) && isset($_SESSION['venux_handoff']),
+    'Verify the SMS code as a string and use the authenticated browser handoff');
+$_SESSION = [];
+foreach (['12345', 'fixture@example.test', '۰۰۹۸ (۹۱۲) ۳۴۵۶۷۸۹'] as $identifier) {
+    unset($_SESSION['account_reset']);
+    $submitAccount($auth->forgotPassword(...), ['action' => 'request_otp', 'identifier' => $identifier]);
+    check(($_SESSION['account_reset']['id'] ?? null) === 1234567890123, 'Request recovery on the matching Core channel');
+}
+$submitAccount($auth->forgotPassword(...), ['action' => 'verify_otp', 'code' => '۰۰۱۲۳۴']);
+check(($_SESSION['account_reset']['token'] ?? '') === str_repeat('e', 64), 'Verify the recovery code with its leading zeroes');
+$submitAccount($auth->forgotPassword(...), ['action' => 'complete_reset', 'new_password' => 'fixture-new-password',
+    'password_confirmation' => 'fixture-new-password']);
+check(!isset($_SESSION['account_reset']) && !empty($_SESSION['account_notice']), 'Complete recovery and return to sign-in');
+$_SESSION = [];
 $testConfig = sys_get_temp_dir() . '/vn-config-' . bin2hex(random_bytes(6));
 mkdir($testConfig, 0700);
 $originalConfig = getenv('VNSERVER_CONFIG_DIR');

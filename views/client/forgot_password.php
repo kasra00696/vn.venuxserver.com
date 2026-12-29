@@ -11,7 +11,7 @@ require __DIR__ . '/../layout/standalone.php';
     <div class="login-error" role="alert"><?= htmlspecialchars($error) ?></div>
   <?php endif; ?>
   <?php if ($step === 'verify_otp'): ?>
-    <p>کد ۶ رقمی ارسال‌شده به <bdi><?= htmlspecialchars($flow['destination']) ?></bdi> را وارد کنید.</p>
+    <p>اگر بازیابی برای این حساب ممکن باشد، کد ۶ رقمی را از راه تماس تأییدشدهٔ حساب دریافت می‌کنید.</p>
   <?php endif; ?>
   <form method="post" action="<?= htmlspecialchars($url) ?>">
     <?= \VnServer\Core\Csrf::field() ?>
@@ -20,6 +20,7 @@ require __DIR__ . '/../layout/standalone.php';
       <label>نام کاربری، شماره موبایل یا ایمیل
         <input class="panel-field" name="identifier" required maxlength="191" autocomplete="username" autocapitalize="none" dir="auto">
       </label>
+      <p>برای دریافت پیامک، شمارهٔ تأییدشدهٔ حساب ونوکس را وارد کنید. برای بازیابی با ایمیل، از ایمیل تأییدشده استفاده کنید.</p>
       <button class="panel-button" type="submit">ارسال کد</button>
     <?php elseif ($step === 'verify_otp'): ?>
       <label>کد تأیید
