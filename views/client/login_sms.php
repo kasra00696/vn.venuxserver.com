@@ -1,39 +1,56 @@
 <?php
 
-$standaloneTitle = 'ورود با پیامک';
+$standaloneTitle = 'ورود به حساب کاربری';
+$authIntro = $sending ? 'شماره موبایل ثبت‌شده در حساب ونوکس را وارد کنید.' : 'کد شش‌رقمی پیامک را وارد کنید.';
+$loginMethod = 'sms';
 $action = $sending ? '/auth/login/sms/request' : '/auth/login/sms/verify';
 require __DIR__ . '/partials/auth-form-start.php';
+$smsUrl = '/auth/login/sms' . $query;
+$requestUrl = $smsUrl . '&resend=1';
+$retrySeconds = max(0, ($sms['retry'] ?? 0) - time());
 ?>
-    <?php if ($trace !== '' && ($error !== '' || !$sending)): ?>
-      <p>شناسهٔ پیگیری درخواست <bdi><?= htmlspecialchars($trace) ?></bdi></p>
-    <?php endif; ?>
     <?php if ($sending): ?>
-      <label>شماره موبایل ثبت‌شده در ونوکس
-        <input class="panel-field" name="phone" type="tel" value="<?= htmlspecialchars($phone) ?>"
-               required maxlength="32" autocomplete="tel" dir="ltr">
-      </label>
+      <div class="auth-field">
+        <label for="sms-phone">شماره موبایل</label>
+        <input class="panel-field" id="sms-phone" name="phone" type="tel" value="<?= htmlspecialchars($phone) ?>"
+               required maxlength="32" autocomplete="tel" dir="ltr" <?= $fieldAttributes('phone', 'sms-phone-help') ?>>
+        <small class="auth-hint" id="sms-phone-help">شماره را با ۰۹ یا <bdi dir="ltr">+۹۸</bdi> وارد کنید.</small>
+        <?php $fieldMessage('phone'); ?>
+      </div>
     <?php else: ?>
-      <p>اگر کد نرسیده، شمارهٔ ثبت‌شده در حسابتان را بررسی کنید یا با رمز عبور وارد شوید.</p>
-      <label>کد پیامک
-        <input class="panel-field" name="code" required maxlength="6" inputmode="numeric"
-               autocomplete="<?= empty($sms['mfa']) ? 'one-time-code' : 'off' ?>" dir="ltr">
-      </label>
+      <div class="auth-destination">
+        <span>شماره موبایل <bdi dir="ltr"><?= htmlspecialchars(substr($phone, 0, 2) . '•• ••• ' . substr($phone, -4)) ?></bdi></span>
+        <a href="<?= htmlspecialchars($requestUrl) ?>">ویرایش شماره</a>
+      </div>
+      <div class="auth-field">
+        <label for="sms-code">کد پیامک</label>
+        <input class="panel-field auth-code" id="sms-code" name="code" required minlength="6" maxlength="6" inputmode="numeric"
+               autocomplete="one-time-code" dir="ltr" <?= $fieldAttributes('code') ?>>
+        <?php $fieldMessage('code'); ?>
+      </div>
       <?php if (!empty($sms['mfa'])): ?>
         <?php $otpRequired = true; ?>
         <?php require __DIR__ . '/partials/auth-otp.php'; ?>
       <?php endif; ?>
     <?php endif; ?>
-    <button class="panel-button account-submit" type="submit"><?= $sending ? 'درخواست کد' : 'ورود' ?></button>
     <?php require __DIR__ . '/partials/auth-captcha.php'; ?>
+    <button class="panel-button auth-primary" type="submit"><?= $sending ? 'دریافت کد' : 'تأیید کد و ورود' ?></button>
   </form>
-  <nav class="account-links" aria-label="گزینه‌های ورود">
+  <div class="auth-footer">
     <?php if (!$sending): ?>
-      <a class="login-back" href="<?= htmlspecialchars('/auth/login/sms' . $query . '&resend=1') ?>">درخواست کد تازه</a>
+      <span>کد نرسیده؟ <a href="<?= htmlspecialchars($requestUrl) ?>">درخواست کد تازه</a></span>
     <?php elseif ($active): ?>
-      <a class="login-back" href="<?= htmlspecialchars('/auth/login/sms' . $query) ?>">وارد کردن کد فعلی</a>
+      <a href="<?= htmlspecialchars($smsUrl) ?>">وارد کردن کد فعلی</a>
+    <?php else: ?>
+      <span>حساب ندارید؟ <a href="<?= htmlspecialchars('/auth/register' . $query) ?>">ساخت حساب</a></span>
     <?php endif; ?>
-    <a class="login-back" href="<?= htmlspecialchars('/auth/login' . $query) ?>">ورود با رمز عبور</a>
-  </nav>
+    <?php if ($retrySeconds > 0): ?>
+      <small class="auth-hint" data-sms-wait="<?= $retrySeconds ?>">درخواست کد تازه تا <span><?= $retrySeconds ?></span> ثانیهٔ دیگر</small>
+    <?php endif; ?>
+  </div>
+  <?php if ($trace !== '' && ($error !== '' || !$sending)): ?>
+    <p class="auth-trace">شناسهٔ پیگیری درخواست <bdi><?= htmlspecialchars($trace) ?></bdi></p>
+  <?php endif; ?>
 </main>
 </body>
 </html>

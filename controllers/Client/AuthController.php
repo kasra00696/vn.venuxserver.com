@@ -31,6 +31,7 @@ final class AuthController extends ClientController
         }
         $fields = [];
         $error = '';
+        $errorField = '';
         $notice = $this->takeNotice();
         $mfa = $_SESSION['account_login_mfa'] ?? [];
         $requiresOtp = !$register && ($mfa['expires'] ?? 0) > time();
@@ -63,6 +64,7 @@ final class AuthController extends ClientController
             $otp = self::asciiDigits(trim($this->formValue('otp')));
             if (!$captchaValid) {
                 $result = ['message' => 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.'];
+                $errorField = 'captcha_answer';
             } elseif ($handoff === null) {
                 $this->retryFromForm($next, $form);
                 return;
@@ -70,10 +72,12 @@ final class AuthController extends ClientController
                 $result = ['message' => 'طول نام کاربری یا رمز عبور بیشتر از حد مجاز است.'];
             } elseif (!$register && !$this->validFactor($otp)) {
                 $result = ['message' => 'کد شش‌رقمی برنامهٔ رمزساز یا کد بازیابی ۲۰ کاراکتری را وارد کنید.'];
+                $errorField = $requiresOtp ? 'otp' : '';
+            } elseif ($register && $password !== $this->formValue('password_confirmation')) {
+                $result = ['message' => 'رمز عبور و تکرار آن یکسان نیستند.'];
+                $errorField = 'password_confirmation';
             } elseif ($register) {
-                $result = $password === $this->formValue('password_confirmation')
-                    ? $this->coreBridge->register($fields + ['password' => $password], $handoff)
-                    : ['message' => 'رمز عبور و تکرار آن یکسان نیستند.'];
+                $result = $this->coreBridge->register($fields + ['password' => $password], $handoff);
             } else {
                 $result = $this->coreBridge->login($fields['identifier'], $password, $otp, $handoff);
             }
@@ -237,6 +241,7 @@ final class AuthController extends ClientController
         $phone = $sms['phone'] ?? '';
         $notice = $this->takeNotice();
         $error = '';
+        $errorField = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Csrf::check();
             $sending = $requestCode;
@@ -249,8 +254,9 @@ final class AuthController extends ClientController
             }
             if (!$captchaValid) {
                 $error = 'کد تصویر اشتباه است یا مهلت آن تمام شده است. کد جدید را وارد کنید.';
+                $errorField = 'captcha_answer';
             } elseif ($sending) {
-                $error = $this->sendLoginSms($phone, $sms, $trace);
+                $error = $this->sendLoginSms($phone, $sms, $trace, $errorField);
                 if ($error === '') {
                     $this->redirectToForm($next, $form);
                     return;
@@ -264,8 +270,12 @@ final class AuthController extends ClientController
             } else {
                 $code = self::asciiDigits(trim($this->formValue('code')));
                 $otp = self::asciiDigits(trim($this->formValue('otp')));
-                if (!preg_match('/^[0-9]{6}$/D', $code) || !$this->validFactor($otp)) {
-                    $error = 'کد پیامک و کد دومرحله‌ای را بررسی کنید.';
+                if (!preg_match('/^[0-9]{6}$/D', $code)) {
+                    $error = 'کد پیامک را به‌صورت عدد شش‌رقمی وارد کنید.';
+                    $errorField = 'code';
+                } elseif (!$this->validFactor($otp)) {
+                    $error = 'کد شش‌رقمی برنامهٔ رمزساز یا کد بازیابی ۲۰ کاراکتری را وارد کنید.';
+                    $errorField = !empty($sms['mfa']) ? 'otp' : '';
                 } else {
                     $result = $this->coreBridge->verifyLoginSms($sms['id'], $code, $otp, $handoff);
                     if (($result['success'] ?? false) === true) {
@@ -292,13 +302,14 @@ final class AuthController extends ClientController
         return preg_match('/^09[0-9]{9}$/D', $phone) === 1 ? $phone : null;
     }
 
-    private function sendLoginSms(string $phone, array $sms, string &$trace): string
+    private function sendLoginSms(string $phone, array $sms, string &$trace, string &$errorField): string
     {
         if (($sms['retry'] ?? 0) > time()) {
             return 'برای درخواست دوباره، ' . ($sms['retry'] - time()) . ' ثانیه صبر کنید.';
         }
         $phone = self::normalizeSmsPhone($phone);
         if ($phone === null) {
+            $errorField = 'phone';
             return 'شماره موبایل ایران را با ۰۹ یا ‎+۹۸ وارد کنید.';
         }
         $result = $this->coreBridge->requestLoginSms($phone);
@@ -404,6 +415,7 @@ final class AuthController extends ClientController
         $step = isset($flow['token']) ? 'complete_reset' : (isset($flow['id']) ? 'verify_otp' : 'request_otp');
         $trace = $flow['trace'] ?? '';
         $error = '';
+        $errorField = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Csrf::check();
             $action = $this->formValue('action');
@@ -418,20 +430,22 @@ final class AuthController extends ClientController
             $channel = str_contains($identifier, '@') ? 'email'
                 : ($phone === null ? 'auto' : 'sms');
             $code = self::asciiDigits(trim($this->formValue('code')));
+            $invalidCode = $step === 'verify_otp' && !preg_match('/^[0-9]{6}$/D', $code);
+            $passwordMismatch = $step === 'complete_reset' && $password !== $this->formValue('password_confirmation');
             $result = match (true) {
                 $action !== $step => ['message' => 'مرحلهٔ بازیابی تغییر کرده است. فرم را دوباره تکمیل کنید.'],
                 $step === 'request_otp' => $this->coreBridge->resetPassword($step, [
                     'identifier' => $phone ?? $identifier,
                     'channel' => $channel,
                 ]),
-                $step === 'verify_otp' && !preg_match('/^[0-9]{6}$/D', $code) => [
+                $invalidCode => [
                     'message' => 'کد بازیابی را به‌صورت عدد شش‌رقمی وارد کنید.',
                 ],
                 $step === 'verify_otp' => $this->coreBridge->resetPassword($step, [
                     'request_id' => $flow['id'],
                     'code' => $code,
                 ]),
-                $password !== $this->formValue('password_confirmation') => [
+                $passwordMismatch => [
                     'message' => 'رمز عبور و تکرار آن یکسان نیستند.',
                 ],
                 default => $this->coreBridge->resetPassword($step, [
@@ -467,6 +481,9 @@ final class AuthController extends ClientController
                 }
             }
             $error = $result['message'] ?? 'بازیابی انجام نشد. دوباره تلاش کنید.';
+            if ($action === $step) {
+                $errorField = $invalidCode ? 'code' : ($passwordMismatch ? 'password_confirmation' : '');
+            }
         }
         require dirname(__DIR__, 2) . '/views/client/forgot_password.php';
     }

@@ -1,30 +1,34 @@
 <?php
 
 $standaloneTitle = 'ورود به حساب کاربری';
+$authIntro = 'برای دسترسی به حساب ونوکس سرور، روش ورود را انتخاب کنید.';
+$loginMethod = 'password';
 $action = '/auth/login';
 require __DIR__ . '/partials/auth-form-start.php';
 ?>
-    <label>نام کاربری، شماره موبایل یا ایمیل
-      <input class="panel-field" name="identifier" value="<?= htmlspecialchars($fields['identifier'] ?? '') ?>" required maxlength="191" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto">
-    </label>
-    <label for="login-password">رمز عبور</label>
-    <div class="login-password-field">
-      <input class="panel-field" id="login-password" name="password" type="password" required autocomplete="current-password" dir="ltr">
-      <button class="login-password-toggle" type="button" aria-controls="login-password" aria-label="نمایش رمز عبور" aria-pressed="false" hidden>نمایش</button>
+    <div class="auth-field">
+      <label for="login-identifier">نام کاربری، شماره موبایل یا ایمیل</label>
+      <input class="panel-field" id="login-identifier" name="identifier" value="<?= htmlspecialchars($fields['identifier'] ?? '') ?>"
+             required maxlength="191" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" <?= $fieldAttributes('identifier') ?>>
+      <?php $fieldMessage('identifier'); ?>
     </div>
+    <?php
+    $passwordField = [
+        'name' => 'password',
+        'id' => 'login-password',
+        'label' => 'رمز عبور',
+        'autocomplete' => 'current-password',
+        'helpLink' => '/auth/forgot-password' . $query,
+    ];
+    require __DIR__ . '/partials/auth-password.php';
+    ?>
     <?php if ($requiresOtp): ?>
       <?php require __DIR__ . '/partials/auth-otp.php'; ?>
     <?php endif; ?>
-    <button class="panel-button account-submit" type="submit">ورود</button>
     <?php require __DIR__ . '/partials/auth-captcha.php'; ?>
+    <button class="panel-button auth-primary" type="submit">ورود به حساب</button>
   </form>
-  <nav class="account-links" aria-label="گزینه‌های حساب">
-    <a class="login-back" href="<?= htmlspecialchars('/auth/login/sms' . $query) ?>">ورود با پیامک</a>
-    <a class="login-back" href="<?= htmlspecialchars('/auth/forgot-password' . $query) ?>">رمزم را فراموش کرده‌ام</a>
-    <a class="login-back" href="<?= htmlspecialchars('/auth/register' . $query) ?>">ساخت حساب</a>
-  </nav>
+  <p class="auth-footer">حساب ندارید؟ <a href="<?= htmlspecialchars('/auth/register' . $query) ?>">ساخت حساب</a></p>
 </main>
-<link rel="stylesheet" href="/assets/login-password.css?v=1">
-<script src="/assets/js/login-password.js?v=1" defer></script>
 </body>
 </html>

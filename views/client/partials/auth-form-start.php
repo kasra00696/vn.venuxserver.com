@@ -1,18 +1,51 @@
 <?php
 
 $query = '?' . http_build_query(['next' => $next]);
+$clientAuthPage = true;
+$errorField = $errorField ?? '';
+$fieldAttributes = static function (string $field, string $help = '') use ($errorField): string {
+    $description = trim($help . ' auth-' . $field . '-error');
+    return 'aria-describedby="' . htmlspecialchars($description) . '"'
+        . ($errorField === $field ? ' aria-invalid="true"' : '');
+};
+$fieldMessage = static function (string $field) use ($error, $errorField): void {
+    $message = $errorField === $field ? $error : '';
+    ?>
+    <small class="auth-error" id="auth-<?= htmlspecialchars($field) ?>-error" data-field-error<?= $message === '' ? ' hidden' : '' ?>><?= htmlspecialchars($message) ?></small>
+    <?php
+};
 require dirname(__DIR__, 2) . '/layout/standalone.php';
 ?>
-<main class="login-card">
-  <a href="/" aria-label="صفحهٔ اصلی ونوکس سرور">
-    <img src="/assets/images/logo.png" width="56" height="56" alt="">
-  </a>
-  <h1><?= $standaloneTitle ?></h1>
-  <?php if ($notice !== ''): ?>
-    <p class="setup-success" role="status"><?= htmlspecialchars($notice) ?></p>
+<main class="login-card client-auth">
+  <header class="auth-header">
+    <a class="auth-brand" href="/" aria-label="صفحهٔ اصلی ونوکس سرور">
+      <img src="/assets/images/logo.png" width="40" height="40" alt="">
+      <span>ونوکس سرور</span>
+    </a>
+    <h1><?= htmlspecialchars($standaloneTitle) ?></h1>
+    <p><?= htmlspecialchars($authIntro) ?></p>
+  </header>
+  <?php if (isset($loginMethod)): ?>
+    <nav class="auth-methods" aria-label="روش ورود">
+      <a href="<?= htmlspecialchars('/auth/login' . $query) ?>"<?= $loginMethod === 'password' ? ' aria-current="page"' : '' ?>>با رمز عبور</a>
+      <a href="<?= htmlspecialchars('/auth/login/sms' . $query) ?>"<?= $loginMethod === 'sms' ? ' aria-current="page"' : '' ?>>با کد پیامکی</a>
+    </nav>
+  <?php endif; ?>
+  <?php if (isset($authProgress)): ?>
+    <ol class="auth-progress" aria-label="مراحل بازیابی رمز">
+      <?php foreach ($authProgress as $index => $label): ?>
+        <li<?= $index === $currentStep ? ' aria-current="step"' : '' ?>>
+          <span aria-hidden="true"><?= ['۱', '۲', '۳'][$index] ?></span>
+          <?= htmlspecialchars($label) ?>
+        </li>
+      <?php endforeach; ?>
+    </ol>
+  <?php endif; ?>
+  <?php if (!empty($notice)): ?>
+    <p class="auth-notice" role="status"><?= htmlspecialchars($notice) ?></p>
   <?php endif; ?>
   <?php if ($error !== ''): ?>
-    <div class="login-error" role="alert"><?= htmlspecialchars($error) ?></div>
+    <p class="<?= $errorField === '' ? 'auth-alert' : 'auth-visually-hidden' ?>" role="alert"><?= htmlspecialchars($error) ?></p>
   <?php endif; ?>
-  <form method="post" action="<?= htmlspecialchars($action . $query) ?>">
+  <form class="auth-form" method="post" action="<?= htmlspecialchars($action . $query) ?>">
     <?= \VnServer\Core\Csrf::field() ?>

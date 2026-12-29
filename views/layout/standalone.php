@@ -9,5 +9,9 @@
   <link rel="preload" href="/assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/fonts/vazirmatn.css?v=1">
   <link rel="stylesheet" href="/assets/panel-forms.css?v=20261220-1">
+  <?php if (!empty($clientAuthPage)): ?>
+    <link rel="stylesheet" href="/assets/client-auth.css?v=1">
+    <script src="/assets/js/client-auth.js?v=1" defer></script>
+  <?php endif; ?>
   </head>
 <body class="admin-login">
