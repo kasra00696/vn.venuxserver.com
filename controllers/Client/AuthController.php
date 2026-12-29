@@ -408,11 +408,15 @@ final class AuthController extends ClientController
                 return;
             }
             $password = $this->formValue('new_password');
+            $identifier = trim($this->formValue('identifier'));
+            $phone = preg_replace('/[\s()-]+/u', '', self::asciiDigits($identifier)) ?? '';
+            $channel = str_contains($identifier, '@') ? 'email'
+                : (preg_match('/^\+?[0-9]+$/D', $phone) ? 'sms' : 'auto');
             $result = match (true) {
                 $action !== $step => ['message' => 'مرحلهٔ بازیابی تغییر کرده است. فرم را دوباره تکمیل کنید.'],
                 $step === 'request_otp' => $this->coreBridge->resetPassword($step, [
-                    'identifier' => trim($this->formValue('identifier')),
-                    'channel' => $this->formValue('channel'),
+                    'identifier' => $channel === 'sms' ? $phone : $identifier,
+                    'channel' => $channel,
                 ]),
                 $step === 'verify_otp' => $this->coreBridge->resetPassword($step, [
                     'request_id' => $flow['id'],

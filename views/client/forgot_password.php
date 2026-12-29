@@ -20,13 +20,6 @@ require __DIR__ . '/../layout/standalone.php';
       <label>نام کاربری، شماره موبایل یا ایمیل
         <input class="panel-field" name="identifier" required maxlength="191" autocomplete="username" autocapitalize="none" dir="auto">
       </label>
-      <label>روش دریافت کد
-        <select class="panel-field" name="channel">
-          <option value="auto">روش پیش‌فرض حساب</option>
-          <option value="sms">پیامک</option>
-          <option value="email">ایمیل</option>
-        </select>
-      </label>
       <button class="panel-button" type="submit">ارسال کد</button>
     <?php elseif ($step === 'verify_otp'): ?>
       <label>کد تأیید
