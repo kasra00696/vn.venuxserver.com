@@ -37,6 +37,11 @@ if ($path === '/api/auth.php') {
                 && preg_match('/^[a-f0-9]{64}$/D', $handoff['state'] ?? '')) {
                 $result['browser_handoff'] = ['code' => str_repeat('d', 64), 'expires_in' => 90];
             }
+        } elseif ($action === 'register' && ($request['username'] ?? '') === 'fixture-signup'
+            && ($request['display_name'] ?? '') === 'fixture-signup' && ($request['phone'] ?? '') === '09123456789'
+            && ($request['email'] ?? '') === 'fixture@example.test') {
+            $status = 422;
+            $result = ['success' => false, 'message' => 'Fixture accepted the registration payload.'];
         } elseif ($action === 'sms_request' && ($request['phone'] ?? '') === '09123456789') {
             $status = 200;
             $result = ['success' => true, 'request_id' => str_repeat('f', 48), 'expires_in' => 180, 'retry_after' => 60];

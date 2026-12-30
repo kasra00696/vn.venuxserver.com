@@ -47,7 +47,7 @@ final class AuthController extends ClientController
             Csrf::check();
             $password = $this->formValue('password');
             if ($register) {
-                foreach (['username', 'display_name', 'email', 'phone'] as $name) {
+                foreach (['username', 'email', 'phone'] as $name) {
                     $fields[$name] = trim($this->formValue($name));
                 }
                 $fields['phone'] = self::asciiDigits($fields['phone']);
@@ -70,6 +70,12 @@ final class AuthController extends ClientController
             if (!$this->allowCaptchaAttempt($form)) {
                 $result = ['message' => self::CAPTCHA_ERROR];
                 $errorField = 'captcha_answer';
+            } elseif ($register && $fields['phone'] === '') {
+                $result = ['message' => 'شماره موبایل را وارد کنید.'];
+                $errorField = 'phone';
+            } elseif ($register && !filter_var($fields['email'], FILTER_VALIDATE_EMAIL)) {
+                $result = ['message' => 'یک نشانی ایمیل معتبر وارد کنید.'];
+                $errorField = 'email';
             } elseif ($handoff === null) {
                 $this->retryFromForm($next, $form);
                 return;
@@ -82,7 +88,10 @@ final class AuthController extends ClientController
                 $result = ['message' => 'رمز عبور و تکرار آن یکسان نیستند.'];
                 $errorField = 'password_confirmation';
             } elseif ($register) {
-                $result = $this->coreBridge->register($fields + ['password' => $password], $handoff);
+                $result = $this->coreBridge->register(
+                    $fields + ['display_name' => $fields['username'], 'password' => $password],
+                    $handoff
+                );
             } else {
                 $result = $this->coreBridge->login($fields['identifier'], $password, $otp, $handoff);
             }

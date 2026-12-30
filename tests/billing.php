@@ -195,6 +195,20 @@ $submitAccount = static function (callable $handler, array $fields, string $capt
     $_SERVER['REQUEST_METHOD'] = 'GET';
     return $html;
 };
+$_SESSION['venux_browser_check'] = ['challenge' => str_repeat('a', 64), 'expires' => time() + 600];
+$registration = [
+    'username' => 'fixture-signup', 'display_name' => 'ignored-display-name',
+    'phone' => '09123456789', 'email' => 'fixture@example.test',
+    'password' => 'fixture-password', 'password_confirmation' => 'fixture-password',
+];
+foreach (['phone', 'email'] as $requiredField) {
+    $missingContact = $submitAccount($auth->startRegister(...), [$requiredField => ''] + $registration, 'register');
+    check(str_contains($missingContact, 'id="auth-' . $requiredField . '-error" data-field-error>'),
+        "Registration requires $requiredField on the server");
+}
+$registered = $submitAccount($auth->startRegister(...), $registration, 'register');
+check(str_contains($registered, 'Fixture accepted the registration payload.'), 'Registration sends the username as the display name to Core');
+$_SESSION = [];
 $submitAccount($auth->requestSms(...), ['phone' => '(+۹۸) ۹۱۲-۳۴۵-۶۷۸۹']);
 check(($_SESSION['account_sms']['phone'] ?? '') === '09123456789' && empty($_SESSION['venux_handoff']),
     'Request an SMS with a normalized mobile number before obtaining the browser handoff');

@@ -96,8 +96,6 @@
 .auth-signup-account { display: grid; gap: .8rem; }
 .auth-signup-contact { padding: 0; border: 0; }
 .auth-signup-contact legend { margin-block-end: .4rem; }
-.auth-disclosure summary { color: var(--accent-vivid); cursor: pointer; font-size: .8125rem; padding-block: .4rem; }
-.auth-disclosure[open] .auth-field { margin-block-start: .4rem; }
 .auth-signup-back { justify-self: center; }
 .auth-field, .auth-pair, .auth-section { display: grid; min-width: 0; }
 .auth-field { align-content: start; gap: .35rem; }

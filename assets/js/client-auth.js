@@ -38,18 +38,9 @@
     account.hidden = !show;
     form.noValidate = !show;
   };
-  const validateContact = () => {
-    if (phone.value.trim() || email.value.trim()) return true;
-    setFieldError(phone, 'شماره موبایل یا ایمیل را وارد کنید.');
-    phone.focus();
-    return false;
-  };
-
   form.addEventListener('invalid', (event) => {
     const field = event.target;
     if (contact?.contains(field) && contact.hidden) showSignupAccount(false);
-    const disclosure = field.closest('details');
-    if (disclosure) disclosure.open = true;
     const { validity } = field;
     const message = validity.valueMissing ? 'این فیلد را تکمیل کنید.'
       : validity.typeMismatch && field.type === 'email' ? 'یک نشانی ایمیل معتبر وارد کنید.'
@@ -78,13 +69,12 @@
     next.addEventListener('click', () => form.requestSubmit());
     back.addEventListener('click', () => {
       showSignupAccount(false);
-      (email.value ? email : phone).focus();
+      phone.focus();
     });
   }
 
   form.addEventListener('input', ({ target }) => {
     setFieldError(target, '');
-    if (contact?.contains(target)) setFieldError(form.elements.phone, '');
     if (target === password && confirmation) setFieldError(confirmation, '');
   });
 
@@ -92,14 +82,11 @@
     if (event.submitter?.formNoValidate) return;
     if (account && !contact.hidden) {
       event.preventDefault();
-      if (validateContact() && email.reportValidity()) {
+      phone.value = phone.value.trim();
+      if (phone.reportValidity() && email.reportValidity()) {
         showSignupAccount(true);
         form.elements.username.focus();
       }
-    } else if (account && !phone.value.trim() && !email.value.trim()) {
-      event.preventDefault();
-      showSignupAccount(false);
-      validateContact();
     } else if (confirmation && password.value !== confirmation.value) {
       event.preventDefault();
       setFieldError(confirmation, 'رمز عبور و تکرار آن یکسان نیستند.');
