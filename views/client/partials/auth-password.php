@@ -36,13 +36,13 @@ $offersPasswordTools = $passwordField['autocomplete'] === 'new-password' && $pas
     <div class="auth-password-feedback">
       <small class="auth-hint" id="<?= htmlspecialchars($passwordField['help']) ?>" aria-live="polite">
         <span data-password-strength-text><?= htmlspecialchars($passwordField['hint']) ?></span>
-        <span class="auth-visually-hidden" data-password-generated></span>
       </small>
       <div class="auth-strength" role="meter" aria-label="قدرت تقریبی رمز عبور" aria-valuemin="0" aria-valuemax="3"
            aria-valuenow="0" aria-valuetext="رمز وارد نشده" data-level="0" hidden>
         <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
       </div>
     </div>
+    <div class="auth-password-toast" role="status" aria-atomic="true"><span data-password-notice></span></div>
   <?php elseif (isset($passwordField['hint'])): ?>
     <small class="auth-hint" id="<?= htmlspecialchars($passwordField['help']) ?>"><?= htmlspecialchars($passwordField['hint']) ?></small>
   <?php endif; ?>

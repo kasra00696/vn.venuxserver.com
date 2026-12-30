@@ -64,7 +64,7 @@
   if (passwordTools) {
     const meter = passwordTools.querySelector('[role="meter"]');
     const feedback = passwordTools.querySelector('[data-password-strength-text]');
-    const announcement = passwordTools.querySelector('[data-password-generated]');
+    const notice = passwordTools.querySelector('[data-password-notice]');
     const minimumHint = feedback.textContent.trim();
     const generate = passwordTools.querySelector('[data-generate-password]');
     const username = form.elements.username;
@@ -81,7 +81,7 @@
       const variety = characterGroups.filter(group => group.test(value)).length;
       return (value.length >= 16 && variety >= 3) || (value.length >= 20 && unique >= 10) ? 3 : 2;
     };
-    const updateStrength = (generated = false) => {
+    const updateStrength = () => {
       const level = strength(password.value);
       meter.dataset.level = level;
       meter.setAttribute('aria-valuenow', String(level));
@@ -90,7 +90,6 @@
       feedback.textContent = level === 0 ? minimumHint
         : needsMoreCharacters ? `${levels[level]} · ${minimumHint}`
         : `قدرت رمز: ${levels[level]}`;
-      announcement.textContent = generated ? ' رمز ساخته شد و در هر دو فیلد قرار گرفت.' : '';
     };
 
     meter.hidden = false;
@@ -100,8 +99,34 @@
     updateStrength();
 
     if (typeof globalThis.crypto?.getRandomValues === 'function') {
+      let copyRequest = 0;
+      let noticeTimer;
+      const copyWithSelection = (value) => {
+        const active = document.activeElement;
+        const field = document.createElement('textarea');
+        field.readOnly = true;
+        field.tabIndex = -1;
+        field.value = value;
+        field.style.cssText = 'position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none';
+        document.body.append(field);
+        try {
+          field.focus({preventScroll: true});
+          field.select();
+          field.setSelectionRange(0, value.length);
+          return document.execCommand('copy');
+        } catch {
+          return false;
+        } finally {
+          field.remove();
+          active?.focus({preventScroll: true});
+        }
+      };
+
       generate.hidden = false;
-      generate.addEventListener('click', () => {
+      generate.addEventListener('click', async () => {
+        const request = ++copyRequest;
+        clearTimeout(noticeTimer);
+        notice.textContent = '';
         const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!-';
         const bytes = new Uint8Array(24);
         let value;
@@ -114,7 +139,18 @@
         password.value = confirmation.value = value;
         password.dispatchEvent(new Event('input', {bubbles: true}));
         confirmation.dispatchEvent(new Event('input', {bubbles: true}));
-        updateStrength(true);
+
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(value);
+          copied = true;
+        } catch {}
+        if (request !== copyRequest) return;
+        if (!copied) copied = copyWithSelection(value);
+        notice.dataset.copied = String(copied);
+        notice.textContent = copied ? 'رمز ساخته شد و در کلیپبورد شما ذخیره شد.'
+          : 'رمز ساخته شد. برای کپی دستی، رمز را با آیکن چشم نمایش دهید.';
+        noticeTimer = setTimeout(() => { notice.textContent = ''; }, 3000);
       });
     }
   }
