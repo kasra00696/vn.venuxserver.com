@@ -162,6 +162,8 @@ check(str_contains($serviceDetail, 'id="reconcile-title"') && str_contains($serv
     && !str_contains($serviceDetail, 'name="reference"') && !str_contains($serviceDetail, 'onTerminate'), 'plain-language reconciliation form');
 $db->update('vn_services', ['pending_operation' => null], 'id = ?', [$serviceId]);
 $health = renderPage('/admin/health', (new Admin\SystemController())->health(...));
+check(str_contains($health, '>Core Job</h2>')
+    && str_contains($health, 'اتصال تنظیم نشده'), 'Core Job status is visible without local credentials');
 check(str_contains($health, '/admin/health/database/download')
     && str_contains($health, '/admin/health/database/restore')
     && str_contains($health, 'name="csrf"'), 'database backup controls on the health page');

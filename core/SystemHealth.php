@@ -33,6 +33,7 @@ final class SystemHealth
                 return ['پاسخ‌گو', sprintf('زمان پاسخ %.1f میلی‌ثانیه', (hrtime(true) - $start) / 1e6)];
             }),
             'ارتباط با ونوکس Core' => $this->check($this->coreReachability(...)),
+            'Core Job' => $this->check($this->coreJob(...)),
             'ماژول‌های تحویل' => $this->check(function (): array {
                 $registry = new ModuleRegistry($this->db);
                 $servers = $this->db->fetchAll("SELECT * FROM vn_module_servers WHERE status = 'active'");
@@ -65,6 +66,63 @@ final class SystemHealth
             }),
             'درگاه پرداخت' => ['نامشخص', 'آزمون پرداخت یا تأیید تراکنش اجرا نشده است.'],
         ];
+    }
+
+    private function coreJob(): array
+    {
+        $file = (getenv('VNSERVER_CONFIG_DIR') ?: dirname(__DIR__) . '/config') . '/core_job.local.php';
+        if (!is_file($file)) {
+            return ['اتصال تنظیم نشده', 'برای نمایش وضعیت اجرا، اتصال فقط‌خواندنی به پایگاه دادهٔ Core را تنظیم کنید.'];
+        }
+
+        $config = require $file;
+        if (!is_array($config) || !is_string($config['dsn'] ?? null) || !str_starts_with($config['dsn'], 'mysql:')
+            || !is_string($config['user'] ?? null) || $config['user'] === '' || !is_string($config['password'] ?? null)) {
+            return ['تنظیمات اتصال نامعتبر', 'تنظیمات محلی اتصال Core Job را بررسی کنید.'];
+        }
+
+        try {
+            $pdo = new \PDO($config['dsn'], $config['user'], $config['password'], [
+                \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+                \PDO::ATTR_TIMEOUT => 2,
+            ]);
+        } catch (\PDOException) {
+            return ['اتصال برقرار نشد', 'پایگاه دادهٔ Core در دسترس نبود یا اتصال را نپذیرفت.'];
+        }
+
+        try {
+            $run = $pdo->query('SELECT outcome, UNIX_TIMESTAMP(started_at) AS started,
+                UNIX_TIMESTAMP(finished_at) AS finished, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS age
+                FROM core_operation_runs ORDER BY id DESC LIMIT 1')->fetch(\PDO::FETCH_ASSOC);
+        } catch (\PDOException) {
+            return ['وضعیت اجرا نامشخص', 'اتصال برقرار است. سابقهٔ اجرای Core Job قابل خواندن نیست.'];
+        }
+
+        if (!$run) {
+            return ['اجرا ثبت نشده', 'اتصال برقرار است. هنوز سابقه‌ای برای Core Job وجود ندارد.'];
+        }
+
+        $outcome = match ($run['outcome']) {
+            'ok' => 'فعال، آخرین اجرا موفق',
+            'degraded' => 'پایان با خطا',
+            'failed' => 'ناموفق',
+            'running' => 'در انتظار پایان اجرا',
+            default => 'نامشخص',
+        };
+        $age = (int)$run['age'];
+        $state = match (true) {
+            $age < 0 => 'زمان اجرا نامعتبر',
+            $age >= 900 => 'اجرای اخیر ثبت نشده',
+            default => $outcome,
+        };
+        $timeLabel = $run['finished'] === null ? 'آخرین شروع' : 'آخرین پایان';
+        $timestamp = $run['finished'] ?? $run['started'];
+        $time = PersianDate::display((int)$timestamp, 'H:i:s');
+        $description = "اتصال برقرار است. $timeLabel (به وقت تهران) · $time";
+        if ($state !== $outcome) {
+            $description .= " · نتیجهٔ آخرین اجرا · $outcome";
+        }
+        return [$state, $description];
     }
 
     private function coreReachability(): array
