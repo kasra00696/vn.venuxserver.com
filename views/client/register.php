@@ -27,26 +27,24 @@ require __DIR__ . '/partials/auth-form-start.php';
                required maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" <?= $fieldAttributes('username') ?>>
         <?php $fieldMessage('username'); ?>
       </div>
-      <div class="auth-pair">
-        <?php
-        $passwordField = [
-            'name' => 'password',
-            'id' => 'register-password',
-            'label' => 'رمز عبور',
-            'autocomplete' => 'new-password',
-            'help' => 'register-password-help',
-            'hint' => 'حداقل ۶ کاراکتر',
-        ];
-        require __DIR__ . '/partials/auth-password.php';
-        $passwordField = [
-            'name' => 'password_confirmation',
-            'id' => 'register-confirmation',
-            'label' => 'تکرار رمز عبور',
-            'autocomplete' => 'new-password',
-        ];
-        require __DIR__ . '/partials/auth-password.php';
-        ?>
-      </div>
+      <?php
+      $passwordField = [
+          'name' => 'password',
+          'id' => 'register-password',
+          'label' => 'رمز عبور',
+          'autocomplete' => 'new-password',
+          'help' => 'register-password-help',
+          'hint' => 'حداقل ۶ کاراکتر',
+      ];
+      require __DIR__ . '/partials/auth-password.php';
+      $passwordField = [
+          'name' => 'password_confirmation',
+          'id' => 'register-confirmation',
+          'label' => 'تکرار رمز عبور',
+          'autocomplete' => 'new-password',
+      ];
+      require __DIR__ . '/partials/auth-password.php';
+      ?>
       <?php require __DIR__ . '/partials/auth-captcha.php'; ?>
       <button class="panel-button auth-primary" type="submit">ساخت حساب</button>
       <button class="auth-link-button auth-signup-back" type="button" data-signup-back hidden>ویرایش شماره موبایل و ایمیل</button>

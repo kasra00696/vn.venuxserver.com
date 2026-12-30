@@ -97,9 +97,8 @@
 .auth-signup-contact { padding: 0; border: 0; }
 .auth-signup-contact legend { margin-block-end: .4rem; }
 .auth-signup-back { justify-self: center; }
-.auth-field, .auth-pair, .auth-section { display: grid; min-width: 0; }
+.auth-field, .auth-section { display: grid; min-width: 0; }
 .auth-field { align-content: start; gap: .35rem; }
-.auth-pair { gap: .85rem; }
 .client-auth label { display: block; font-size: .875rem; line-height: 1.55; }
 
 .auth-section {
@@ -335,11 +334,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-@media (min-width: 31rem) {
-  .auth-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .auth-pair .auth-password-header { min-height: 2.75rem; }
 }
 
 @media (min-width: 22.5rem) and (max-width: 30.99rem) {
