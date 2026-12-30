@@ -220,8 +220,17 @@ foreach ($dueServices as $service) {
         if (!PricingEngine::payable($renewalTotalIrr, $free)) {
             throw new \RuntimeException("Renewal amount cannot be paid via gateway for service $serviceId");
         }
+        $invoiceNumber = 'INV-REN-' . str_replace('-', '', $service['next_due_date']) . "-{$serviceId}";
+        $previousInvoiceId = $db->fetchColumn(
+            "SELECT MAX(id) FROM vn_invoices WHERE service_id = ? AND due_date = ? AND type = 'renewal'",
+            [$serviceId, $service['next_due_date']]
+        );
+        if ($previousInvoiceId !== null) {
+            // Each replacement needs its own payment reference.
+            $invoiceNumber .= "-{$previousInvoiceId}";
+        }
         $db->insert('vn_invoices', [
-            'invoice_number' => 'INV-REN-' . str_replace('-', '', $service['next_due_date']) . "-{$serviceId}",
+            'invoice_number' => $invoiceNumber,
             'user_id' => $userId,
             'service_id' => $serviceId,
             'type' => 'renewal',
