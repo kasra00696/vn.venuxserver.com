@@ -60,6 +60,60 @@
   const password = form.elements.new_password ?? form.elements.password;
   const confirmation = form.elements.password_confirmation;
 
+  const passwordTools = form.querySelector('[data-password-tools]');
+  if (passwordTools) {
+    const meter = passwordTools.querySelector('[role="meter"]');
+    const feedback = passwordTools.querySelector('[data-password-strength-text]');
+    const generate = passwordTools.querySelector('[data-generate-password]');
+    const username = form.elements.username;
+    const characterGroups = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^\p{L}\p{N}\s]/u];
+    const levels = ['رمز وارد نشده', 'ضعیف', 'متوسط', 'قوی'];
+    const strength = (value) => {
+      if (!value) return 0;
+      const lowered = value.toLowerCase();
+      const accountName = username?.value.trim().toLowerCase();
+      const unique = new Set(lowered).size;
+      const common = /^(?:password|qwerty|admin|venuxserver|welcome|letmein|123456|654321)[\d!@._-]*$/i.test(value);
+      if (value.length < 10 || unique < 5 || common || /^(.{1,5})\1+$/u.test(lowered)
+          || (accountName?.length >= 3 && lowered.includes(accountName))) return 1;
+      const variety = characterGroups.filter(group => group.test(value)).length;
+      return (value.length >= 16 && variety >= 3) || (value.length >= 20 && unique >= 10) ? 3 : 2;
+    };
+    const updateStrength = (generated = false) => {
+      const level = strength(password.value);
+      meter.dataset.level = level;
+      meter.setAttribute('aria-valuenow', String(level));
+      meter.setAttribute('aria-valuetext', levels[level]);
+      const label = level === 0 ? 'قدرت تقریبی رمز' : `قدرت تقریبی رمز: ${levels[level]}`;
+      feedback.textContent = generated ? `${label} · رمز در هر دو فیلد قرار گرفت.` : label;
+    };
+
+    passwordTools.hidden = false;
+    password.addEventListener('input', () => updateStrength());
+    username?.addEventListener('input', () => updateStrength());
+    window.addEventListener('pageshow', () => updateStrength());
+    updateStrength();
+
+    if (typeof globalThis.crypto?.getRandomValues === 'function') {
+      generate.hidden = false;
+      generate.addEventListener('click', () => {
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!-';
+        const bytes = new Uint8Array(24);
+        let value;
+        // A 64-character alphabet maps each byte to a character without bias.
+        do {
+          crypto.getRandomValues(bytes);
+          value = Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
+        } while (!characterGroups.every(group => group.test(value)) || strength(value) !== 3);
+
+        password.value = confirmation.value = value;
+        password.dispatchEvent(new Event('input', {bubbles: true}));
+        confirmation.dispatchEvent(new Event('input', {bubbles: true}));
+        updateStrength(true);
+      });
+    }
+  }
+
   if (account) {
     const next = form.querySelector('[data-signup-next]');
     const back = form.querySelector('[data-signup-back]');

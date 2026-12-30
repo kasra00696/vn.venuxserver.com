@@ -138,6 +138,26 @@
 .auth-password-toggle[aria-pressed="true"] .auth-password-eye { display: none; }
 .auth-password-toggle[aria-pressed="true"] .auth-password-eye-off { display: block; }
 .auth-password-toggle:hover { background: var(--accent-vivid-soft); color: var(--accent-vivid); }
+.auth-password-tools { display: grid; gap: .4rem; margin-block-start: .25rem; }
+.auth-password-generate {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: .3rem .7rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: .65rem;
+  background: var(--bg-surface);
+  color: var(--accent-vivid);
+  cursor: pointer;
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 700;
+}
+.auth-password-generate:hover { background: var(--accent-vivid-soft); }
+.auth-strength { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; }
+.auth-strength span { height: .3rem; border-radius: .3rem; background: var(--border-subtle); }
+.auth-strength[data-level="1"] span:first-child { background: var(--logout-ink); }
+.auth-strength[data-level="2"] span:nth-child(-n+2) { background: var(--accent-vivid); }
+.auth-strength[data-level="3"] span { background: var(--status-live); }
 .auth-code { letter-spacing: .22em; font-variant-numeric: tabular-nums; }
 .auth-code-entry { position: relative; }
 .auth-code-enhanced .auth-code {

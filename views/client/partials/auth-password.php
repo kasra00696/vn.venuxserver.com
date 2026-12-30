@@ -1,6 +1,7 @@
 <?php
 $passwordName = $passwordField['name'];
 $passwordId = $passwordField['id'];
+$offersPasswordTools = $passwordField['autocomplete'] === 'new-password' && $passwordName !== 'password_confirmation';
 ?>
 <div class="auth-field">
   <label for="<?= $passwordId ?>"><?= htmlspecialchars($passwordField['label']) ?></label>
@@ -23,6 +24,16 @@ $passwordId = $passwordField['id'];
   <?php $fieldMessage($passwordName); ?>
   <?php if (isset($passwordField['hint'])): ?>
     <small class="auth-hint" id="<?= htmlspecialchars($passwordField['help']) ?>"><?= htmlspecialchars($passwordField['hint']) ?></small>
+  <?php endif; ?>
+  <?php if ($offersPasswordTools): ?>
+    <div class="auth-password-tools" data-password-tools hidden>
+      <button class="auth-password-generate" type="button" data-generate-password hidden>ساخت رمز قوی</button>
+      <div class="auth-strength" role="meter" aria-label="قدرت تقریبی رمز عبور" aria-valuemin="0" aria-valuemax="3"
+           aria-valuenow="0" aria-valuetext="رمز وارد نشده" data-level="0">
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+      </div>
+      <small class="auth-hint" data-password-strength-text aria-live="polite">قدرت تقریبی رمز</small>
+    </div>
   <?php endif; ?>
   <?php if (isset($passwordField['helpLink'])): ?>
     <a class="auth-help-link" href="<?= htmlspecialchars($passwordField['helpLink']) ?>">رمزم را فراموش کرده‌ام</a>
