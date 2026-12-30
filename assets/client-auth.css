@@ -138,22 +138,39 @@
 .auth-password-toggle[aria-pressed="true"] .auth-password-eye { display: none; }
 .auth-password-toggle[aria-pressed="true"] .auth-password-eye-off { display: block; }
 .auth-password-toggle:hover { background: var(--accent-vivid-soft); color: var(--accent-vivid); }
-.auth-password-tools { display: grid; gap: .4rem; margin-block-start: .25rem; }
+.auth-password-header,
+.auth-password-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+}
+
+.auth-password-feedback { min-height: 1.25rem; }
 .auth-password-generate {
-  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  flex-shrink: 0;
   min-height: 2.75rem;
-  padding: .3rem .7rem;
-  border: 1px solid var(--border-subtle);
+  padding: .2rem .4rem;
+  border: 0;
   border-radius: .65rem;
-  background: var(--bg-surface);
+  background: transparent;
   color: var(--accent-vivid);
   cursor: pointer;
   font: inherit;
   font-size: .8125rem;
   font-weight: 700;
 }
+.auth-password-generate svg { width: .95rem; height: .95rem; }
 .auth-password-generate:hover { background: var(--accent-vivid-soft); }
-.auth-strength { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; }
+.auth-strength {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 0 1 5.25rem;
+  gap: .2rem;
+}
 .auth-strength span { height: .3rem; border-radius: .3rem; background: var(--border-subtle); }
 .auth-strength[data-level="1"] span:first-child { background: var(--logout-ink); }
 .auth-strength[data-level="2"] span:nth-child(-n+2) { background: var(--accent-vivid); }
@@ -299,6 +316,21 @@
 
 @media (min-width: 31rem) {
   .auth-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auth-pair .auth-password-header { min-height: 2.75rem; }
+}
+
+@media (min-width: 22.5rem) and (max-width: 30.99rem) {
+  .auth-signup-account .auth-captcha {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-areas: "label refresh" "image answer" "error error";
+    align-items: center;
+  }
+  .auth-signup-account .captcha-controls { display: contents; }
+  .auth-signup-account .auth-captcha label { grid-area: label; }
+  .auth-signup-account .auth-captcha img { grid-area: image; }
+  .auth-signup-account .auth-captcha .captcha-refresh { grid-area: refresh; justify-self: end; }
+  .auth-signup-account .auth-captcha .panel-field { grid-area: answer; }
+  .auth-signup-account .auth-captcha .auth-error { grid-area: error; }
 }
 
 @media (max-width: 30.99rem) {

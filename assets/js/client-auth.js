@@ -64,6 +64,8 @@
   if (passwordTools) {
     const meter = passwordTools.querySelector('[role="meter"]');
     const feedback = passwordTools.querySelector('[data-password-strength-text]');
+    const announcement = passwordTools.querySelector('[data-password-generated]');
+    const minimumHint = feedback.textContent.trim();
     const generate = passwordTools.querySelector('[data-generate-password]');
     const username = form.elements.username;
     const characterGroups = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^\p{L}\p{N}\s]/u];
@@ -84,11 +86,14 @@
       meter.dataset.level = level;
       meter.setAttribute('aria-valuenow', String(level));
       meter.setAttribute('aria-valuetext', levels[level]);
-      const label = level === 0 ? 'قدرت تقریبی رمز' : `قدرت تقریبی رمز: ${levels[level]}`;
-      feedback.textContent = generated ? `${label} · رمز در هر دو فیلد قرار گرفت.` : label;
+      const needsMoreCharacters = password.value.length < password.minLength;
+      feedback.textContent = level === 0 ? minimumHint
+        : needsMoreCharacters ? `${levels[level]} · ${minimumHint}`
+        : `قدرت رمز: ${levels[level]}`;
+      announcement.textContent = generated ? ' رمز ساخته شد و در هر دو فیلد قرار گرفت.' : '';
     };
 
-    passwordTools.hidden = false;
+    meter.hidden = false;
     password.addEventListener('input', () => updateStrength());
     username?.addEventListener('input', () => updateStrength());
     window.addEventListener('pageshow', () => updateStrength());

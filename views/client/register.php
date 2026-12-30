@@ -35,7 +35,7 @@ require __DIR__ . '/partials/auth-form-start.php';
             'label' => 'رمز عبور',
             'autocomplete' => 'new-password',
             'help' => 'register-password-help',
-            'hint' => 'رمز عبور حداقل ۶ کاراکتر داشته باشد.',
+            'hint' => 'حداقل ۶ کاراکتر',
         ];
         require __DIR__ . '/partials/auth-password.php';
         $passwordField = [
