@@ -6,13 +6,24 @@ final class SystemHealth
 {
     public function __construct(private Database $db) {}
 
-    public static function recordBillingSuccess(Database $db): void
+    public static function recordBillingRun(Database $db, ?int $errors = null): void
     {
-        $db->query(
-            "INSERT INTO vn_settings (setting_key, setting_value) VALUES ('billing_last_success_at', ?)
-             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
-            [(string)time()]
-        );
+        $now = time();
+        $settings = ['billing_last_run' => json_encode(['at' => $now, 'errors' => $errors])];
+        if ($errors === 0) {
+            $settings['billing_last_success_at'] = (string)$now;
+        }
+        try {
+            $values = implode(', ', array_fill(0, count($settings), '(?, ?)'));
+            $params = [];
+            foreach ($settings as $key => $value) {
+                array_push($params, $key, $value);
+            }
+            $db->query("INSERT INTO vn_settings (setting_key, setting_value) VALUES $values
+                ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", $params);
+        } catch (\PDOException) {
+            // Monitoring must not interrupt billing. Database::query already logs the failure.
+        }
     }
 
     public function stalled(): array
@@ -33,7 +44,7 @@ final class SystemHealth
                 return ['پاسخ‌گو', sprintf('زمان پاسخ %.1f میلی‌ثانیه', (hrtime(true) - $start) / 1e6)];
             }),
             'ارتباط با ونوکس Core' => $this->check($this->coreReachability(...)),
-            'Core Job' => $this->check($this->coreJob(...)),
+            'Cron Job مالی' => $this->check($this->billingCron(...)),
             'ماژول‌های تحویل' => $this->check(function (): array {
                 $registry = new ModuleRegistry($this->db);
                 $servers = $this->db->fetchAll("SELECT * FROM vn_module_servers WHERE status = 'active'");
@@ -54,75 +65,43 @@ final class SystemHealth
                     (count($rows) > 50 ? 'بیش از ۵۰' : count($rows)) . ' · قدیمی‌ترین مورد ' . $rows[0]['minutes'] . ' دقیقه']
                     : ['عادی', 'سفارشی در بررسی یا منتظر تحویل بیش از ۱۵ دقیقه نیست.'];
             }),
-            'کران مالی' => $this->check(function (): array {
-                $last = $this->db->fetchColumn("SELECT setting_value FROM vn_settings WHERE setting_key = 'billing_last_success_at'");
-                if (!$last || !ctype_digit((string)$last) || (int)$last > time()) {
-                    return ['نامشخص', 'هنوز اجرای موفق ثبت نشده است.'];
-                }
-                return [
-                    time() - (int)$last <= 300 ? 'اجرای موفق اخیر' : 'نیازمند بررسی',
-                    'آخرین اجرای موفق (به وقت تهران) · ' . PersianDate::display((int)$last, 'H:i:s'),
-                ];
-            }),
             'درگاه پرداخت' => ['نامشخص', 'آزمون پرداخت یا تأیید تراکنش اجرا نشده است.'],
         ];
     }
 
-    private function coreJob(): array
+    private function billingCron(): array
     {
-        $file = (getenv('VNSERVER_CONFIG_DIR') ?: dirname(__DIR__) . '/config') . '/core_job.local.php';
-        if (!is_file($file)) {
-            return ['اتصال تنظیم نشده', 'برای نمایش وضعیت اجرا، اتصال فقط‌خواندنی به پایگاه دادهٔ Core را تنظیم کنید.'];
+        $rows = $this->db->fetchAll("SELECT setting_key, setting_value FROM vn_settings
+            WHERE setting_key IN ('billing_last_run', 'billing_last_success_at')");
+        $settings = array_column($rows, 'setting_value', 'setting_key');
+        $run = json_decode($settings['billing_last_run'] ?? '', true);
+        $at = $run['at'] ?? null;
+        $errors = $run['errors'] ?? null;
+        $now = time();
+        if (!is_int($at) || $at <= 0 || $at > $now) {
+            $lastSuccess = (string)($settings['billing_last_success_at'] ?? '');
+            if (!ctype_digit($lastSuccess) || (int)$lastSuccess <= 0 || (int)$lastSuccess > $now) {
+                return ['اجرا ثبت نشده', 'هنوز اجرای Cron Job مالی این سایت ثبت نشده است.'];
+            }
+            $at = (int)$lastSuccess;
+            $errors = 0;
         }
 
-        $config = require $file;
-        if (!is_array($config) || !is_string($config['dsn'] ?? null) || !str_starts_with($config['dsn'], 'mysql:')
-            || !is_string($config['user'] ?? null) || $config['user'] === '' || !is_string($config['password'] ?? null)) {
-            return ['تنظیمات اتصال نامعتبر', 'تنظیمات محلی اتصال Core Job را بررسی کنید.'];
-        }
-
-        try {
-            $pdo = new \PDO($config['dsn'], $config['user'], $config['password'], [
-                \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
-                \PDO::ATTR_TIMEOUT => 2,
-            ]);
-        } catch (\PDOException) {
-            return ['اتصال برقرار نشد', 'پایگاه دادهٔ Core در دسترس نبود یا اتصال را نپذیرفت.'];
-        }
-
-        try {
-            $run = $pdo->query('SELECT outcome, UNIX_TIMESTAMP(started_at) AS started,
-                UNIX_TIMESTAMP(finished_at) AS finished, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS age
-                FROM core_operation_runs ORDER BY id DESC LIMIT 1')->fetch(\PDO::FETCH_ASSOC);
-        } catch (\PDOException) {
-            return ['وضعیت اجرا نامشخص', 'اتصال برقرار است. سابقهٔ اجرای Core Job قابل خواندن نیست.'];
-        }
-
-        if (!$run) {
-            return ['اجرا ثبت نشده', 'اتصال برقرار است. هنوز سابقه‌ای برای Core Job وجود ندارد.'];
-        }
-
-        $outcome = match ($run['outcome']) {
-            'ok' => 'فعال، آخرین اجرا موفق',
-            'degraded' => 'پایان با خطا',
-            'failed' => 'ناموفق',
-            'running' => 'در انتظار پایان اجرا',
-            default => 'نامشخص',
+        $label = $errors === null ? 'آخرین شروع' : 'آخرین پایان';
+        $time = PersianDate::display($at, 'H:i:s');
+        $description = "$label (به وقت تهران) · $time";
+        $outcome = match ($errors) {
+            null => 'پایان اجرا ثبت نشده',
+            0 => 'آخرین اجرا موفق',
+            default => 'آخرین اجرا با خطا پایان یافت',
         };
-        $age = (int)$run['age'];
-        $state = match (true) {
-            $age < 0 => 'زمان اجرا نامعتبر',
-            $age >= 900 => 'اجرای اخیر ثبت نشده',
-            default => $outcome,
-        };
-        $timeLabel = $run['finished'] === null ? 'آخرین شروع' : 'آخرین پایان';
-        $timestamp = $run['finished'] ?? $run['started'];
-        $time = PersianDate::display((int)$timestamp, 'H:i:s');
-        $description = "اتصال برقرار است. $timeLabel (به وقت تهران) · $time";
-        if ($state !== $outcome) {
-            $description .= " · نتیجهٔ آخرین اجرا · $outcome";
+        if (is_int($errors) && $errors > 0) {
+            $description .= ' · تعداد خطاها ' . PersianDate::digits((string)$errors);
         }
-        return [$state, $description];
+        if ($now - $at > 300) {
+            return ['فعالیت اخیر ثبت نشده', "$description · $outcome"];
+        }
+        return [$errors === 0 ? 'فعال، آخرین اجرا موفق' : $outcome, $description];
     }
 
     private function coreReachability(): array

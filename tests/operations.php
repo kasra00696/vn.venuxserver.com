@@ -162,8 +162,21 @@ check(str_contains($serviceDetail, 'id="reconcile-title"') && str_contains($serv
     && !str_contains($serviceDetail, 'name="reference"') && !str_contains($serviceDetail, 'onTerminate'), 'plain-language reconciliation form');
 $db->update('vn_services', ['pending_operation' => null], 'id = ?', [$serviceId]);
 $health = renderPage('/admin/health', (new Admin\SystemController())->health(...));
-check(str_contains($health, '>Core Job</h2>')
-    && str_contains($health, 'اتصال تنظیم نشده'), 'Core Job status is visible without local credentials');
+check(str_contains($health, '>Cron Job مالی</h2>')
+    && str_contains($health, 'اجرا ثبت نشده'), 'billing Cron Job shows when no run was recorded');
+$cronState = static fn() => (new SystemHealth($db))->checks()['Cron Job مالی'][0];
+$db->insert('vn_settings', ['setting_key' => 'billing_last_success_at', 'setting_value' => (string)time()]);
+check($cronState() === 'فعال، آخرین اجرا موفق', 'existing billing success is visible after upgrade');
+SystemHealth::recordBillingRun($db);
+check($cronState() === 'پایان اجرا ثبت نشده', 'billing Cron Job start is visible');
+SystemHealth::recordBillingRun($db, 2);
+check($cronState() === 'آخرین اجرا با خطا پایان یافت', 'cron failure takes precedence over earlier success');
+SystemHealth::recordBillingRun($db, 0);
+check($cronState() === 'فعال، آخرین اجرا موفق', 'billing Cron Job recovery is visible');
+$db->update('vn_settings', ['setting_value' => json_encode(['at' => time() - 301, 'errors' => 0])],
+    'setting_key = ?', ['billing_last_run']);
+check($cronState() === 'فعالیت اخیر ثبت نشده', 'billing Cron Job reports a stale run');
+$db->query("DELETE FROM vn_settings WHERE setting_key IN ('billing_last_run', 'billing_last_success_at')");
 check(str_contains($health, '/admin/health/database/download')
     && str_contains($health, '/admin/health/database/restore')
     && str_contains($health, 'name="csrf"'), 'database backup controls on the health page');

@@ -18,6 +18,7 @@ require_once dirname(__DIR__) . '/core/bootstrap.php';
 use VnServer\Core\Database;
 use VnServer\Core\BillingDates;
 use VnServer\Core\PricingEngine;
+use VnServer\Core\SystemHealth;
 use VnServer\Core\VenuxCoreBridge;
 use VnServer\Core\VisitorAnalytics;
 
@@ -25,6 +26,7 @@ $db = Database::getInstance();
 if ((int)$db->fetchColumn("SELECT GET_LOCK(CONCAT('vnserver-billing:', SHA1(DATABASE())), 0)") !== 1) {
     exit(0);
 }
+SystemHealth::recordBillingRun($db);
 $pricingEngine = new PricingEngine();
 $coreBridge = new VenuxCoreBridge();
 
@@ -387,12 +389,9 @@ foreach ($servicesToTerminate as $termService) {
     }
 }
 
-echo "[{$nowTime}] === پایان عملیات کران‌جاب billing_runner.php. تعداد خطاها: {$errors} ===\n";
-
 $processPayments($late, 10);
 $renewal->checkOldAttempts();
-if ($errors === 0) {
-    \VnServer\Core\SystemHealth::recordBillingSuccess($db);
-}
+SystemHealth::recordBillingRun($db, $errors);
+echo '[' . date('Y-m-d H:i:s') . "] === پایان عملیات کران‌جاب billing_runner.php. تعداد خطاها: {$errors} ===\n";
 
 exit($errors > 0 ? 1 : 0);
