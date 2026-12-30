@@ -15,7 +15,7 @@ $productContent = (require __DIR__ . '/product-copy.php')[$slug];
 $productHighlights = $productContent['highlights'];
 $productFeatures = $productContent['features'];
 if ($family === 'games') {
-    $productFeatures[] = ['server', 'پنل اختصاصی گیم‌سرور', 'از پنل مدیریت، دیتابیس بسازید، بکاپ دستی بگیرید و برای بکاپ خودکار زمان تعیین کنید.'];
+    $productFeatures[] = ['server', 'پنل اختصاصی گیم‌سرور', 'اطلاعات اتصال SFTP را از پنل بگیرید، دیتابیس بسازید و بکاپ دستی یا خودکار بگیرید.'];
     $productFeatures[] = ['shield', 'محافظت در برابر حملات DDoS', 'سرور بازی در دیتاسنتر آسیاتک با محافظت Anti-DDoS، ترافیک نامحدود و آپ‌تایم ۹۹٪ میزبانی می‌شود.'];
 } else {
     $productFeatures[] = ['shield', 'محافظت در برابر حملات DDoS', 'محافظت Anti-DDoS به پایداری ارتباط صوتی تیم در زمان بازی کمک می‌کند.'];

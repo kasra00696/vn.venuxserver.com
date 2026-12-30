@@ -10,6 +10,10 @@
     <?php endif; ?>
   <?php endif; ?>
 
+  <?php if ($family === 'games'): ?>
+    <?php require __DIR__ . '/game-sftp.php'; ?>
+  <?php endif; ?>
+
   <?php if (empty($comingSoon)): ?>
   <section class="vn-faq vn-section" aria-labelledby="faq-title">
     <div><h2 id="faq-title">پرسش‌های متداول</h2><p><?= $escape($displayName) ?></p></div>
