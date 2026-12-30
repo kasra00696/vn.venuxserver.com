@@ -117,22 +117,26 @@
 .client-auth button:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 3px; }
 
 .auth-password { position: relative; }
-.auth-password:has(.auth-password-toggle:not([hidden])) .panel-field { padding-inline-end: 4.65rem; }
+.auth-password:has(.auth-password-toggle:not([hidden])) .panel-field { padding-inline-end: 3.25rem; }
 .auth-password-toggle {
   position: absolute;
+  display: grid;
+  place-items: center;
   inset-inline-start: .25rem;
-  inset-block: .2rem;
-  padding-inline: .5rem;
+  inset-block: 0;
+  width: 2.75rem;
+  padding: 0;
   border: 0;
   border-radius: .625rem;
   background: transparent;
   color: var(--text-secondary);
-  font: inherit;
-  font-size: .8125rem;
-  font-weight: 650;
   cursor: pointer;
 }
 
+.auth-password-toggle svg { width: 1.25rem; height: 1.25rem; }
+.auth-password-toggle .auth-password-eye-off,
+.auth-password-toggle[aria-pressed="true"] .auth-password-eye { display: none; }
+.auth-password-toggle[aria-pressed="true"] .auth-password-eye-off { display: block; }
 .auth-password-toggle:hover { background: var(--accent-vivid-soft); color: var(--accent-vivid); }
 .auth-code { letter-spacing: .22em; font-variant-numeric: tabular-nums; }
 .auth-code-entry { position: relative; }

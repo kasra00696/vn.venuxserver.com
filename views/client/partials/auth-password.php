@@ -10,7 +10,15 @@ $passwordId = $passwordField['id'];
            <?php if ($passwordField['autocomplete'] === 'new-password'): ?>minlength="6" maxlength="72"<?php endif; ?>
            <?= $fieldAttributes($passwordName, $passwordField['help'] ?? '') ?>>
     <button class="auth-password-toggle" type="button" aria-controls="<?= $passwordId ?>" aria-pressed="false"
-            aria-label="نمایش <?= htmlspecialchars($passwordField['label']) ?>" data-password-label="<?= htmlspecialchars($passwordField['label']) ?>" hidden>نمایش</button>
+            aria-label="نمایش <?= htmlspecialchars($passwordField['label']) ?>" data-password-label="<?= htmlspecialchars($passwordField['label']) ?>" hidden>
+      <svg class="auth-password-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+        <circle cx="12" cy="12" r="2.5"/>
+      </svg>
+      <svg class="auth-password-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m3 3 18 18M10 6.2c.6-.1 1.3-.2 2-.2 6.5 0 10 6 10 6a17 17 0 0 1-3.1 3.5M6.1 8.3A17 17 0 0 0 2 12s3.5 6 10 6c1.2 0 2.3-.2 3.3-.6"/>
+      </svg>
+    </button>
   </div>
   <?php $fieldMessage($passwordName); ?>
   <?php if (isset($passwordField['hint'])): ?>

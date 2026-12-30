@@ -10,7 +10,6 @@
     button.addEventListener('click', () => {
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
-      button.textContent = show ? 'پنهان' : 'نمایش';
       button.setAttribute('aria-label', show ? `پنهان کردن ${label}` : `نمایش ${label}`);
       button.setAttribute('aria-pressed', String(show));
     });
