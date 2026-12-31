@@ -134,13 +134,14 @@ final class ServicePage extends \VnServer\Core\ServicePage
         }
         $encoded = json_encode(\VnServer\Core\ServiceCredentials::seal($data), JSON_THROW_ON_ERROR);
         $_SESSION['vps_settings_attempt'][$serviceId] = time();
+        $account = $data['root_user'] ?? null;
         $accepted = $reinstall ? $driver->reinstallGuest($id, $osId, $password)
-            : $driver->changeGuestSettings($id, ['rootpass' => $password]);
+            : $driver->changeGuestPassword($service, $password, is_string($account) ? $account : null);
         if (!$accepted) {
             throw new \DomainException('Virtualizor درخواست را تأیید نکرد. پیش از تلاش مجدد وضعیت سرور را بررسی کنید.');
         }
         $this->db->update('vn_services', ['module_data' => $encoded], 'id = ? AND server_identifier = ?', [$serviceId, $id]);
         return $reinstall ? 'درخواست نصب مجدد ثبت شد. منتظر تکمیل نصب در Virtualizor بمانید.'
-            : 'Virtualizor درخواست تغییر رمز ورود سرور را پذیرفت.';
+            : 'Virtualizor درخواست تغییر رمز را پذیرفت. ممکن است رمز جدید پس از روشن‌شدن بعدی سرور اعمال شود.';
     }
 }

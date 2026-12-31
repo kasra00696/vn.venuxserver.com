@@ -802,7 +802,6 @@ class VirtualizorModule extends BaseServiceModule
     // target, account, credential, or arbitrary query to the node.
     public function panelRequest(array $service, array $input): ?array
     {
-        $id = (int)($service['server_identifier'] ?? 0);
         $action = $input['act'] ?? '';
         $fields = match ($action) {
             'vpsmanage' => ['stats'],
@@ -812,20 +811,7 @@ class VirtualizorModule extends BaseServiceModule
             'start', 'stop', 'restart', 'poweroff' => ['do'],
             default => throw new \InvalidArgumentException(),
         };
-        $host = parse_url($this->panelUrl, PHP_URL_HOST);
-        if (!$host || $id < 1 || $service['status'] !== 'active' || !empty($service['pending_operation'])) {
-            return null;
-        }
-        $stored = json_decode($service['module_data'] ?? '{}', true) ?: [];
-        $uuid = $stored['virtualizor_uuid'] ?? '';
-        $nonce = bin2hex(random_bytes(4));
-        $query = [
-            'act' => $action, 'api' => 'json', 'svs' => $id,
-            'adminapikey' => $this->apiKey,
-            'apikey' => $nonce . md5($this->apiPass . $nonce),
-            'skip_callback' => 'whmcs',
-        ];
-        if ($uuid !== '') $query['vm_uuid'] = $uuid;
+        $query = ['act' => $action];
         foreach ($fields as $field) {
             $value = $input[$field] ?? null;
             if ($value === null || $value === '' || $value === 'undefined') continue;
@@ -834,19 +820,11 @@ class VirtualizorModule extends BaseServiceModule
             }
             $query[$field] = $value;
         }
-        $secure = parse_url($this->panelUrl, PHP_URL_SCHEME) === 'https';
-        $endpoint = $secure ? "https://$host:4083" : "http://$host:4082";
-        $url = $endpoint . '/index.php?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
-        $body = $uuid !== '' ? http_build_query(['uuid' => $uuid]) : null;
-        $result = $this->callPanelApi($body === null ? 'GET' : 'POST', $url,
-            ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json', 'User-Agent: Softaculous'], $body, 20);
-        if (!$result || isset($result['raw_body'])) return null;
-        $vps = $result['info']['vps'] ?? [];
-        foreach ([$result['vpsid'] ?? null, $result['info']['vpsid'] ?? null, $vps['vpsid'] ?? null] as $returnedId) {
-            if ($returnedId !== null && (int)$returnedId !== $id) return null;
-        }
-        if ($uuid !== '' && isset($vps['uuid']) && $vps['uuid'] !== $uuid) return null;
+
+        $result = $this->enduserRequest($service, $query);
+        if ($result === null) return null;
         if ($action === 'vpsmanage' && empty($query['stats'])) {
+            $vps = $result['info']['vps'] ?? [];
             if (!$vps || (empty($vps['vpsid']) && empty($result['vpsid']) && empty($result['info']['vpsid']))) {
                 return null;
             }
@@ -856,6 +834,41 @@ class VirtualizorModule extends BaseServiceModule
         unset($result['info']['novnc'], $result['info']['flags']['novnc'], $result['info']['flags']['vm_pass'],
             $result['vs'], $result['redirect'], $result['goto'], $result['apikey'], $result['apipass']);
         $result['uid'] = 0;
+        return $result;
+    }
+
+    private function enduserRequest(array $service, array $params, array $post = []): ?array
+    {
+        $id = (int)($service['server_identifier'] ?? 0);
+        $host = parse_url($this->panelUrl, PHP_URL_HOST);
+        if (!$host || $id < 1 || $service['status'] !== 'active' || !empty($service['pending_operation'])) {
+            return null;
+        }
+        $stored = json_decode($service['module_data'] ?? '{}', true) ?: [];
+        $uuid = $stored['virtualizor_uuid'] ?? '';
+        $nonce = bin2hex(random_bytes(4));
+        $query = [
+            'api' => 'json', 'svs' => $id,
+            'adminapikey' => $this->apiKey,
+            'apikey' => $nonce . md5($this->apiPass . $nonce),
+            'skip_callback' => 'whmcs',
+        ] + $params;
+        if ($uuid !== '') {
+            $query['vm_uuid'] = $uuid;
+            $post['uuid'] = $uuid;
+        }
+        $secure = parse_url($this->panelUrl, PHP_URL_SCHEME) === 'https';
+        $endpoint = $secure ? "https://$host:4083" : "http://$host:4082";
+        $url = $endpoint . '/index.php?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+        $body = $post ? http_build_query($post) : null;
+        $result = $this->callPanelApi($body === null ? 'GET' : 'POST', $url,
+            ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json', 'User-Agent: Softaculous'], $body, 20);
+        if (!$result || isset($result['raw_body'])) return null;
+        $vps = $result['info']['vps'] ?? [];
+        foreach ([$result['vpsid'] ?? null, $result['info']['vpsid'] ?? null, $vps['vpsid'] ?? null] as $returnedId) {
+            if ($returnedId !== null && (int)$returnedId !== $id) return null;
+        }
+        if ($uuid !== '' && isset($vps['uuid']) && $vps['uuid'] !== $uuid) return null;
         $secrets = [$this->apiKey, $this->apiPass, $query['apikey']];
         array_walk_recursive($result, static function (&$value) use ($secrets) {
             if (is_string($value)) $value = str_replace($secrets, '', $value);
@@ -879,6 +892,17 @@ class VirtualizorModule extends BaseServiceModule
             return null;
         }
         return 'https://' . $host . ':4083/';
+    }
+
+    public function changeGuestPassword(array $service, string $password, ?string $account): bool
+    {
+        $post = ['changepass' => 1, 'newpass' => $password, 'conf' => $password];
+        if (in_array($account, ['root', 'Administrator', 'administrator'], true)) {
+            $post['vm_admin_name'] = $account;
+        }
+        $response = $this->enduserRequest($service, ['act' => 'changepassword'], $post);
+        return ($response['act'] ?? 'changepassword') === 'changepassword'
+            && empty($response['error']) && empty($response['errors']) && !empty($response['done']);
     }
 
     public function changeGuestSettings(int $id, array $settings): bool

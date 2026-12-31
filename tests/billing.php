@@ -853,6 +853,7 @@ if (isset($installed['virtualizor'])) {
     $db->update('vn_module_servers', ['port_speed_mbps' => 100], 'id = ?', [$standaloneNode]);
     check($delivery->recordPayment($virtualOrder) && $delivery->deliver($virtualOrder),
         'Virtualizor delivers the ordered resources, IP count and port speed from the order snapshot');
+    require __DIR__ . '/virtualizor-guest-password.php';
     $db->update('vn_module_servers', ['port_speed_mbps' => 10000], 'id = ?', [$standaloneNode]);
     putenv($priorCredential === false ? 'VNSERVER_CREDENTIAL_KEY' : 'VNSERVER_CREDENTIAL_KEY=' . $priorCredential);
     $standaloneId = (int)$standalone['id'];
